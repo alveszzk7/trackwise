@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Trackwise",
+    "slug": "trackwise",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "trackwise",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.trackwise.fleet"
+    },
+    "android": {
+      "package": "app.trackwise.fleet",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1E3F"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B1E3F",
+          "resizeMode": "contain"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "0d6068b1-5816-446e-8246-9c9e5d879402"
+      }
+    },
+    "owner": "kauualves"
+  }
+}

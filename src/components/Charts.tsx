@@ -1,0 +1,85 @@
+import React from 'react';
+import { View, Text } from 'react-native';
+import Svg, { Path, Circle, Defs, LinearGradient, Stop, G } from 'react-native-svg';
+import { useTheme, font } from '@/theme/ThemeContext';
+
+/** Gráfico de fluxo de caixa (área de entradas + linha de saídas). */
+export function CashflowChart({ inc, exp, labels }: { inc: number[]; exp: number[]; labels: string[] }) {
+  const { c } = useTheme();
+  const W = 320;
+  const H = 132;
+  const pad = 6;
+  const n = inc.length;
+  const max = Math.max(...inc, ...exp) * 1.1;
+  const gx = (i: number) => pad + i * ((W - 2 * pad) / (n - 1));
+  const gy = (v: number) => H - pad - (v / max) * (H - 2 * pad);
+  const line = (a: number[]) => a.map((v, i) => `${i ? 'L' : 'M'}${gx(i).toFixed(1)} ${gy(v).toFixed(1)}`).join(' ');
+  const area = `${line(inc)} L${gx(n - 1)} ${H - pad} L${gx(0)} ${H - pad} Z`;
+
+  return (
+    <View>
+      <Svg width="100%" height={132} viewBox={`0 0 ${W} ${H}`}>
+        <Defs>
+          <LinearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.primary} stopOpacity={0.35} />
+            <Stop offset="1" stopColor={c.primary} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Path d={area} fill="url(#fill)" />
+        <Path d={line(exp)} fill="none" stroke={c.amber} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 5" />
+        <Path d={line(inc)} fill="none" stroke={c.primary} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" />
+        <Circle cx={gx(n - 1)} cy={gy(inc[n - 1])} r={4} fill={c.primary} stroke="#fff" strokeWidth={1.5} />
+      </Svg>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6, paddingTop: 2 }}>
+        {labels.map((l, i) => (
+          <Text key={i} style={{ fontSize: 10, color: c.muted2, fontFamily: font.bodyBold }}>{l}</Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Rosca de despesas por categoria. */
+export function Donut({ data, centerTop, centerBottom }: { data: { pct: number; color: string }[]; centerTop: string; centerBottom: string }) {
+  const { c } = useTheme();
+  let offset = 25;
+  return (
+    <Svg width={112} height={112} viewBox="0 0 42 42">
+      <Circle cx={21} cy={21} r={15.9} fill="none" stroke={c.surface2} strokeWidth={6} />
+      {data.map((seg, i) => {
+        const el = (
+          <Circle
+            key={i}
+            cx={21}
+            cy={21}
+            r={15.9}
+            fill="none"
+            stroke={seg.color}
+            strokeWidth={6}
+            strokeDasharray={`${seg.pct} ${100 - seg.pct}`}
+            strokeDashoffset={offset}
+          />
+        );
+        offset -= seg.pct;
+        return el;
+      })}
+      <G>
+        {/* rótulos centrais via <Text> nativo por cima seria ideal;
+            aqui mantemos simples para o SVG. */}
+      </G>
+    </Svg>
+  );
+}
+
+/** Barras de sinal M2M (0..4). */
+export function SignalBars({ level }: { level: number }) {
+  const { c } = useTheme();
+  const heights = [5, 8, 11, 14];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 14 }}>
+      {heights.map((h, i) => (
+        <View key={i} style={{ width: 3, height: h, borderRadius: 2, backgroundColor: i < level ? c.good : c.line }} />
+      ))}
+    </View>
+  );
+}

@@ -1,0 +1,75 @@
+/** Dados de exemplo. Substitua por chamadas à API (ver src/services/api.ts). */
+
+export type VehicleStatus = 'on' | 'off' | 'mn';
+
+export type Vehicle = {
+  id: string;
+  plate: string;
+  model: string;
+  year: string;
+  status: VehicleStatus;
+  signal: number; // 0..4
+  speed: string;
+  odometer: string;
+  kmMonth: string;
+  costPerKm: string;
+  consumption: string;
+  totalCost: string;
+  location: string;
+};
+
+export const vehicles: Vehicle[] = [
+  { id: 'rtk-2f19', plate: 'RTK-2F19', model: 'Scania R450', year: '2021 · Diesel S10', status: 'on', signal: 4, speed: '92 km/h', odometer: '418.320 km', kmMonth: '18.240', costPerKm: 'R$ 3,71', consumption: '2,4 km/l', totalCost: 'R$ 67,6k', location: 'BR-116, km 214 · Registro/SP' },
+  { id: 'bwl-9c02', plate: 'BWL-9C02', model: 'Volvo FH', year: '2020 · Diesel S10', status: 'on', signal: 3, speed: '104 km/h', odometer: '502.140 km', kmMonth: '21.110', costPerKm: 'R$ 3,08', consumption: '2,6 km/l', totalCost: 'R$ 65,0k', location: 'BR-101, km 88 · Itajaí/SC' },
+  { id: 'pxg-5510', plate: 'PXG-5510', model: 'Mercedes Actros', year: '2022 · Diesel S10', status: 'on', signal: 4, speed: '78 km/h', odometer: '331.900 km', kmMonth: '15.980', costPerKm: 'R$ 2,64', consumption: '2,8 km/l', totalCost: 'R$ 42,2k', location: 'BR-050, km 120 · Uberaba/MG' },
+  { id: 'jhr-4420', plate: 'JHR-4420', model: 'DAF XF', year: '2019 · Diesel S10', status: 'off', signal: 0, speed: 'sem sinal', odometer: '274.500 km', kmMonth: '12.300', costPerKm: 'R$ 2,90', consumption: '2,5 km/l', totalCost: 'R$ 35,7k', location: 'Última: Túnel Serra do Cafezal' },
+  { id: 'lmn-1180', plate: 'LMN-1180', model: 'Iveco S-Way', year: '2023 · Diesel S10', status: 'mn', signal: 2, speed: 'oficina', odometer: '188.240 km', kmMonth: '9.870', costPerKm: 'R$ 2,41', consumption: '3,0 km/l', totalCost: 'R$ 23,8k', location: 'Oficina central · São Paulo/SP' },
+  { id: 'qaz-7734', plate: 'QAZ-7734', model: 'Scania G410', year: '2021 · Diesel S10', status: 'on', signal: 3, speed: '64 km/h', odometer: '409.010 km', kmMonth: '14.410', costPerKm: 'R$ 2,77', consumption: '2,7 km/l', totalCost: 'R$ 39,9k', location: 'BR-153, km 45 · Anápolis/GO' },
+];
+
+export type Tx = { id: string; title: string; date: string; value: string; positive: boolean };
+
+export const transactions: Tx[] = [
+  { id: 't1', title: 'Frete concluído · SP → Curitiba', date: 'Hoje, 08:12', value: '+ R$ 8.400', positive: true },
+  { id: 't2', title: 'Combustível · Posto Graal', date: 'Ontem, 19:40', value: '- R$ 1.230', positive: false },
+  { id: 't3', title: 'Pedágio · ViaOeste', date: 'Ontem, 14:05', value: '- R$ 186', positive: false },
+  { id: 't4', title: 'Frete concluído · RJ → BH', date: '16 set, 11:20', value: '+ R$ 6.150', positive: true },
+  { id: 't5', title: 'Manutenção · troca de pneus', date: '15 set, 09:00', value: '- R$ 3.900', positive: false },
+];
+
+export const expenseCategories = [
+  { name: 'Combustível', pct: 38, color: '#3355FF' },
+  { name: 'Manutenção', pct: 26, color: '#FFB020' },
+  { name: 'Pedágios', pct: 18, color: '#12B76A' },
+  { name: 'Pneus & peças', pct: 12, color: '#F04438' },
+  { name: 'Outros', pct: 6, color: '#8AA0D6' },
+];
+
+export const cashflow = {
+  '6': { labels: ['Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set'], inc: [460, 480, 500, 470, 495, 512], exp: [265, 270, 280, 260, 272, 228] },
+  '3': { labels: ['Jul', 'Ago', 'Set'], inc: [470, 495, 512], exp: [260, 272, 228] },
+  '12': { labels: ['O', 'N', 'D', 'J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S'], inc: [380, 410, 520, 300, 340, 420, 460, 480, 500, 470, 495, 512], exp: [240, 255, 300, 210, 230, 250, 265, 270, 280, 260, 272, 228] },
+};
+
+export const kpis = {
+  balance: 'R$ 284.750,20',
+  balanceTrend: '+12,4%',
+  revenue: 'R$ 512,3k',
+  expense: 'R$ 227,6k',
+  costPerKm: 'R$ 2,84',
+  kmMonth: '128.940 km',
+  vehiclesActive: '18 / 22',
+  projection: 'R$ 341.200',
+};
+
+export const m2m = {
+  online: '16 / 22',
+  dataToday: '4,2 GB',
+  activeSims: '22',
+  latency: '84 ms',
+  alerts: [
+    { level: 'bad' as const, title: 'Excesso de velocidade · BWL-9C02', desc: '104 km/h em via de 80 · há 6 min, BR-101' },
+    { level: 'warn' as const, title: 'Consumo acima do previsto · PXG-5510', desc: '+18% vs. média da rota · combustível' },
+    { level: 'off' as const, title: 'Sinal perdido · JHR-4420', desc: 'Sem transmissão há 42 min · Túnel Serra' },
+  ],
+};

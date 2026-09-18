@@ -1,0 +1,294 @@
+import React, { useState } from 'react';
+import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
+import { CashflowChart } from '@/components/Charts';
+import { EntrySheet, EntryKind } from '@/components/EntrySheet';
+import { kpis, cashflow, vehicles, m2m } from '@/data/mock';
+
+export default function Home() {
+  const { c } = useTheme();
+  const { user, can } = useAuth();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [range, setRange] = useState<'3' | '6' | '12'>('6');
+  const [sheet, setSheet] = useState<EntryKind | null>(null);
+
+  if (!user) return null;
+  const isDriver = user.role === 'operador';
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <LinearGradient colors={['#2740A8', '#4F6BFF']} style={styles.avatar}>
+            <Text style={{ color: '#fff', fontFamily: font.bodyBold }}>{user.initials}</Text>
+          </LinearGradient>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12.5, color: c.muted, fontFamily: font.bodyBold }}>
+              {isDriver ? 'Boa viagem,' : 'Bem-vindo de volta,'}
+            </Text>
+            <Text style={{ fontFamily: font.display, fontSize: 17, color: c.text }}>{user.name}</Text>
+          </View>
+          <Pressable style={[styles.bell, { backgroundColor: c.surface, borderColor: c.line }]}>
+            <Ionicons name="notifications-outline" size={20} color={c.text} />
+            <View style={[styles.dot, { backgroundColor: c.amber, borderColor: c.surface }]} />
+          </Pressable>
+        </View>
+
+        {isDriver ? (
+          <DriverHome onOpen={setSheet} />
+        ) : (
+          <>
+            {can('finance') && (
+              <View style={{ paddingHorizontal: spacing.lg }}>
+                <Hero>
+                  <Text style={styles.heroLabel}>Saldo em caixa · Setembro</Text>
+                  <Text style={styles.heroBalance}>{kpis.balance}</Text>
+                  <Text style={styles.heroSub}>▲ {kpis.balanceTrend} vs. mês anterior</Text>
+                  <View style={{ flexDirection: 'row', gap: 22, marginTop: 16 }}>
+                    <MiniStat label="Receitas" value={kpis.revenue} />
+                    <MiniStat label="Despesas" value={kpis.expense} />
+                    <MiniStat label="Custo/km" value={kpis.costPerKm} />
+                  </View>
+                </Hero>
+              </View>
+            )}
+
+            {/* KPIs */}
+            <View style={styles.grid}>
+              {can('finance') && (
+                <>
+                  <KpiCard label="Receitas (fretes)" value={kpis.revenue} trend="▲ 8,1% no mês" trendUp
+                    icon={<Badge bg={c.goodSoft} fg={c.good} name="trending-up" />} />
+                  <KpiCard label="Despesas" value={kpis.expense} trend="▲ 3,2% no mês"
+                    icon={<Badge bg={c.badSoft} fg={c.bad} name="trending-down" />} />
+                </>
+              )}
+              {can('fleet') && (
+                <>
+                  <KpiCard label="Rodados no mês" value={kpis.kmMonth} trend="▲ 24 viagens" trendUp
+                    icon={<Badge bg={c.primarySoft} fg={c.primary} name="speedometer" />} />
+                  <KpiCard label="Veículos ativos" value={kpis.vehiclesActive}
+                    icon={<Badge bg={c.amberSoft} fg="#C9860C" name="bus" />} />
+                </>
+              )}
+            </View>
+
+            {/* Fluxo de caixa */}
+            {can('finance') && (
+              <>
+                <SectionHeader title="Fluxo de caixa" action="Ver tudo" onAction={() => router.push('/(tabs)/financeiro')} />
+                <Card style={{ marginHorizontal: spacing.lg }}>
+                  <View style={{ padding: 12 }}>
+                    <Segmented value={range} onChange={setRange} />
+                  </View>
+                  <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
+                    <CashflowChart {...cashflow[range]} />
+                  </View>
+                </Card>
+              </>
+            )}
+
+            {/* Ações rápidas */}
+            <SectionHeader title="Ações rápidas" />
+            <View style={styles.qa}>
+              {can('finance') && <Qa icon="add" bg={c.goodSoft} fg={c.good} label="Receita" onPress={() => setSheet('receita')} />}
+              {can('finance') && <Qa icon="remove" bg={c.badSoft} fg={c.bad} label="Despesa" onPress={() => setSheet('despesa')} />}
+              {can('fleet') && <Qa icon="time-outline" bg={c.primarySoft} fg={c.primary} label="Hodômetro" onPress={() => setSheet('hodometro')} />}
+              {can('fleet') && <Qa icon="wifi" bg={c.amberSoft} fg="#C9860C" label="Rastrear" onPress={() => router.push('/(tabs)/m2m')} />}
+            </View>
+
+            {/* M2M ao vivo */}
+            {can('fleet') && (
+              <>
+                <SectionHeader title="Trackwise M2M · ao vivo" action="Painel" onAction={() => router.push('/(tabs)/m2m')} />
+                <View style={{ paddingHorizontal: spacing.lg }}>
+                  <LinearGradient colors={[c.m2mFrom, c.m2mTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.m2m}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Ionicons name="radio-outline" size={20} color="#eafff6" />
+                      <Text style={{ color: '#eafff6', fontFamily: font.bodyBold, fontSize: 14 }}>Conectividade da frota</Text>
+                      <View style={styles.liveTag}>
+                        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#5dffa8' }} />
+                        <Text style={{ color: '#eafff6', fontFamily: font.bodyBold, fontSize: 10.5 }}>AO VIVO</Text>
+                      </View>
+                    </View>
+                    <Text style={{ color: '#eafff6', fontFamily: font.display, fontSize: 15, marginTop: 12 }}>
+                      {m2m.online} veículos online
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
+                      <MiniStat label="Dados hoje" value={m2m.dataToday} light />
+                      <MiniStat label="SIMs ativos" value={m2m.activeSims} light />
+                      <MiniStat label="Latência" value={m2m.latency} light />
+                    </View>
+                  </LinearGradient>
+                </View>
+              </>
+            )}
+
+            {/* Top veículos */}
+            {can('fleet') && (
+              <>
+                <SectionHeader title="Veículos mais custosos" action="Frota" onAction={() => router.push('/(tabs)/frota')} />
+                <Card style={{ marginHorizontal: spacing.lg }}>
+                  {vehicles.slice(0, 3).map((v, i) => (
+                    <Pressable key={v.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push(`/veiculo/${v.id}`)}>
+                      <View style={[styles.rank, { backgroundColor: c.surface2 }]}>
+                        <Text style={{ fontFamily: font.display, color: c.muted }}>{i + 1}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }}>{v.plate} · {v.model}</Text>
+                        <Text style={{ fontSize: 11, color: c.muted }}>{v.costPerKm}/km · {v.kmMonth} km</Text>
+                      </View>
+                      <Text style={{ fontFamily: font.display, color: c.text }}>{v.totalCost}</Text>
+                    </Pressable>
+                  ))}
+                </Card>
+              </>
+            )}
+          </>
+        )}
+      </ScrollView>
+
+      <EntrySheet kind={sheet} onClose={() => setSheet(null)} />
+    </View>
+  );
+}
+
+function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
+  const { c } = useTheme();
+  return (
+    <>
+      <View style={[styles.offbanner, { backgroundColor: c.amberSoft }]}>
+        <Ionicons name="cloud-offline-outline" size={16} color="#A06A00" />
+        <Text style={{ color: '#A06A00', fontSize: 11.5, fontFamily: font.bodyBold, flex: 1 }}>
+          Modo offline ativo · seus registros sincronizam sozinhos ao reconectar
+        </Text>
+      </View>
+
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: 12 }}>
+        <LinearGradient colors={[c.heroFrom, c.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.lg, padding: 18 }}>
+          <Text style={{ color: '#AEBFE8', fontSize: 12, fontFamily: font.bodyBold }}>Veículo atual</Text>
+          <Text style={{ color: '#fff', fontFamily: font.displayBold, fontSize: 22, marginTop: 4 }}>RTK-2F19 · Scania R450</Text>
+          <Text style={{ color: '#BCCCF3', fontSize: 12.5, marginTop: 8 }}>Hodômetro atual: 418.320 km</Text>
+        </LinearGradient>
+      </View>
+
+      <BigButton icon="play" bg={c.goodSoft} fg={c.good} title="Iniciar viagem" desc="Registra hodômetro de saída" onPress={() => onOpen('viagem')} />
+      <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />
+      <BigButton icon="receipt-outline" bg={c.amberSoft} fg="#C9860C" title="Lançar despesa" desc="Combustível, pedágio, manutenção" onPress={() => onOpen('despesa')} />
+
+      <SectionHeader title="Minhas viagens de hoje" />
+      <Card style={{ marginHorizontal: spacing.lg }}>
+        <View style={styles.row}>
+          <View style={[styles.rank, { backgroundColor: c.goodSoft }]}><Ionicons name="checkmark" size={18} color={c.good} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>São Paulo → Curitiba</Text>
+            <Text style={{ fontSize: 11, color: c.muted }}>408 km · concluída 08:12</Text>
+          </View>
+          <StatusPill status="on" />
+        </View>
+        <View style={[styles.row, { borderTopColor: c.line, borderTopWidth: 1 }]}>
+          <View style={[styles.rank, { backgroundColor: c.amberSoft }]}><Ionicons name="sync" size={18} color={c.amber} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Curitiba → Joinville</Text>
+            <Text style={{ fontSize: 11, color: c.muted }}>em andamento · saída 13:40</Text>
+          </View>
+          <StatusPill status="mn" />
+        </View>
+      </Card>
+    </>
+  );
+}
+
+// ---- pequenos componentes -------------------------------------------------
+function MiniStat({ label, value, light }: { label: string; value: string; light?: boolean }) {
+  const { c } = useTheme();
+  return (
+    <View>
+      <Text style={{ fontSize: 10.5, color: light ? '#A7E8C8' : '#A9BEF0' }}>{label}</Text>
+      <Text style={{ fontFamily: font.display, fontSize: 15, color: '#fff' }}>{value}</Text>
+    </View>
+  );
+}
+
+function Badge({ bg, fg, name }: { bg: string; fg: string; name: any }) {
+  return (
+    <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={name} size={18} color={fg} />
+    </View>
+  );
+}
+
+function Qa({ icon, bg, fg, label, onPress }: { icon: any; bg: string; fg: string; label: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable style={[styles.qaBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={onPress}>
+      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={20} color={fg} />
+      </View>
+      <Text style={{ fontSize: 10.5, fontFamily: font.bodyBold, color: c.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function BigButton({ icon, bg, fg, title, desc, onPress }: { icon: any; bg: string; fg: string; title: string; desc: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable style={[styles.bigBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={onPress}>
+      <View style={{ width: 50, height: 50, borderRadius: 15, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={24} color={fg} />
+      </View>
+      <View>
+        <Text style={{ fontFamily: font.display, fontSize: 16, color: c.text }}>{title}</Text>
+        <Text style={{ fontSize: 12, color: c.muted, marginTop: 2 }}>{desc}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Segmented({ value, onChange }: { value: string; onChange: (v: any) => void }) {
+  const { c } = useTheme();
+  const opts = [{ k: '6', l: '6 meses' }, { k: '3', l: 'Trimestre' }, { k: '12', l: 'Ano' }];
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: c.surface2, borderColor: c.line, borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 }}>
+      {opts.map((o) => {
+        const on = o.k === value;
+        return (
+          <Pressable key={o.k} onPress={() => onChange(o.k)} style={{ flex: 1, paddingVertical: 6, borderRadius: 9, backgroundColor: on ? c.surface : 'transparent', alignItems: 'center' }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: on ? c.primary : c.muted }}>{o.l}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: spacing.lg, paddingVertical: 6 },
+  avatar: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  bell: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, borderWidth: 2 },
+  heroLabel: { fontSize: 12, color: '#A9BEF0', fontFamily: font.bodyBold },
+  heroBalance: { fontFamily: font.displayBold, fontSize: 34, color: '#fff', marginVertical: 4 },
+  heroSub: { fontSize: 12, color: '#BCCCF3' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: spacing.lg, paddingTop: 14 },
+  qa: { flexDirection: 'row', gap: 8, paddingHorizontal: spacing.lg },
+  qaBtn: { flex: 1, borderWidth: 1, borderRadius: 16, paddingVertical: 12, alignItems: 'center', gap: 7 },
+  m2m: { borderRadius: radius.lg, padding: 16 },
+  liveTag: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,.16)', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  rank: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  offbanner: { flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: spacing.lg, marginTop: 8, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
+  bigBtn: { flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: spacing.lg, marginTop: 12, borderWidth: 1, borderRadius: radius.lg, padding: 18 },
+});

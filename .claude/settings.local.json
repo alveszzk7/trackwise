@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "PowerShell(node --version)",
+      "PowerShell(npm --version)",
+      "PowerShell(cmd /c \"where winget 2>nul\")",
+      "PowerShell(cmd /c \"where choco 2>nul\")",
+      "PowerShell(cmd /c \"where scoop 2>nul\")",
+      "PowerShell(winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements --disable-interactivity 2>&1)",
+      "Bash(break)"
+    ]
+  }
+}

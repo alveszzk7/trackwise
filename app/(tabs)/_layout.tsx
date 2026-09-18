@@ -1,0 +1,76 @@
+import React from 'react';
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Platform } from 'react-native';
+import { useTheme, font } from '@/theme/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+
+export default function TabsLayout() {
+  const { c } = useTheme();
+  const { config } = useAuth();
+  const tabs = config?.tabs ?? [];
+
+  // 'home' e 'motorista' compartilham a rota index.
+  const showHome = tabs.includes('home') || tabs.includes('motorista');
+  const has = (k: string) => tabs.includes(k as never);
+
+  const hidden = { href: null as null };
+
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: c.primary,
+        tabBarInactiveTintColor: c.muted2,
+        tabBarStyle: {
+          backgroundColor: c.surface,
+          borderTopColor: c.line,
+          height: Platform.OS === 'ios' ? 86 : 66,
+          paddingTop: 8,
+        },
+        tabBarLabelStyle: { fontFamily: font.bodyBold, fontSize: 10.5 },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Início',
+          href: showHome ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="frota"
+        options={{
+          title: 'Frota',
+          href: has('frota') ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="bus" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="m2m"
+        options={{
+          title: 'M2M',
+          href: has('m2m') ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="wifi" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="financeiro"
+        options={{
+          title: 'Caixa',
+          href: has('financeiro') ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="bar-chart" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="perfil"
+        options={{
+          title: 'Perfil',
+          href: has('perfil') ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
+        }}
+      />
+    </Tabs>
+  );
+}
