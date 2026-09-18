@@ -11,6 +11,7 @@ import {
 
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
+import { UsersProvider } from '@/context/UsersContext';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -53,7 +54,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
         <AuthProvider>
-          <RootNavigator />
+          <UsersProvider>
+            <RootNavigator />
+          </UsersProvider>
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

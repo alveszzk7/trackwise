@@ -1,0 +1,169 @@
+import React, { useMemo, useState } from 'react';
+import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
+import { useAuth, ROLE_CONFIG, Role } from '@/context/AuthContext';
+import { useUsers } from '@/context/UsersContext';
+import { Card } from '@/components/ui';
+import { UserSheet } from '@/components/UserSheet';
+import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META } from '@/data/users';
+
+export default function Usuarios() {
+  const { c } = useTheme();
+  const { user } = useAuth();
+  const { members } = useUsers();
+  const insets = useSafeAreaInsets();
+  const [query, setQuery] = useState('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<TeamMember | null>(null);
+  const [toast, setToastMsg] = useState<string | null>(null);
+
+  const q = query.trim().toLowerCase();
+  const filtered = useMemo(
+    () => (q ? members.filter((m) => m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q)) : members),
+    [members, q],
+  );
+
+  // Acesso restrito ao Administrador (defesa em profundidade) — após os hooks.
+  if (user?.role !== 'admin') {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <Ionicons name="lock-closed" size={28} color={c.muted2} />
+        <Text style={{ color: c.muted, fontFamily: font.bodyBold, marginTop: 10, textAlign: 'center' }}>
+          Acesso restrito ao Administrador.
+        </Text>
+      </View>
+    );
+  }
+
+  const openNew = () => { setEditing(null); setSheetOpen(true); };
+  const openEdit = (m: TeamMember) => { setEditing(m); setSheetOpen(true); };
+  const closeSheet = (msg?: string) => { setSheetOpen(false); setEditing(null); if (msg) flash(msg); };
+  const flash = (msg: string) => { setToastMsg(msg); setTimeout(() => setToastMsg(null), 2200); };
+
+  const statusStyle = (s: MemberStatus) =>
+    s === 'ativo' ? { fg: c.good, bg: c.goodSoft } : s === 'convidado' ? { fg: '#C9860C', bg: c.amberSoft } : { fg: c.muted, bg: c.surface2 };
+
+  const roleTint: Record<Role, string> = {
+    admin: c.primary, gestor: '#C9860C', financeiro: c.good, operador: c.muted,
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+        <View style={styles.head}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Usuários</Text>
+            <Text style={{ fontSize: 12, color: c.muted }}>{members.length} pessoas · {members.filter((m) => m.status === 'ativo').length} ativas</Text>
+          </View>
+          <Pressable style={[styles.addBtn, { backgroundColor: c.primary }]} onPress={openNew}>
+            <Ionicons name="add" size={16} color="#fff" />
+            <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12 }}>Novo</Text>
+          </Pressable>
+        </View>
+
+        {/* Resumo por categoria */}
+        <View style={styles.summary}>
+          {ROLE_ORDER.map((r) => (
+            <View key={r} style={[styles.sumCard, { backgroundColor: c.surface, borderColor: c.line }]}>
+              <Text style={{ fontSize: 15 }}>{ROLE_META[r].emoji}</Text>
+              <Text style={{ fontFamily: font.display, fontSize: 18, color: c.text, marginTop: 2 }}>
+                {members.filter((m) => m.role === r).length}
+              </Text>
+              <Text style={{ fontSize: 9.5, color: c.muted, fontFamily: font.bodyBold, textAlign: 'center' }} numberOfLines={1}>
+                {r === 'operador' ? 'Motoristas' : r === 'gestor' ? 'Gestores' : r === 'financeiro' ? 'Financeiro' : 'Admins'}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Busca */}
+        <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <Ionicons name="search" size={18} color={c.muted2} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar por nome ou e-mail"
+            placeholderTextColor={c.muted2}
+            style={{ flex: 1, fontFamily: font.body, fontSize: 14, color: c.text, paddingVertical: 0 }}
+          />
+          {query ? (
+            <Pressable onPress={() => setQuery('')} hitSlop={8}><Ionicons name="close-circle" size={18} color={c.muted2} /></Pressable>
+          ) : null}
+        </View>
+
+        {/* Grupos por categoria */}
+        {ROLE_ORDER.map((r) => {
+          const group = filtered.filter((m) => m.role === r);
+          if (group.length === 0) return null;
+          return (
+            <View key={r}>
+              <View style={styles.groupHead}>
+                <Text style={{ fontSize: 14 }}>{ROLE_META[r].emoji}</Text>
+                <Text style={{ fontFamily: font.display, fontSize: 14.5, color: c.text }}>{ROLE_META[r].label}</Text>
+                <View style={[styles.countPill, { backgroundColor: c.surface2 }]}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: c.muted }}>{group.length}</Text>
+                </View>
+              </View>
+              <Card style={{ marginHorizontal: spacing.lg }}>
+                {group.map((m, i) => {
+                  const ss = statusStyle(m.status);
+                  return (
+                    <Pressable key={m.id} onPress={() => openEdit(m)} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
+                      <View style={[styles.avatar, { backgroundColor: roleTint[r] + '22' }]}>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: roleTint[r] }}>{m.initials}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }} numberOfLines={1}>{m.name}</Text>
+                        <Text style={{ fontSize: 11, color: c.muted }} numberOfLines={1}>
+                          {m.email}{m.vehicle ? ` · ${m.vehicle}` : ''}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                        <View style={[styles.pill, { backgroundColor: ss.bg }]}>
+                          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ss.fg }} />
+                          <Text style={{ color: ss.fg, fontFamily: font.bodyBold, fontSize: 10, textTransform: 'capitalize' }}>{m.status}</Text>
+                        </View>
+                        <Text style={{ fontSize: 9.5, color: c.muted2 }}>{m.lastActive}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </Card>
+            </View>
+          );
+        })}
+
+        {filtered.length === 0 ? (
+          <View style={{ alignItems: 'center', padding: 40 }}>
+            <Ionicons name="people-outline" size={28} color={c.muted2} />
+            <Text style={{ color: c.muted, fontFamily: font.bodyBold, marginTop: 10 }}>Nenhum usuário encontrado</Text>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      {toast ? (
+        <View style={[styles.toast, { backgroundColor: c.navy, bottom: insets.bottom + 90 }]}>
+          <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12.5 }}>{toast}</Text>
+        </View>
+      ) : null}
+
+      <UserSheet open={sheetOpen} editing={editing} onClose={closeSheet} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: 8 },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
+  summary: { flexDirection: 'row', gap: 8, paddingHorizontal: spacing.lg, paddingTop: 4 },
+  sumCard: { flex: 1, borderWidth: 1, borderRadius: 14, paddingVertical: 10, alignItems: 'center', gap: 1 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: spacing.lg, marginTop: 14, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.lg, paddingTop: 20, paddingBottom: 10 },
+  countPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
+  avatar: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
+  toast: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 11, borderRadius: 14 },
+});

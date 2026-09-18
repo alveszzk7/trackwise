@@ -8,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  */
 export type Role = 'admin' | 'gestor' | 'financeiro' | 'operador';
 export type Section = 'finance' | 'fleet';
-export type TabKey = 'home' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'perfil';
+export type TabKey = 'home' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'usuarios' | 'perfil';
 
 export type User = {
   role: Role;
@@ -29,7 +29,8 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
   admin: {
     name: 'Administrador',
     short: 'Administrador · acesso total',
-    tabs: ['home', 'frota', 'm2m', 'financeiro', 'perfil'],
+    // Perfil fica acessível pelo avatar no topo (para caber Usuários na barra).
+    tabs: ['home', 'frota', 'm2m', 'financeiro', 'usuarios'],
     sections: ['finance', 'fleet'],
     home: 'home',
   },

@@ -32,9 +32,11 @@ export default function Home() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <LinearGradient colors={['#2740A8', '#4F6BFF']} style={styles.avatar}>
-            <Text style={{ color: '#fff', fontFamily: font.bodyBold }}>{user.initials}</Text>
-          </LinearGradient>
+          <Pressable onPress={() => router.push('/(tabs)/perfil')}>
+            <LinearGradient colors={['#2740A8', '#4F6BFF']} style={styles.avatar}>
+              <Text style={{ color: '#fff', fontFamily: font.bodyBold }}>{user.initials}</Text>
+            </LinearGradient>
+          </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 12.5, color: c.muted, fontFamily: font.bodyBold }}>
               {isDriver ? 'Boa viagem,' : 'Bem-vindo de volta,'}
