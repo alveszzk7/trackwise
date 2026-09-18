@@ -31,4 +31,4 @@ yarn-error.*
 
 dist-validate/
 *.log
-qr-lan.png
+qr-*.png
