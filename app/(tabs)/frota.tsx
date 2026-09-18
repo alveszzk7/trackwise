@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { Card, StatusPill } from '@/components/ui';
+import { TruckIcon } from '@/components/TruckIcon';
 import { EntrySheet } from '@/components/EntrySheet';
 import { vehicles, VehicleStatus } from '@/data/mock';
 
@@ -56,7 +57,7 @@ export default function Frota() {
             list.map((v, i) => (
               <Pressable key={v.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push(`/veiculo/${v.id}`)}>
                 <View style={[styles.icon, { backgroundColor: c.primarySoft }]}>
-                  <Ionicons name="bus" size={20} color={c.primary} />
+                  <TruckIcon size={24} color={c.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }}>{v.plate}</Text>

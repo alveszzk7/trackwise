@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Platform } from 'react-native';
 import { useTheme, font } from '@/theme/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
+import { TruckIcon } from '@/components/TruckIcon';
 
 export default function TabsLayout() {
   const { c } = useTheme();
@@ -44,7 +45,7 @@ export default function TabsLayout() {
         options={{
           title: 'Frota',
           href: has('frota') ? undefined : null,
-          tabBarIcon: ({ color, size }) => <Ionicons name="bus" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <TruckIcon size={size + 2} color={color as string} />,
         }}
       />
       <Tabs.Screen

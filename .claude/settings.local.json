@@ -10,7 +10,11 @@
       "PowerShell(winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements --disable-interactivity 2>&1)",
       "Bash(break)",
       "Bash(git add *)",
-      "Bash(git commit -q -m 'chore: configura EAS Update e tunnel \\(expo-updates + @expo/ngrok\\) *)"
+      "Bash(git commit -q -m 'chore: configura EAS Update e tunnel \\(expo-updates + @expo/ngrok\\) *)",
+      "Bash(git commit -q -m 'chore: ignore generated QR code images \\(qr-*.png\\) *)",
+      "Bash(xxd -l 16 gradle-log.txt)",
+      "Bash(git commit -q -m 'fix\\(android\\): add app icon and splash assets *)",
+      "Bash(git commit -q -m 'feat\\(brand\\): logo T no icone/splash e caminhao de entrega no simbolo de frota *)"
     ]
   }
 }

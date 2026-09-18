@@ -9,6 +9,7 @@ import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
 import { CashflowChart } from '@/components/Charts';
+import { TruckIcon } from '@/components/TruckIcon';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { kpis, cashflow, vehicles, m2m } from '@/data/mock';
 
@@ -80,7 +81,11 @@ export default function Home() {
                   <KpiCard label="Rodados no mês" value={kpis.kmMonth} trend="▲ 24 viagens" trendUp
                     icon={<Badge bg={c.primarySoft} fg={c.primary} name="speedometer" />} />
                   <KpiCard label="Veículos ativos" value={kpis.vehiclesActive}
-                    icon={<Badge bg={c.amberSoft} fg="#C9860C" name="bus" />} />
+                    icon={
+                      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.amberSoft, alignItems: 'center', justifyContent: 'center' }}>
+                        <TruckIcon size={20} color="#C9860C" />
+                      </View>
+                    } />
                 </>
               )}
             </View>

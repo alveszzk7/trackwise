@@ -44,11 +44,7 @@ export default function Login() {
         {/* Marca */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <LinearGradient colors={['#3355FF', '#5B78FF']} style={styles.logo}>
-            <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
-              <Path d="M3 13l2-5h9l3 4h4v4h-2" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-              <Circle cx={7} cy={17} r={2} stroke="#fff" strokeWidth={2} />
-              <Circle cx={17} cy={17} r={2} stroke="#fff" strokeWidth={2} />
-            </Svg>
+            <Text style={{ color: '#fff', fontFamily: font.displayBold, fontSize: 30, fontStyle: 'italic' }}>T</Text>
           </LinearGradient>
           <View>
             <Text style={{ fontFamily: font.displayBold, fontSize: 26, color: '#fff' }}>Trackwise</Text>
