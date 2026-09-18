@@ -32,3 +32,8 @@ yarn-error.*
 dist-validate/
 *.log
 qr-*.png
+
+gradle-clean.txt
+g.txt
+raw.gz
+gradle-log*.txt
