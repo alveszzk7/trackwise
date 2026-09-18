@@ -12,11 +12,13 @@ import {
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { UsersProvider } from '@/context/UsersContext';
+import { useOTAUpdates } from '@/hooks/useOTAUpdates';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const { c, isDark } = useTheme();
+  useOTAUpdates();
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />

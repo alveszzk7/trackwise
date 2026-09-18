@@ -2,7 +2,7 @@
   "expo": {
     "name": "Trackwise",
     "slug": "trackwise",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "trackwise",
     "userInterfaceStyle": "automatic",
@@ -35,6 +35,13 @@
           "resizeMode": "contain",
           "backgroundColor": "#0B1E3F"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Trackwise usa suas fotos para anexar comprovantes de despesas (ex.: nota de combustível).",
+          "cameraPermission": "O Trackwise usa a câmera para você fotografar comprovantes de despesas na viagem."
+        }
       ]
     ],
     "experiments": {
@@ -51,7 +58,9 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/0d6068b1-5816-446e-8246-9c9e5d879402"
+      "url": "https://u.expo.dev/0d6068b1-5816-446e-8246-9c9e5d879402",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

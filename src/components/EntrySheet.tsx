@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform } from 'react-native';
+import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, Image, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
 import { api } from '@/services/api';
 
@@ -23,11 +24,13 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
   const [type, setType] = useState<'receita' | 'despesa'>('receita');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [receipt, setReceipt] = useState<string | null>(null);
 
   useEffect(() => {
     if (kind === 'receita' || kind === 'despesa') setType(kind);
     setFields({});
     setErrors({});
+    setReceipt(null);
   }, [kind]);
 
   if (!kind) return null;
@@ -35,6 +38,25 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
   const set = (k: string, v: string) => setFields((f) => ({ ...f, [k]: v }));
   const num = (v?: string) => parseInt((v || '').replace(/\D/g, ''), 10) || 0;
+
+  // Foto do comprovante (câmera ou galeria). Funciona offline — guarda o URI local.
+  const pickReceipt = async (fromCamera: boolean) => {
+    try {
+      const perm = fromCamera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permissão necessária', 'Autorize o acesso para anexar o comprovante.');
+        return;
+      }
+      const res = fromCamera
+        ? await ImagePicker.launchCameraAsync({ quality: 0.5 })
+        : await ImagePicker.launchImageLibraryAsync({ quality: 0.5, mediaTypes: ImagePicker.MediaTypeOptions.Images });
+      if (!res.canceled && res.assets?.[0]) setReceipt(res.assets[0].uri);
+    } catch {
+      Alert.alert('Ops', 'Não foi possível abrir a câmera/galeria.');
+    }
+  };
 
   const submit = async () => {
     const e: Record<string, string> = {};
@@ -61,7 +83,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
     // Persiste (offline-first). Não bloqueia a UI se estiver sem rede.
     try {
       if (effectiveType) {
-        await api.createEntry({ type: effectiveType, amount: num(fields.amount) / 100, category: fields.category || '', date: fields.date || '', vehicleId: fields.vehicle });
+        await api.createEntry({ type: effectiveType, amount: num(fields.amount) / 100, category: fields.category || '', date: fields.date || '', vehicleId: fields.vehicle, receiptUri: receipt || undefined });
       } else if (kind === 'viagem') {
         await api.createTrip({ vehicleId: fields.vehicle || '', origin: fields.origin || '', destination: fields.destination || '', odometerStart: num(fields.ki), odometerEnd: num(fields.kf) });
       } else if (kind === 'hodometro') {
@@ -107,6 +129,30 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
               <Field label="Veículo (opcional)">
                 <Input value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" />
               </Field>
+              <View style={{ paddingHorizontal: 22, paddingBottom: 14 }}>
+                <Text style={{ fontSize: 11.5, fontFamily: font.bodyBold, color: c.muted, marginBottom: 7 }}>
+                  Comprovante (foto)
+                </Text>
+                {receipt ? (
+                  <View>
+                    <Image source={{ uri: receipt }} style={{ width: '100%', height: 170, borderRadius: 14, backgroundColor: c.surface2 }} resizeMode="cover" />
+                    <Pressable onPress={() => setReceipt(null)} style={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(6,14,30,.72)', borderRadius: 20, padding: 6 }}>
+                      <Ionicons name="close" size={16} color="#fff" />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Pressable onPress={() => pickReceipt(true)} style={[styles.receiptBtn, { borderColor: c.line, backgroundColor: c.surface2 }]}>
+                      <Ionicons name="camera" size={18} color={c.primary} />
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 12.5, color: c.text }}>Tirar foto</Text>
+                    </Pressable>
+                    <Pressable onPress={() => pickReceipt(false)} style={[styles.receiptBtn, { borderColor: c.line, backgroundColor: c.surface2 }]}>
+                      <Ionicons name="image" size={18} color={c.primary} />
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 12.5, color: c.text }}>Galeria</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
             </>
           )}
 
@@ -214,5 +260,6 @@ const styles = StyleSheet.create({
   grip: { width: 40, height: 5, borderRadius: 6, alignSelf: 'center', marginVertical: 12 },
   title: { fontFamily: font.displayBold, fontSize: 18, marginHorizontal: 22, marginBottom: 12 },
   typeToggle: { flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingBottom: 16 },
+  receiptBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderRadius: 14, paddingVertical: 14 },
   submit: { marginHorizontal: 22, marginTop: 8, borderRadius: 15, paddingVertical: 15, alignItems: 'center' },
 });

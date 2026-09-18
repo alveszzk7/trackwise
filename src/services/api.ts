@@ -47,6 +47,7 @@ export const api = {
     vehicleId?: string;
     paymentMethod?: string;
     date: string;
+    receiptUri?: string; // foto do comprovante (URI local; enviar ao sincronizar)
   }) {
     return enqueue('POST', '/entries', payload);
   },
