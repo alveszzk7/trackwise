@@ -41,6 +41,12 @@
         "projectId": "0d6068b1-5816-446e-8246-9c9e5d879402"
       }
     },
-    "owner": "kauualves"
+    "owner": "kauualves",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/0d6068b1-5816-446e-8246-9c9e5d879402"
+    }
   }
 }
