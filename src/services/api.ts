@@ -8,8 +8,9 @@
  */
 import * as mock from '@/data/mock';
 import { enqueue } from './offlineQueue';
+import { BASE_URL } from './config';
 
-export const BASE_URL = 'https://api.trackwise.app'; // TODO: definir ambiente real
+export { BASE_URL };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {

@@ -7,7 +7,7 @@
  * WatermelonDB ou expo-sqlite para volume maior, e NetInfo para detectar rede.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BASE_URL } from './api';
+import { BASE_URL } from './config';
 
 const QUEUE_KEY = '@trackwise/outbox';
 

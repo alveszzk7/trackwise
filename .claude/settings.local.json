@@ -15,7 +15,8 @@
       "Bash(xxd -l 16 gradle-log.txt)",
       "Bash(git commit -q -m 'fix\\(android\\): add app icon and splash assets *)",
       "Bash(git commit -q -m 'feat\\(brand\\): logo T no icone/splash e caminhao de entrega no simbolo de frota *)",
-      "Bash(git commit -q -m 'feat\\(admin\\): aba Usuarios com equipe agrupada por categoria e criacao de login *)"
+      "Bash(git commit -q -m 'feat\\(admin\\): aba Usuarios com equipe agrupada por categoria e criacao de login *)",
+      "Bash(curl -s -o /dev/null -w \"manifest_http=%{http_code}\\\\n\" http://localhost:8081/ -H \"expo-platform: ios\")"
     ]
   }
 }
