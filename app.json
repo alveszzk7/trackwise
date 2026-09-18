@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "scheme": "trackwise",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.trackwise.fleet"
@@ -13,12 +14,14 @@
     "android": {
       "package": "app.trackwise.fleet",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B1E3F"
       }
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -27,8 +30,10 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0B1E3F",
-          "resizeMode": "contain"
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B1E3F"
         }
       ]
     ],
