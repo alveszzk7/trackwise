@@ -3,6 +3,27 @@ import { View, Text } from 'react-native';
 import Svg, { Path, Circle, Defs, LinearGradient, Stop, G, Rect } from 'react-native-svg';
 import { useTheme, font } from '@/theme/ThemeContext';
 
+/** Minigráfico (sparkline) de área — usado em cards de resumo. */
+export function Sparkline({ values, color, width = 96, height = 36, fillOpacity = 0.18 }: { values: number[]; color?: string; width?: number; height?: number; fillOpacity?: number }) {
+  const { c } = useTheme();
+  const stroke = color || c.primary;
+  const n = values.length;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const range = max - min || 1;
+  const gx = (i: number) => (i * width) / (n - 1);
+  const gy = (v: number) => height - 2 - ((v - min) / range) * (height - 4);
+  const line = values.map((v, i) => `${i ? 'L' : 'M'}${gx(i).toFixed(1)} ${gy(v).toFixed(1)}`).join(' ');
+  const area = `${line} L${width} ${height} L0 ${height} Z`;
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Path d={area} fill={stroke} fillOpacity={fillOpacity} />
+      <Path d={line} fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={gx(n - 1)} cy={gy(values[n - 1])} r={2.6} fill={stroke} />
+    </Svg>
+  );
+}
+
 /** Gráfico de barras (ex.: km rodados por dia na semana). Destaca a maior barra. */
 export function BarChart({ labels, values }: { labels: string[]; values: number[] }) {
   const { c } = useTheme();

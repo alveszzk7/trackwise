@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
-import { CashflowChart } from '@/components/Charts';
+import { CashflowChart, Sparkline } from '@/components/Charts';
 import { TruckIcon } from '@/components/TruckIcon';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
@@ -52,9 +52,16 @@ export default function Home() {
             {can('finance') && (
               <View style={{ paddingHorizontal: spacing.lg }}>
                 <Hero>
-                  <Text style={styles.heroLabel}>Saldo em caixa · Setembro</Text>
-                  <Text style={styles.heroBalance}>{kpis.balance}</Text>
-                  <Text style={styles.heroSub}>▲ {kpis.balanceTrend} vs. mês anterior</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.heroLabel}>Saldo em caixa · Setembro</Text>
+                      <Text style={styles.heroBalance}>{kpis.balance}</Text>
+                      <Text style={styles.heroSub}>▲ {kpis.balanceTrend} vs. mês anterior</Text>
+                    </View>
+                    <View style={{ paddingTop: 4 }}>
+                      <Sparkline values={cashflow['6'].inc} color="#8fd0ff" width={88} height={42} />
+                    </View>
+                  </View>
                   <View style={{ flexDirection: 'row', gap: 22, marginTop: 16 }}>
                     <MiniStat label="Receitas" value={kpis.revenue} />
                     <MiniStat label="Despesas" value={kpis.expense} />
