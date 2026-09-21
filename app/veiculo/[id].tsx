@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, G } from 'react-native-svg';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { Card, SectionHeader, KpiCard, StatusPill } from '@/components/ui';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet } from '@/components/EntrySheet';
 import { vehicles } from '@/data/mock';
 
@@ -18,7 +18,6 @@ const MAINTENANCE = [
 export default function VehicleDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [sheet, setSheet] = useState(false);
 
@@ -29,7 +28,7 @@ export default function VehicleDetail() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ResponsiveScroll>
         <View style={styles.head}>
           <Pressable style={[styles.back, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => router.back()}>
             <Ionicons name="chevron-back" size={18} color={c.text} />
@@ -88,7 +87,7 @@ export default function VehicleDetail() {
             </View>
           ))}
         </Card>
-      </ScrollView>
+      </ResponsiveScroll>
 
       <EntrySheet kind={sheet ? 'despesa' : null} onClose={() => setSheet(false)} />
     </View>

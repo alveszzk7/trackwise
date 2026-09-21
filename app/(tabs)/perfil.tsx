@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { useAuth, ROLE_CONFIG, Role } from '@/context/AuthContext';
 import { Card, SectionHeader, StatusPill } from '@/components/ui';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 
 const RBAC: { role: Role; emoji: string; desc: string }[] = [
   { role: 'admin', emoji: '👑', desc: 'Acesso total ao sistema' },
@@ -17,7 +17,6 @@ const RBAC: { role: Role; emoji: string; desc: string }[] = [
 export default function Perfil() {
   const { c, isDark, toggle } = useTheme();
   const { user, signOut } = useAuth();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
 
   if (!user) return null;
@@ -28,7 +27,8 @@ export default function Perfil() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ResponsiveScroll>
       <View style={{ paddingHorizontal: spacing.lg, paddingBottom: 6 }}>
         <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Perfil</Text>
         <Text style={{ fontSize: 12, color: c.muted }}>Conta & permissões</Text>
@@ -86,7 +86,8 @@ export default function Perfil() {
       <Pressable style={[styles.logout, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doLogout}>
         <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 15 }}>Sair da conta</Text>
       </Pressable>
-    </ScrollView>
+      </ResponsiveScroll>
+    </View>
   );
 }
 

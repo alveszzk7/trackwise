@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { Card, StatusPill } from '@/components/ui';
 import { TruckIcon } from '@/components/TruckIcon';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet } from '@/components/EntrySheet';
 import { vehicles, VehicleStatus } from '@/data/mock';
 
@@ -17,7 +16,6 @@ const FILTERS: { label: string; match: VehicleStatus | 'all' }[] = [
 
 export default function Frota() {
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [filter, setFilter] = useState<VehicleStatus | 'all'>('all');
   const [sheet, setSheet] = useState(false);
@@ -26,7 +24,7 @@ export default function Frota() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ResponsiveScroll>
         <View style={styles.head}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Frota</Text>
@@ -68,7 +66,7 @@ export default function Frota() {
             ))
           )}
         </Card>
-      </ScrollView>
+      </ResponsiveScroll>
 
       <EntrySheet kind={sheet ? 'veiculo' : null} onClose={() => setSheet(false)} />
     </View>

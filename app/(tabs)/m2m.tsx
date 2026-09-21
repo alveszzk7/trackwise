@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,15 +7,16 @@ import Svg, { Path, Circle, G } from 'react-native-svg';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { Card, SectionHeader, KpiCard, StatusPill } from '@/components/ui';
 import { SignalBars } from '@/components/Charts';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { vehicles, m2m } from '@/data/mock';
 
 export default function M2M() {
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
 
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ResponsiveScroll>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>M2M</Text>
@@ -86,7 +86,8 @@ export default function M2M() {
           </Pressable>
         ))}
       </Card>
-    </ScrollView>
+      </ResponsiveScroll>
+    </View>
   );
 }
 

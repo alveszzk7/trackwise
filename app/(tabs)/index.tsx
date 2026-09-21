@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,13 +9,13 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
 import { CashflowChart } from '@/components/Charts';
 import { TruckIcon } from '@/components/TruckIcon';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { kpis, cashflow, vehicles, m2m } from '@/data/mock';
 
 export default function Home() {
   const { c } = useTheme();
   const { user, can } = useAuth();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [range, setRange] = useState<'3' | '6' | '12'>('6');
   const [sheet, setSheet] = useState<EntryKind | null>(null);
@@ -26,10 +25,7 @@ export default function Home() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 24 }}
-        showsVerticalScrollIndicator={false}
-      >
+      <ResponsiveScroll topGap={8}>
         {/* Header */}
         <View style={styles.header}>
           <Pressable onPress={() => router.push('/(tabs)/perfil')}>
@@ -165,7 +161,7 @@ export default function Home() {
             )}
           </>
         )}
-      </ScrollView>
+      </ResponsiveScroll>
 
       <EntrySheet kind={sheet} onClose={() => setSheet(null)} />
     </View>

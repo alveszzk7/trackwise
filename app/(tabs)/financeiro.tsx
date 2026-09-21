@@ -1,21 +1,20 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { Card, SectionHeader, Hero } from '@/components/ui';
 import { Donut } from '@/components/Charts';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { expenseCategories, transactions, kpis } from '@/data/mock';
 
 export default function Financeiro() {
   const { c } = useTheme();
-  const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<EntryKind | null>(null);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ResponsiveScroll>
         <View style={{ paddingHorizontal: spacing.lg, paddingBottom: 6 }}>
           <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Financeiro</Text>
           <Text style={{ fontSize: 12, color: c.muted }}>Fluxo de caixa & projeções</Text>
@@ -60,7 +59,7 @@ export default function Financeiro() {
             </View>
           ))}
         </Card>
-      </ScrollView>
+      </ResponsiveScroll>
 
       <EntrySheet kind={sheet} onClose={() => setSheet(null)} />
     </View>

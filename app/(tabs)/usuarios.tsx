@@ -6,6 +6,7 @@ import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth, ROLE_CONFIG, Role } from '@/context/AuthContext';
 import { useUsers } from '@/context/UsersContext';
 import { Card } from '@/components/ui';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { UserSheet } from '@/components/UserSheet';
 import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META } from '@/data/users';
 
@@ -51,7 +52,7 @@ export default function Usuarios() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <ResponsiveScroll>
         <View style={styles.head}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Usuários</Text>
@@ -141,7 +142,7 @@ export default function Usuarios() {
             <Text style={{ color: c.muted, fontFamily: font.bodyBold, marginTop: 10 }}>Nenhum usuário encontrado</Text>
           </View>
         ) : null}
-      </ScrollView>
+      </ResponsiveScroll>
 
       {toast ? (
         <View style={[styles.toast, { backgroundColor: c.navy, bottom: insets.bottom + 90 }]}>
