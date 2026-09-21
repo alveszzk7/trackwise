@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { verifyCredentials } from '@/services/credentials';
 
 /**
  * Controle de acesso (RBAC) — perfis definidos no documento do projeto:
@@ -71,6 +72,8 @@ type AuthValue = {
   can: (section: Section) => boolean;
   signInWithGoogle: () => Promise<void>;
   signInAs: (role: Role) => Promise<void>;
+  signInWithPassword: (email: string, password: string) => Promise<boolean>;
+  requestPasswordReset: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -108,6 +111,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // TODO: trocar por expo-auth-session + Google OAuth2 real.
       signInWithGoogle: async () => persist(DEMO_USERS.admin),
       signInAs: async (role) => persist(DEMO_USERS[role]),
+      signInWithPassword: async (email, password) => {
+        const cred = await verifyCredentials(email, password);
+        if (!cred) return false;
+        await persist({ role: cred.role, name: cred.name, email: cred.email, initials: cred.initials });
+        return true;
+      },
+      // TODO: backend real enviaria o e-mail de recuperação. Aqui apenas registramos a intenção.
+      requestPasswordReset: async (_email) => { /* no-op na fase demo */ },
       signOut: async () => persist(null),
     }),
     [user, ready],

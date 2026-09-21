@@ -32,6 +32,7 @@ export function initialsFrom(name: string): string {
 }
 
 export const seedTeam: TeamMember[] = [
+  { id: 'u0', name: 'Vinicius Souza', email: 'vinicius.souza@trackwise.app', phone: '(35) 99999-0000', role: 'admin', status: 'ativo', initials: 'VS', lastActive: 'agora' },
   { id: 'u1', name: 'Kauê Costa', email: 'intelegenciac@gmail.com', phone: '(35) 99999-0001', role: 'admin', status: 'ativo', initials: 'KC', lastActive: 'agora' },
   { id: 'u2', name: 'Ana Guedes', email: 'ana.guedes@trackwise.app', phone: '(35) 99999-0002', role: 'gestor', status: 'ativo', initials: 'AG', lastActive: 'há 2 h' },
   { id: 'u3', name: 'Bruno Tavares', email: 'bruno.tavares@trackwise.app', phone: '(35) 99999-0003', role: 'gestor', status: 'ativo', initials: 'BT', lastActive: 'ontem' },
