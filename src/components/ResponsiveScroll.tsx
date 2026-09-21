@@ -1,13 +1,14 @@
 import React from 'react';
 import { ScrollView, View, useWindowDimensions, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '@/theme/ThemeContext';
 
 /**
  * ScrollView responsivo padrão do app.
  * - Em celulares: conteúdo ocupa a largura toda.
- * - Em tablets / telas largas: limita a ~720px e centraliza,
- *   evitando cards esticados e mantendo boa leitura.
- * Já aplica o padding de safe-area no topo.
+ * - Em tablets / telas largas: limita a ~720px e centraliza.
+ * - Faixa de fundo no topo cobrindo a área da barra de status (Android edge-to-edge),
+ *   para o conteúdo não "colidir" com o relógio/bateria ao rolar.
  */
 export function ResponsiveScroll({
   children,
@@ -22,6 +23,7 @@ export function ResponsiveScroll({
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const { c } = useTheme();
   const wide = width > maxWidth;
 
   const content: ViewStyle = {
@@ -31,9 +33,13 @@ export function ResponsiveScroll({
   };
 
   return (
-    <ScrollView contentContainerStyle={content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <View style={{ width: '100%', maxWidth }}>{children}</View>
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={{ width: '100%', maxWidth }}>{children}</View>
+      </ScrollView>
+      {/* Faixa da barra de status (fica por cima do conteúdo que rola) */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: c.bg }} />
+    </View>
   );
 }
 
