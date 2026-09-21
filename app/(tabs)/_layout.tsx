@@ -45,6 +45,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="operacao"
+        options={{
+          title: 'Operação',
+          href: has('operacao') ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="pulse" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="frota"
         options={{
           title: 'Frota',
@@ -71,7 +79,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="usuarios"
         options={{
-          title: 'Usuários',
+          title: 'Equipe',
           href: has('usuarios') ? undefined : null,
           tabBarIcon: ({ color, size }) => <Ionicons name="people" size={size} color={color} />,
         }}

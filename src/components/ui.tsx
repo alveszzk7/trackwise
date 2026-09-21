@@ -40,7 +40,7 @@ export function KpiCard({
 }) {
   const { c } = useTheme();
   return (
-    <Card style={{ flex: 1, padding: 14 }}>
+    <Card style={{ flexGrow: 1, flexBasis: '47%', padding: 14 }}>
       {icon}
       <Text style={{ fontFamily: font.display, fontSize: 19, color: c.text, marginTop: icon ? 8 : 0 }}>{value}</Text>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: c.muted, marginTop: 1 }}>{label}</Text>

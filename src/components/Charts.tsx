@@ -1,7 +1,38 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import Svg, { Path, Circle, Defs, LinearGradient, Stop, G } from 'react-native-svg';
+import Svg, { Path, Circle, Defs, LinearGradient, Stop, G, Rect } from 'react-native-svg';
 import { useTheme, font } from '@/theme/ThemeContext';
+
+/** Gráfico de barras (ex.: km rodados por dia na semana). Destaca a maior barra. */
+export function BarChart({ labels, values }: { labels: string[]; values: number[] }) {
+  const { c } = useTheme();
+  const W = 320;
+  const H = 128;
+  const pad = 6;
+  const n = values.length;
+  const max = Math.max(...values) * 1.15 || 1;
+  const peak = Math.max(...values);
+  const slot = (W - 2 * pad) / n;
+  const bw = slot * 0.5;
+  return (
+    <View>
+      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
+        {values.map((v, i) => {
+          const h = (v / max) * (H - 2 * pad);
+          const x = pad + i * slot + (slot - bw) / 2;
+          const y = H - pad - h;
+          const isPeak = v === peak;
+          return <Rect key={i} x={x} y={y} width={bw} height={h} rx={4} fill={c.primary} fillOpacity={isPeak ? 1 : 0.28} />;
+        })}
+      </Svg>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6, paddingTop: 4 }}>
+        {labels.map((l, i) => (
+          <Text key={i} style={{ fontSize: 10, color: c.muted2, fontFamily: font.bodyBold, flex: 1, textAlign: 'center' }}>{l}</Text>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 /** Gráfico de fluxo de caixa (área de entradas + linha de saídas). */
 export function CashflowChart({ inc, exp, labels }: { inc: number[]; exp: number[]; labels: string[] }) {

@@ -16,15 +16,42 @@ export type Vehicle = {
   consumption: string;
   totalCost: string;
   location: string;
+  driver: string;
+  fuel: number; // 0..100 (%)
 };
 
 export const vehicles: Vehicle[] = [
-  { id: 'rtk-2f19', plate: 'RTK-2F19', model: 'Scania R450', year: '2021 · Diesel S10', status: 'on', signal: 4, speed: '92 km/h', odometer: '418.320 km', kmMonth: '18.240', costPerKm: 'R$ 3,71', consumption: '2,4 km/l', totalCost: 'R$ 67,6k', location: 'BR-116, km 214 · Registro/SP' },
-  { id: 'bwl-9c02', plate: 'BWL-9C02', model: 'Volvo FH', year: '2020 · Diesel S10', status: 'on', signal: 3, speed: '104 km/h', odometer: '502.140 km', kmMonth: '21.110', costPerKm: 'R$ 3,08', consumption: '2,6 km/l', totalCost: 'R$ 65,0k', location: 'BR-101, km 88 · Itajaí/SC' },
-  { id: 'pxg-5510', plate: 'PXG-5510', model: 'Mercedes Actros', year: '2022 · Diesel S10', status: 'on', signal: 4, speed: '78 km/h', odometer: '331.900 km', kmMonth: '15.980', costPerKm: 'R$ 2,64', consumption: '2,8 km/l', totalCost: 'R$ 42,2k', location: 'BR-050, km 120 · Uberaba/MG' },
-  { id: 'jhr-4420', plate: 'JHR-4420', model: 'DAF XF', year: '2019 · Diesel S10', status: 'off', signal: 0, speed: 'sem sinal', odometer: '274.500 km', kmMonth: '12.300', costPerKm: 'R$ 2,90', consumption: '2,5 km/l', totalCost: 'R$ 35,7k', location: 'Última: Túnel Serra do Cafezal' },
-  { id: 'lmn-1180', plate: 'LMN-1180', model: 'Iveco S-Way', year: '2023 · Diesel S10', status: 'mn', signal: 2, speed: 'oficina', odometer: '188.240 km', kmMonth: '9.870', costPerKm: 'R$ 2,41', consumption: '3,0 km/l', totalCost: 'R$ 23,8k', location: 'Oficina central · São Paulo/SP' },
-  { id: 'qaz-7734', plate: 'QAZ-7734', model: 'Scania G410', year: '2021 · Diesel S10', status: 'on', signal: 3, speed: '64 km/h', odometer: '409.010 km', kmMonth: '14.410', costPerKm: 'R$ 2,77', consumption: '2,7 km/l', totalCost: 'R$ 39,9k', location: 'BR-153, km 45 · Anápolis/GO' },
+  { id: 'rtk-2f19', plate: 'RTK-2F19', model: 'Scania R450', year: '2021 · Diesel S10', status: 'on', signal: 4, speed: '92 km/h', odometer: '418.320 km', kmMonth: '18.240', costPerKm: 'R$ 3,71', consumption: '2,4 km/l', totalCost: 'R$ 67,6k', location: 'BR-116, km 214 · Registro/SP', driver: 'Marcos Rocha', fuel: 72 },
+  { id: 'bwl-9c02', plate: 'BWL-9C02', model: 'Volvo FH', year: '2020 · Diesel S10', status: 'on', signal: 3, speed: '104 km/h', odometer: '502.140 km', kmMonth: '21.110', costPerKm: 'R$ 3,08', consumption: '2,6 km/l', totalCost: 'R$ 65,0k', location: 'BR-101, km 88 · Itajaí/SC', driver: 'Diego Nunes', fuel: 45 },
+  { id: 'pxg-5510', plate: 'PXG-5510', model: 'Mercedes Actros', year: '2022 · Diesel S10', status: 'on', signal: 4, speed: '78 km/h', odometer: '331.900 km', kmMonth: '15.980', costPerKm: 'R$ 2,64', consumption: '2,8 km/l', totalCost: 'R$ 42,2k', location: 'BR-050, km 120 · Uberaba/MG', driver: 'Paulo Vieira', fuel: 61 },
+  { id: 'jhr-4420', plate: 'JHR-4420', model: 'DAF XF', year: '2019 · Diesel S10', status: 'off', signal: 0, speed: 'sem sinal', odometer: '274.500 km', kmMonth: '12.300', costPerKm: 'R$ 2,90', consumption: '2,5 km/l', totalCost: 'R$ 35,7k', location: 'Última: Túnel Serra do Cafezal', driver: '—', fuel: 30 },
+  { id: 'lmn-1180', plate: 'LMN-1180', model: 'Iveco S-Way', year: '2023 · Diesel S10', status: 'mn', signal: 2, speed: 'oficina', odometer: '188.240 km', kmMonth: '9.870', costPerKm: 'R$ 2,41', consumption: '3,0 km/l', totalCost: 'R$ 23,8k', location: 'Oficina central · São Paulo/SP', driver: '—', fuel: 88 },
+  { id: 'qaz-7734', plate: 'QAZ-7734', model: 'Scania G410', year: '2021 · Diesel S10', status: 'on', signal: 3, speed: '64 km/h', odometer: '409.010 km', kmMonth: '14.410', costPerKm: 'R$ 2,77', consumption: '2,7 km/l', totalCost: 'R$ 39,9k', location: 'BR-153, km 45 · Anápolis/GO', driver: 'Carla Mendes', fuel: 64 },
+];
+
+export const operational = {
+  cards: [
+    { label: 'Em rota agora', value: '14', trend: '▼ −1 vs ontem', up: false },
+    { label: 'Km hoje', value: '18.402', trend: '▲ +12% vs média', up: true },
+    { label: 'Eficiência', value: '91%', trend: '▲ +3% na semana', up: true },
+    { label: 'Combustível médio', value: '62%', trend: '▼ −5% vs ontem', up: false },
+    { label: 'Veículos ativos', value: '18 / 22', trend: '▲ +2 hoje', up: true },
+    { label: 'Alertas ativos', value: '4', trend: '2 críticos', up: false },
+  ],
+  kmPerDay: {
+    labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'],
+    values: [15200, 16800, 14300, 18402, 17600, 9200, 4100],
+  },
+};
+
+export type MaintenanceItem = { vehicle: string; service: string; when: string; status: 'vencida' | 'proxima' };
+
+export const maintenance: MaintenanceItem[] = [
+  { vehicle: 'JHR-4420', service: 'Manutenção vencida', when: 'há 3 dias', status: 'vencida' },
+  { vehicle: 'RTK-2F19', service: 'Troca de óleo e filtros', when: '22/09', status: 'proxima' },
+  { vehicle: 'LMN-1180', service: 'Revisão de pneus', when: '24/09', status: 'proxima' },
+  { vehicle: 'BWL-9C02', service: 'Freios — inspeção', when: '26/09', status: 'proxima' },
+  { vehicle: 'QAZ-7734', service: 'Filtro de ar-condicionado', when: '28/09', status: 'proxima' },
 ];
 
 export type Tx = { id: string; title: string; date: string; value: string; positive: boolean };

@@ -9,7 +9,7 @@ import { verifyCredentials } from '@/services/credentials';
  */
 export type Role = 'admin' | 'gestor' | 'financeiro' | 'operador';
 export type Section = 'finance' | 'fleet';
-export type TabKey = 'home' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'usuarios' | 'perfil';
+export type TabKey = 'home' | 'operacao' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'usuarios' | 'perfil';
 
 export type User = {
   role: Role;
@@ -30,15 +30,15 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
   admin: {
     name: 'Administrador',
     short: 'Administrador · acesso total',
-    // Perfil fica acessível pelo avatar no topo (para caber Usuários na barra).
-    tabs: ['home', 'frota', 'm2m', 'financeiro', 'usuarios'],
+    // Perfil fica acessível pelo avatar no topo (para caber as abas na barra).
+    tabs: ['home', 'operacao', 'frota', 'm2m', 'financeiro', 'usuarios'],
     sections: ['finance', 'fleet'],
     home: 'home',
   },
   gestor: {
     name: 'Gestor de Frota',
     short: 'Gestor de Frota',
-    tabs: ['home', 'frota', 'm2m', 'perfil'],
+    tabs: ['home', 'operacao', 'frota', 'm2m', 'perfil'],
     sections: ['fleet'],
     home: 'home',
   },
