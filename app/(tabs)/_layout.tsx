@@ -2,6 +2,7 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, font } from '@/theme/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { TruckIcon } from '@/components/TruckIcon';
@@ -9,6 +10,7 @@ import { TruckIcon } from '@/components/TruckIcon';
 export default function TabsLayout() {
   const { c } = useTheme();
   const { config } = useAuth();
+  const insets = useSafeAreaInsets();
   const tabs = config?.tabs ?? [];
 
   // 'home' e 'motorista' compartilham a rota index.
@@ -26,10 +28,12 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: c.surface,
           borderTopColor: c.line,
-          height: Platform.OS === 'ios' ? 86 : 66,
+          // Reserva a área da barra de navegação do Android / home indicator do iOS
+          height: (Platform.OS === 'ios' ? 56 : 60) + insets.bottom,
+          paddingBottom: insets.bottom + 8,
           paddingTop: 8,
         },
-        tabBarLabelStyle: { fontFamily: font.bodyBold, fontSize: 10.5 },
+        tabBarLabelStyle: { fontFamily: font.bodyBold, fontSize: 10.5, marginTop: 2 },
       }}
     >
       <Tabs.Screen
