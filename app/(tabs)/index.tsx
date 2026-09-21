@@ -11,7 +11,8 @@ import { CashflowChart, Sparkline } from '@/components/Charts';
 import { TruckIcon } from '@/components/TruckIcon';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
-import { kpis, cashflow, vehicles, m2m } from '@/data/mock';
+import { kpis, vehicles, m2m } from '@/data/mock';
+import { financeKpis, financeCashflow } from '@/data/finance';
 
 export default function Home() {
   const { c } = useTheme();
@@ -54,18 +55,18 @@ export default function Home() {
                 <Hero>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.heroLabel}>Saldo em caixa · Setembro</Text>
-                      <Text style={styles.heroBalance}>{kpis.balance}</Text>
-                      <Text style={styles.heroSub}>▲ {kpis.balanceTrend} vs. mês anterior</Text>
+                      <Text style={styles.heroLabel}>Saldo em caixa · realizado</Text>
+                      <Text style={styles.heroBalance}>{financeKpis.balance}</Text>
+                      <Text style={styles.heroSub}>A pagar em set · {financeKpis.toPayMonth}</Text>
                     </View>
                     <View style={{ paddingTop: 4 }}>
-                      <Sparkline values={cashflow['6'].inc} color="#8fd0ff" width={88} height={42} />
+                      <Sparkline values={financeCashflow['6'].inc} color="#8fd0ff" width={88} height={42} />
                     </View>
                   </View>
                   <View style={{ flexDirection: 'row', gap: 22, marginTop: 16 }}>
-                    <MiniStat label="Receitas" value={kpis.revenue} />
-                    <MiniStat label="Despesas" value={kpis.expense} />
-                    <MiniStat label="Custo/km" value={kpis.costPerKm} />
+                    <MiniStat label="Entradas" value={financeKpis.revenue} />
+                    <MiniStat label="Saídas" value={financeKpis.expense} />
+                    <MiniStat label="Pendente" value={financeKpis.toPayTotal} />
                   </View>
                 </Hero>
               </View>
@@ -75,9 +76,9 @@ export default function Home() {
             <View style={styles.grid}>
               {can('finance') && (
                 <>
-                  <KpiCard label="Receitas (fretes)" value={kpis.revenue} trend="▲ 8,1% no mês" trendUp
+                  <KpiCard label="Entradas (pagas)" value={financeKpis.revenue} trend="Jul + Ago" trendUp
                     icon={<Badge bg={c.goodSoft} fg={c.good} name="trending-up" />} />
-                  <KpiCard label="Despesas" value={kpis.expense} trend="▲ 3,2% no mês"
+                  <KpiCard label="Saídas (pagas)" value={financeKpis.expense} trend="Jul + Ago"
                     icon={<Badge bg={c.badSoft} fg={c.bad} name="trending-down" />} />
                 </>
               )}
@@ -104,7 +105,7 @@ export default function Home() {
                     <Segmented value={range} onChange={setRange} />
                   </View>
                   <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
-                    <CashflowChart {...cashflow[range]} />
+                    <CashflowChart {...financeCashflow[range]} />
                   </View>
                 </Card>
               </>
