@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { useAuth, ROLE_CONFIG, Role } from '@/context/AuthContext';
-import { Card, SectionHeader, StatusPill } from '@/components/ui';
+import { Card, SectionHeader, StatusPill, ScreenHeader } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 
 const RBAC: { role: Role; emoji: string; desc: string }[] = [
@@ -29,10 +29,7 @@ export default function Perfil() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll>
-      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: 6 }}>
-        <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Perfil</Text>
-        <Text style={{ fontSize: 12, color: c.muted }}>Conta & permissões</Text>
-      </View>
+      <ScreenHeader eyebrow="CONTA" title="Perfil" subtitle="Conta & permissões" />
 
       <Card style={{ marginHorizontal: spacing.lg, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <LinearGradient colors={['#2740A8', '#4F6BFF']} style={styles.avatar}>

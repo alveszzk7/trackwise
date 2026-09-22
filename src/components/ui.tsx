@@ -25,24 +25,46 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   );
 }
 
+/** Cabeçalho de tela padrão: eyebrow (rótulo em maiúsculas) + título + subtítulo + slot à direita. */
+export function ScreenHeader({ eyebrow, title, subtitle, right }: { eyebrow?: string; title: string; subtitle?: string; right?: React.ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <View style={styles.screenHead}>
+      <View style={{ flex: 1 }}>
+        {eyebrow ? <Text style={[styles.eyebrow, { color: c.muted2 }]}>{eyebrow}</Text> : null}
+        <Text style={[styles.screenTitle, { color: c.text }]}>{title}</Text>
+        {subtitle ? <Text style={{ fontSize: 12, color: c.muted, marginTop: 2 }}>{subtitle}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
 export function KpiCard({
   label,
   value,
   trend,
   trendUp,
   icon,
+  spark,
 }: {
   label: string;
   value: string;
   trend?: string;
   trendUp?: boolean;
   icon?: React.ReactNode;
+  spark?: React.ReactNode;
 }) {
   const { c } = useTheme();
   return (
     <Card style={{ flexGrow: 1, flexBasis: '47%', padding: 14 }}>
-      {icon}
-      <Text style={{ fontFamily: font.display, fontSize: 19, color: c.text, marginTop: icon ? 8 : 0 }}>{value}</Text>
+      {(icon || spark) ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          {icon}
+          {spark ? <View style={{ opacity: 0.9 }}>{spark}</View> : null}
+        </View>
+      ) : null}
+      <Text style={{ fontFamily: font.display, fontSize: 19, color: c.text, marginTop: (icon || spark) ? 8 : 0 }}>{value}</Text>
       <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: c.muted, marginTop: 1 }}>{label}</Text>
       {trend ? (
         <Text style={{ fontFamily: font.bodyBold, fontSize: 11, marginTop: 6, color: trendUp ? c.good : c.bad }}>
@@ -93,6 +115,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   secTitle: { fontFamily: font.display, fontSize: 15.5 },
+  screenHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 8 },
+  eyebrow: { fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1.5, marginBottom: 1 },
+  screenTitle: { fontFamily: font.display, fontSize: 22 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill },
   hero: { borderRadius: radius.xl, padding: 20, overflow: 'hidden' },
 });

@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth, ROLE_CONFIG, Role } from '@/context/AuthContext';
 import { useUsers } from '@/context/UsersContext';
-import { Card } from '@/components/ui';
+import { Card, ScreenHeader } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { UserSheet } from '@/components/UserSheet';
 import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META } from '@/data/users';
@@ -53,16 +53,14 @@ export default function Usuarios() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll>
-        <View style={styles.head}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Usuários</Text>
-            <Text style={{ fontSize: 12, color: c.muted }}>{members.length} pessoas · {members.filter((m) => m.status === 'ativo').length} ativas</Text>
-          </View>
-          <Pressable style={[styles.addBtn, { backgroundColor: c.primary }]} onPress={openNew}>
-            <Ionicons name="add" size={16} color="#fff" />
-            <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12 }}>Novo</Text>
-          </Pressable>
-        </View>
+        <ScreenHeader eyebrow="EQUIPE" title="Usuários"
+          subtitle={`${members.length} pessoas · ${members.filter((m) => m.status === 'ativo').length} ativas`}
+          right={
+            <Pressable style={[styles.addBtn, { backgroundColor: c.primary }]} onPress={openNew}>
+              <Ionicons name="add" size={16} color="#fff" />
+              <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12 }}>Novo</Text>
+            </Pressable>
+          } />
 
         {/* Resumo por categoria */}
         <View style={styles.summary}>

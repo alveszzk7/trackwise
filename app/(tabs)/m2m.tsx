@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, G } from 'react-native-svg';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
-import { Card, SectionHeader, KpiCard, StatusPill } from '@/components/ui';
+import { Card, SectionHeader, KpiCard, StatusPill, ScreenHeader } from '@/components/ui';
 import { SignalBars } from '@/components/Charts';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { vehicles, m2m } from '@/data/mock';
@@ -17,16 +17,13 @@ export default function M2M() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll>
-      <View style={styles.head}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>M2M</Text>
-          <Text style={{ fontSize: 12, color: c.muted }}>Telemetria & conectividade em tempo real</Text>
-        </View>
-        <View style={[styles.live, { backgroundColor: c.goodSoft }]}>
-          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.good }} />
-          <Text style={{ color: c.good, fontFamily: font.bodyBold, fontSize: 10.5 }}>AO VIVO</Text>
-        </View>
-      </View>
+      <ScreenHeader eyebrow="TELEMETRIA" title="M2M" subtitle="Conectividade em tempo real"
+        right={
+          <View style={[styles.live, { backgroundColor: c.goodSoft }]}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.good }} />
+            <Text style={{ color: c.good, fontFamily: font.bodyBold, fontSize: 10.5 }}>AO VIVO</Text>
+          </View>
+        } />
 
       {/* Mini mapa */}
       <Card style={{ marginHorizontal: spacing.lg, overflow: 'hidden' }}>

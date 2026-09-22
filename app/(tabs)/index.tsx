@@ -11,8 +11,10 @@ import { CashflowChart, Sparkline } from '@/components/Charts';
 import { TruckIcon } from '@/components/TruckIcon';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
-import { kpis, vehicles, m2m } from '@/data/mock';
+import { kpis, vehicles, m2m, operational } from '@/data/mock';
 import { financeKpis, financeCashflow } from '@/data/finance';
+
+const TODAY = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
 
 export default function Home() {
   const { c } = useTheme();
@@ -35,10 +37,10 @@ export default function Home() {
             </LinearGradient>
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 12.5, color: c.muted, fontFamily: font.bodyBold }}>
-              {isDriver ? 'Boa viagem,' : 'Bem-vindo de volta,'}
+            <Text style={{ fontSize: 10.5, color: c.muted2, fontFamily: font.bodyBold, letterSpacing: 1, textTransform: 'uppercase' }}>{TODAY}</Text>
+            <Text style={{ fontFamily: font.display, fontSize: 18, color: c.text, marginTop: 1 }}>
+              {(isDriver ? 'Boa viagem, ' : 'Olá, ') + user.name.split(' ')[0]}
             </Text>
-            <Text style={{ fontFamily: font.display, fontSize: 17, color: c.text }}>{user.name}</Text>
           </View>
           <Pressable style={[styles.bell, { backgroundColor: c.surface, borderColor: c.line }]}>
             <Ionicons name="notifications-outline" size={20} color={c.text} />
@@ -77,15 +79,18 @@ export default function Home() {
               {can('finance') && (
                 <>
                   <KpiCard label="Entradas (pagas)" value={financeKpis.revenue} trend="Jul + Ago" trendUp
-                    icon={<Badge bg={c.goodSoft} fg={c.good} name="trending-up" />} />
+                    icon={<Badge bg={c.goodSoft} fg={c.good} name="trending-up" />}
+                    spark={<Sparkline values={financeCashflow['6'].inc} color={c.good} width={52} height={22} />} />
                   <KpiCard label="Saídas (pagas)" value={financeKpis.expense} trend="Jul + Ago"
-                    icon={<Badge bg={c.badSoft} fg={c.bad} name="trending-down" />} />
+                    icon={<Badge bg={c.badSoft} fg={c.bad} name="trending-down" />}
+                    spark={<Sparkline values={financeCashflow['6'].exp} color={c.bad} width={52} height={22} />} />
                 </>
               )}
               {can('fleet') && (
                 <>
                   <KpiCard label="Rodados no mês" value={kpis.kmMonth} trend="▲ 24 viagens" trendUp
-                    icon={<Badge bg={c.primarySoft} fg={c.primary} name="speedometer" />} />
+                    icon={<Badge bg={c.primarySoft} fg={c.primary} name="speedometer" />}
+                    spark={<Sparkline values={operational.kmPerDay.values} color={c.primary} width={52} height={22} />} />
                   <KpiCard label="Veículos ativos" value={kpis.vehiclesActive}
                     icon={
                       <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.amberSoft, alignItems: 'center', justifyContent: 'center' }}>

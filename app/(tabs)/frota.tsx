@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
-import { Card, StatusPill } from '@/components/ui';
+import { Card, StatusPill, ScreenHeader } from '@/components/ui';
 import { TruckIcon } from '@/components/TruckIcon';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet } from '@/components/EntrySheet';
@@ -26,15 +26,13 @@ export default function Frota() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll>
-        <View style={styles.head}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Frota</Text>
-            <Text style={{ fontSize: 12, color: c.muted }}>22 veículos · 4 em manutenção</Text>
-          </View>
-          <Pressable style={[styles.addBtn, { backgroundColor: c.primarySoft }]} onPress={() => setSheet(true)}>
-            <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 11 }}>+ Veículo</Text>
-          </Pressable>
-        </View>
+        <ScreenHeader eyebrow="FROTA" title="Frota" subtitle="22 veículos · 4 em manutenção"
+          right={
+            <Pressable style={[styles.addBtn, { backgroundColor: c.primary }]} onPress={() => setSheet(true)}>
+              <Ionicons name="add" size={15} color="#fff" />
+              <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12 }}>Veículo</Text>
+            </Pressable>
+          } />
 
         <View style={{ paddingHorizontal: spacing.lg, paddingTop: 8 }}>
           <View style={{ flexDirection: 'row', backgroundColor: c.surface2, borderColor: c.line, borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 }}>
@@ -98,7 +96,7 @@ export default function Frota() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: 6 },
-  addBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
   row: { paddingVertical: 13, paddingHorizontal: 16, gap: 9 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

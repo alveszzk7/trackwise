@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
-import { Card, SectionHeader, KpiCard } from '@/components/ui';
+import { Card, SectionHeader, KpiCard, ScreenHeader } from '@/components/ui';
 import { BarChart } from '@/components/Charts';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { TruckIcon } from '@/components/TruckIcon';
@@ -16,10 +16,13 @@ export default function Operacao() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll>
-        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: 6 }}>
-          <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>Operação</Text>
-          <Text style={{ fontSize: 12, color: c.muted, textTransform: 'capitalize' }}>Frota em tempo real · {TODAY}</Text>
-        </View>
+        <ScreenHeader eyebrow="TEMPO REAL" title="Operação" subtitle={`Frota · ${TODAY}`}
+          right={
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.goodSoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.good }} />
+              <Text style={{ color: c.good, fontFamily: font.bodyBold, fontSize: 10.5 }}>AO VIVO</Text>
+            </View>
+          } />
 
         {/* KPIs operacionais */}
         <View style={styles.grid}>
