@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
 import { CashflowChart, Sparkline } from '@/components/Charts';
 import { TruckIcon } from '@/components/TruckIcon';
+import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { kpis, vehicles, m2m, operational } from '@/data/mock';
@@ -31,10 +32,8 @@ export default function Home() {
       <ResponsiveScroll topGap={8}>
         {/* Header */}
         <View style={styles.header}>
-          <Pressable onPress={() => router.push('/(tabs)/perfil')}>
-            <LinearGradient colors={['#2740A8', '#4F6BFF']} style={styles.avatar}>
-              <Text style={{ color: '#fff', fontFamily: font.bodyBold }}>{user.initials}</Text>
-            </LinearGradient>
+          <Pressable onPress={() => router.push('/(tabs)/perfil')} style={({ pressed }) => pressed && { opacity: 0.8 }}>
+            <Avatar uri={user.avatarUri} initials={user.initials} size={44} radius={14} />
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 10.5, color: c.muted2, fontFamily: font.bodyBold, letterSpacing: 1, textTransform: 'uppercase' }}>{TODAY}</Text>

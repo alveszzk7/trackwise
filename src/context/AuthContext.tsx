@@ -16,6 +16,7 @@ export type User = {
   name: string;
   email: string;
   initials: string;
+  avatarUri?: string;
 };
 
 type RoleConfig = {
@@ -74,6 +75,7 @@ type AuthValue = {
   signInAs: (role: Role) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<boolean>;
   requestPasswordReset: (email: string) => Promise<void>;
+  setAvatar: (uri: string | null) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -119,6 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       // TODO: backend real enviaria o e-mail de recuperação. Aqui apenas registramos a intenção.
       requestPasswordReset: async (_email) => { /* no-op na fase demo */ },
+      setAvatar: async (uri) => { if (user) await persist({ ...user, avatarUri: uri ?? undefined }); },
       signOut: async () => persist(null),
     }),
     [user, ready],
