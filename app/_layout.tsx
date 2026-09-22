@@ -33,6 +33,7 @@ function RootNavigator() {
         <Stack.Screen name="login" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="veiculo/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="motorista/[id]" options={{ animation: 'slide_from_right' }} />
       </Stack>
     </>
   );

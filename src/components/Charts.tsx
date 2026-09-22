@@ -3,6 +3,23 @@ import { View, Text } from 'react-native';
 import Svg, { Path, Circle, Defs, LinearGradient, Stop, G, Rect } from 'react-native-svg';
 import { useTheme, font } from '@/theme/ThemeContext';
 
+/** Anel de progresso (nota do motorista). Renderiza só o anel — o número é sobreposto pelo chamador. */
+export function RingProgress({ value, size = 64, stroke = 7, color }: { value: number; size?: number; stroke?: number; color: string }) {
+  const { c } = useTheme();
+  const r = (size - stroke) / 2;
+  const cx = size / 2;
+  const cy = size / 2;
+  const circ = 2 * Math.PI * r;
+  const off = circ * (1 - Math.max(0, Math.min(100, value)) / 100);
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      <Circle cx={cx} cy={cy} r={r} stroke={c.surface2} strokeWidth={stroke} fill="none" />
+      <Circle cx={cx} cy={cy} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeLinecap="round"
+        strokeDasharray={circ} strokeDashoffset={off} transform={`rotate(-90 ${cx} ${cy})`} />
+    </Svg>
+  );
+}
+
 /** Minigráfico (sparkline) de área — usado em cards de resumo. */
 export function Sparkline({ values, color, width = 96, height = 36, fillOpacity = 0.18 }: { values: number[]; color?: string; width?: number; height?: number; fillOpacity?: number }) {
   const { c } = useTheme();
