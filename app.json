@@ -2,7 +2,7 @@
   "expo": {
     "name": "Trackwise",
     "slug": "trackwise",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "scheme": "trackwise",
     "userInterfaceStyle": "automatic",
@@ -42,7 +42,8 @@
           "photosPermission": "O Trackwise usa suas fotos para anexar comprovantes de despesas (ex.: nota de combustível).",
           "cameraPermission": "O Trackwise usa a câmera para você fotografar comprovantes de despesas na viagem."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

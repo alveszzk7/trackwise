@@ -12,6 +12,9 @@ import {
 import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { UsersProvider } from '@/context/UsersContext';
+import { NetworkProvider } from '@/context/NetworkContext';
+import { EntriesProvider } from '@/context/EntriesContext';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { useOTAUpdates } from '@/hooks/useOTAUpdates';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -36,6 +39,7 @@ function RootNavigator() {
         <Stack.Screen name="motorista/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="notificacoes" options={{ animation: 'slide_from_right' }} />
       </Stack>
+      <OfflineBanner />
     </>
   );
 }
@@ -58,9 +62,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
         <AuthProvider>
-          <UsersProvider>
-            <RootNavigator />
-          </UsersProvider>
+          <NetworkProvider>
+            <UsersProvider>
+              <EntriesProvider>
+                <RootNavigator />
+              </EntriesProvider>
+            </UsersProvider>
+          </NetworkProvider>
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

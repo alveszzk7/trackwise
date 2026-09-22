@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
@@ -9,9 +9,14 @@ import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { SkeletonCard, SkeletonList } from '@/components/Skeleton';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { useReady } from '@/hooks/useReady';
+import { useEntries } from '@/context/EntriesContext';
+import { financeProjection, brl } from '@/services/projections';
+import { exportFinanceReport } from '@/services/report';
 import { financeKpis, financeCashflow, financeCategories, financeTransactions, financeExpenseTotal } from '@/data/finance';
 
 const brlK = (v: number) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toFixed(1).replace('.', ',')}k` : `R$ ${v}`);
+
+type TxItem = { id: string; title: string; date: string; value: string; positive: boolean; status: string; pending?: boolean };
 
 type Period = '6' | '3' | '12';
 type Filter = 'todas' | 'entradas' | 'saidas';
@@ -19,14 +24,41 @@ type Filter = 'todas' | 'entradas' | 'saidas';
 export default function Financeiro() {
   const { c } = useTheme();
   const ready = useReady();
+  const { entries } = useEntries();
   const [sheet, setSheet] = useState<EntryKind | null>(null);
   const [period, setPeriod] = useState<Period>('6');
   const [filter, setFilter] = useState<Filter>('todas');
+  const [exporting, setExporting] = useState(false);
+  const proj = financeProjection();
+
+  const allTx: TxItem[] = useMemo(() => {
+    const locais: TxItem[] = entries.map((e) => ({
+      id: e.id,
+      title: e.category + (e.vehicle ? ` · ${e.vehicle}` : ''),
+      date: e.date,
+      value: (e.type === 'receita' ? '+ ' : '- ') + brl(e.amount),
+      positive: e.type === 'receita',
+      status: e.pendingSync ? 'Não sincronizado' : 'Pago',
+      pending: e.pendingSync,
+    }));
+    return [...locais, ...financeTransactions];
+  }, [entries]);
 
   const tx = useMemo(
-    () => financeTransactions.filter((t) => (filter === 'todas' ? true : filter === 'entradas' ? t.positive : !t.positive)),
-    [filter],
+    () => allTx.filter((t) => (filter === 'todas' ? true : filter === 'entradas' ? t.positive : !t.positive)),
+    [allTx, filter],
   );
+
+  const doExport = async () => {
+    setExporting(true);
+    try {
+      await exportFinanceReport();
+    } catch {
+      Alert.alert('Ops', 'Não foi possível gerar o relatório.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -47,8 +79,8 @@ export default function Financeiro() {
           <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => setSheet('receita')}>
             <Ionicons name="add" size={20} color={c.primary} />
           </Pressable>
-          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => { /* exportar */ }}>
-            <Ionicons name="download-outline" size={19} color={c.text} />
+          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doExport} disabled={exporting}>
+            {exporting ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="download-outline" size={19} color={c.text} />}
           </Pressable>
         </View>
 
@@ -112,6 +144,24 @@ export default function Financeiro() {
           </View>
         </Card>
 
+        {/* Projeção de saldo */}
+        <SectionHeader title="Projeção de saldo" />
+        <Card style={{ marginHorizontal: spacing.lg, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="trending-up" size={22} color={c.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1, color: c.muted }}>PRÓXIMOS 30 DIAS</Text>
+            <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text, marginTop: 1 }}>{brl(proj.projected)}</Text>
+            <Text style={{ fontSize: 11, color: c.muted, marginTop: 1 }}>média dos meses · base para IA</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: proj.up ? c.good : c.bad }}>
+              {proj.up ? '▲' : '▼'} {Math.abs(proj.trendPct).toFixed(1)}%
+            </Text>
+          </View>
+        </Card>
+
         {/* Contas a pagar (mês) */}
         <View style={{ paddingHorizontal: spacing.lg, marginTop: 18 }}>
           <View style={[styles.forecast, { backgroundColor: c.amberSoft, borderColor: c.amber + '55' }]}>
@@ -155,7 +205,7 @@ export default function Financeiro() {
         </Card>
 
         {/* Movimentações */}
-        <SectionHeader title="Movimentações" action="Exportar" />
+        <SectionHeader title="Movimentações" action={exporting ? 'Gerando…' : 'Exportar PDF'} onAction={doExport} />
         <View style={styles.chips}>
           {(['todas', 'entradas', 'saidas'] as Filter[]).map((f) => {
             const on = f === filter;
@@ -178,7 +228,17 @@ export default function Financeiro() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }} numberOfLines={1}>{t.title}</Text>
-                  <Text style={{ fontSize: 11, color: c.muted }}>{t.date}{t.status && t.status !== 'Pago' ? ` · ${t.status}` : ''}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <Text style={{ fontSize: 11, color: c.muted }}>{t.date}</Text>
+                    {t.pending ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.amberSoft, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 20 }}>
+                        <Ionicons name="cloud-upload-outline" size={10} color="#C9860C" />
+                        <Text style={{ fontSize: 9.5, color: '#C9860C', fontFamily: font.bodyBold }}>a sincronizar</Text>
+                      </View>
+                    ) : t.status && t.status !== 'Pago' ? (
+                      <Text style={{ fontSize: 11, color: c.muted }}>· {t.status}</Text>
+                    ) : null}
+                  </View>
                 </View>
                 <Text style={{ fontFamily: font.display, fontSize: 13.5, color: t.positive ? c.good : c.text }}>{t.value}</Text>
               </View>

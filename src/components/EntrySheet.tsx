@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
 import { api } from '@/services/api';
+import { useEntries } from '@/context/EntriesContext';
 
 export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'hodometro' | 'veiculo';
 
@@ -21,6 +22,7 @@ const LAST_ODO = 418320;
 export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose: (msg?: string) => void }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const { addEntry } = useEntries();
   const [type, setType] = useState<'receita' | 'despesa'>('receita');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -83,7 +85,11 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
     // Persiste (offline-first). Não bloqueia a UI se estiver sem rede.
     try {
       if (effectiveType) {
-        await api.createEntry({ type: effectiveType, amount: num(fields.amount) / 100, category: fields.category || '', date: fields.date || '', vehicleId: fields.vehicle, receiptUri: receipt || undefined });
+        const valor = num(fields.amount) / 100;
+        const cat = fields.category || (effectiveType === 'receita' ? 'Receita' : 'Despesa');
+        const date = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+        addEntry({ type: effectiveType, amount: valor, category: cat, vehicle: fields.vehicle, date });
+        await api.createEntry({ type: effectiveType, amount: valor, category: cat, date, vehicleId: fields.vehicle, receiptUri: receipt || undefined });
       } else if (kind === 'viagem') {
         await api.createTrip({ vehicleId: fields.vehicle || '', origin: fields.origin || '', destination: fields.destination || '', odometerStart: num(fields.ki), odometerEnd: num(fields.kf) });
       } else if (kind === 'hodometro') {

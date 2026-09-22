@@ -18,7 +18,8 @@
       "Bash(git commit -q -m 'feat\\(admin\\): aba Usuarios com equipe agrupada por categoria e criacao de login *)",
       "Bash(curl -s -o /dev/null -w \"manifest_http=%{http_code}\\\\n\" http://localhost:8081/ -H \"expo-platform: ios\")",
       "Bash(git commit -q -m 'feat: auto-update OTA + offline resiliente + foto de comprovante na despesa *)",
-      "Bash(git commit -q -m 'design: substitui emojis de perfis/preferencias por icones \\(Ionicons\\) na paleta *)"
+      "Bash(git commit -q -m 'design: substitui emojis de perfis/preferencias por icones \\(Ionicons\\) na paleta *)",
+      "Bash(git commit -q -m 'feat: exportar PDF, offline real \\(NetInfo\\) e motor de projecao *)"
     ]
   }
 }
