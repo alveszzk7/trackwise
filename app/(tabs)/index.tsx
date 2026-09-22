@@ -14,6 +14,7 @@ import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { kpis, vehicles, m2m, operational } from '@/data/mock';
 import { financeKpis, financeCashflow } from '@/data/finance';
+import { unreadCount } from '@/data/notifications';
 
 const TODAY = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
 
@@ -41,9 +42,9 @@ export default function Home() {
               {(isDriver ? 'Boa viagem, ' : 'Olá, ') + user.name.split(' ')[0]}
             </Text>
           </View>
-          <Pressable style={[styles.bell, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <Pressable style={[styles.bell, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => router.push('/notificacoes' as any)}>
             <Ionicons name="notifications-outline" size={20} color={c.text} />
-            <View style={[styles.dot, { backgroundColor: c.amber, borderColor: c.surface }]} />
+            {unreadCount > 0 ? <View style={[styles.dot, { backgroundColor: c.amber, borderColor: c.surface }]} /> : null}
           </Pressable>
         </View>
 

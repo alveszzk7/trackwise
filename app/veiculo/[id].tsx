@@ -20,11 +20,13 @@ export default function VehicleDetail() {
   const { c } = useTheme();
   const router = useRouter();
   const [sheet, setSheet] = useState(false);
+  const [tab, setTab] = useState<'tele' | 'custos' | 'manut'>('tele');
 
   const v = vehicles.find((x) => x.id === id);
   if (!v) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
 
   const signalLabel = v.signal >= 3 ? 'Forte' : v.signal > 0 ? 'Fraco' : 'Sem sinal';
+  const TABS: [typeof tab, string][] = [['tele', 'Telemetria'], ['custos', 'Custos'], ['manut', 'Manutenção']];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -52,41 +54,80 @@ export default function VehicleDetail() {
           </LinearGradient>
         </View>
 
-        <View style={styles.grid}>
-          <KpiCard label="Custo por km" value={v.costPerKm} trend="acima da média" />
-          <KpiCard label="Consumo médio" value={v.consumption} trend="dentro do previsto" trendUp />
-          <KpiCard label="Km no mês" value={v.kmMonth} />
-          <KpiCard label="Custo total" value={v.totalCost} />
+        {/* Abas */}
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: 16 }}>
+          <View style={[styles.seg, { backgroundColor: c.surface2, borderColor: c.line }]}>
+            {TABS.map(([k, label]) => {
+              const on = k === tab;
+              return (
+                <Pressable key={k} onPress={() => setTab(k)} style={[styles.segBtn, on && { backgroundColor: c.surface }]}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? c.primary : c.muted }}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
-        <SectionHeader title="Localização atual" action="Mapa" onAction={() => router.push('/(tabs)/m2m')} />
-        <Card style={{ marginHorizontal: spacing.lg, overflow: 'hidden' }}>
-          <LinearGradient colors={['#0F2B57', '#1B47A0']} style={{ height: 120 }}>
-            <Svg width="100%" height="100%" viewBox="0 0 320 120">
-              <G stroke="rgba(255,255,255,.10)"><Path d="M0 40 H320 M0 80 H320 M80 0 V120 M180 0 V120 M260 0 V120" /></G>
-              <Path d="M20 100 C100 90 160 40 300 30" stroke="#FFB020" strokeWidth={2.5} fill="none" strokeDasharray="6 6" />
-              <Circle cx={220} cy={52} r={11} fill="#5dffa8" opacity={0.25} />
-              <Circle cx={220} cy={52} r={6} fill="#5dffa8" />
-            </Svg>
-            <View style={styles.chip}>
-              <Text style={{ color: '#eafff6', fontSize: 11, fontFamily: font.bodyBold }}>📍 {v.location}</Text>
-            </View>
-          </LinearGradient>
-        </Card>
+        {tab === 'tele' && (
+          <>
+            <SectionHeader title="Localização atual" action="Mapa" onAction={() => router.push('/(tabs)/m2m')} />
+            <Card style={{ marginHorizontal: spacing.lg, overflow: 'hidden' }}>
+              <LinearGradient colors={['#0F2B57', '#1B47A0']} style={{ height: 120 }}>
+                <Svg width="100%" height="100%" viewBox="0 0 320 120">
+                  <G stroke="rgba(255,255,255,.10)"><Path d="M0 40 H320 M0 80 H320 M80 0 V120 M180 0 V120 M260 0 V120" /></G>
+                  <Path d="M20 100 C100 90 160 40 300 30" stroke="#FFB020" strokeWidth={2.5} fill="none" strokeDasharray="6 6" />
+                  <Circle cx={220} cy={52} r={11} fill="#5dffa8" opacity={0.25} />
+                  <Circle cx={220} cy={52} r={6} fill="#5dffa8" />
+                </Svg>
+                <View style={styles.chip}>
+                  <Text style={{ color: '#eafff6', fontSize: 11, fontFamily: font.bodyBold }}>📍 {v.location}</Text>
+                </View>
+              </LinearGradient>
+            </Card>
+            <Card style={{ marginHorizontal: spacing.lg, marginTop: 12 }}>
+              <InfoRow icon="person-outline" label="Motorista" value={v.driver} />
+              <InfoRow icon="water-outline" label="Combustível" value={`${v.fuel}%`} top />
+              <InfoRow icon="speedometer-outline" label="Velocidade" value={v.speed} top />
+              <InfoRow icon="cellular-outline" label="Sinal M2M" value={signalLabel} top />
+            </Card>
+          </>
+        )}
 
-        <SectionHeader title="Histórico de manutenção" action="+ Registrar" onAction={() => setSheet(true)} />
-        <Card style={{ marginHorizontal: spacing.lg }}>
-          {MAINTENANCE.map((m, i) => (
-            <View key={i} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
-              <View style={[styles.mIcon, { backgroundColor: c.surface2 }]}><Text style={{ fontSize: 16 }}>{m.emoji}</Text></View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>{m.title}</Text>
-                <Text style={{ fontSize: 11, color: c.muted }}>{m.meta}</Text>
-              </View>
-              <Text style={{ fontFamily: font.display, fontSize: 13, color: c.text }}>{m.cost}</Text>
+        {tab === 'custos' && (
+          <>
+            <View style={styles.grid}>
+              <KpiCard label="Custo por km" value={v.costPerKm} trend="acima da média" />
+              <KpiCard label="Consumo médio" value={v.consumption} trend="dentro do previsto" trendUp />
+              <KpiCard label="Km no mês" value={v.kmMonth} />
+              <KpiCard label="Custo total" value={v.totalCost} />
             </View>
-          ))}
-        </Card>
+            <SectionHeader title="Resumo" />
+            <Card style={{ marginHorizontal: spacing.lg }}>
+              <InfoRow icon="cash-outline" label="Custo total no mês" value={v.totalCost} />
+              <InfoRow icon="trending-up-outline" label="Custo por km rodado" value={v.costPerKm} top />
+              <InfoRow icon="leaf-outline" label="Consumo médio" value={v.consumption} top />
+            </Card>
+          </>
+        )}
+
+        {tab === 'manut' && (
+          <>
+            <SectionHeader title="Histórico de manutenção" action="+ Registrar" onAction={() => setSheet(true)} />
+            <Card style={{ marginHorizontal: spacing.lg }}>
+              {MAINTENANCE.map((m, i) => (
+                <View key={i} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
+                  <View style={[styles.mIcon, { backgroundColor: c.surface2 }]}><Text style={{ fontSize: 16 }}>{m.emoji}</Text></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>{m.title}</Text>
+                    <Text style={{ fontSize: 11, color: c.muted }}>{m.meta}</Text>
+                  </View>
+                  <Text style={{ fontFamily: font.display, fontSize: 13, color: c.text }}>{m.cost}</Text>
+                </View>
+              ))}
+            </Card>
+          </>
+        )}
+        <View style={{ height: 8 }} />
       </ResponsiveScroll>
 
       <EntrySheet kind={sheet ? 'despesa' : null} onClose={() => setSheet(false)} />
@@ -103,6 +144,17 @@ function Info({ label, value }: { label: string; value: string }) {
   );
 }
 
+function InfoRow({ icon, label, value, top }: { icon: any; label: string; value: string; top?: boolean }) {
+  const { c } = useTheme();
+  return (
+    <View style={[styles.irow, top && { borderTopColor: c.line, borderTopWidth: 1 }]}>
+      <Ionicons name={icon} size={16} color={c.muted} />
+      <Text style={{ flex: 1, fontFamily: font.body, fontSize: 13, color: c.muted }}>{label}</Text>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: spacing.lg, paddingBottom: 8 },
   back: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -110,4 +162,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
   mIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   chip: { position: 'absolute', left: 12, bottom: 10, backgroundColor: 'rgba(6,18,40,.72)', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 11 },
+  seg: { flexDirection: 'row', gap: 4, borderRadius: 12, borderWidth: 1, padding: 4 },
+  segBtn: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
+  irow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 16 },
 });

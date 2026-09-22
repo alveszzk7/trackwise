@@ -3,10 +3,12 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
-import { Card, StatusPill, ScreenHeader } from '@/components/ui';
+import { Card, StatusPill, ScreenHeader, EmptyState } from '@/components/ui';
 import { TruckIcon } from '@/components/TruckIcon';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
+import { SkeletonList } from '@/components/Skeleton';
 import { EntrySheet } from '@/components/EntrySheet';
+import { useReady } from '@/hooks/useReady';
 import { vehicles, VehicleStatus } from '@/data/mock';
 
 const FILTERS: { label: string; match: VehicleStatus | 'all' }[] = [
@@ -20,6 +22,7 @@ export default function Frota() {
   const router = useRouter();
   const [filter, setFilter] = useState<VehicleStatus | 'all'>('all');
   const [sheet, setSheet] = useState(false);
+  const ready = useReady();
 
   const list = useMemo(() => (filter === 'all' ? vehicles : vehicles.filter((v) => v.status === filter)), [filter]);
 
@@ -47,11 +50,17 @@ export default function Frota() {
           </View>
         </View>
 
-        <Card style={{ marginHorizontal: spacing.lg, marginTop: 14 }}>
-          {list.length === 0 ? (
-            <Text style={{ padding: 24, textAlign: 'center', color: c.muted, fontFamily: font.bodyBold }}>Nenhum veículo</Text>
-          ) : (
-            list.map((v, i) => {
+        {!ready ? (
+          <View style={{ marginHorizontal: spacing.lg, marginTop: 14 }}><SkeletonList rows={5} /></View>
+        ) : list.length === 0 ? (
+          <View style={{ marginHorizontal: spacing.lg, marginTop: 14 }}>
+            <Card>
+              <EmptyState icon="bus-outline" title="Nenhum veículo" subtitle="Ajuste o filtro ou cadastre um novo veículo na frota." actionLabel="Cadastrar veículo" onAction={() => setSheet(true)} />
+            </Card>
+          </View>
+        ) : (
+          <Card style={{ marginHorizontal: spacing.lg, marginTop: 14 }}>
+            {list.map((v, i) => {
               const fuelColor = v.fuel <= 35 ? c.bad : v.fuel <= 60 ? c.amber : c.good;
               return (
                 <Pressable key={v.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push(`/veiculo/${v.id}`)}>
@@ -84,9 +93,9 @@ export default function Frota() {
                   </View>
                 </Pressable>
               );
-            })
-          )}
-        </Card>
+            })}
+          </Card>
+        )}
       </ResponsiveScroll>
 
       <EntrySheet kind={sheet ? 'veiculo' : null} onClose={() => setSheet(false)} />

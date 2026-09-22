@@ -3,10 +3,12 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
-import { Card, SectionHeader } from '@/components/ui';
+import { Card, SectionHeader, EmptyState } from '@/components/ui';
 import { Donut, CashflowChart, Sparkline } from '@/components/Charts';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
+import { SkeletonCard, SkeletonList } from '@/components/Skeleton';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
+import { useReady } from '@/hooks/useReady';
 import { financeKpis, financeCashflow, financeCategories, financeTransactions, financeExpenseTotal } from '@/data/finance';
 
 const brlK = (v: number) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toFixed(1).replace('.', ',')}k` : `R$ ${v}`);
@@ -16,6 +18,7 @@ type Filter = 'todas' | 'entradas' | 'saidas';
 
 export default function Financeiro() {
   const { c } = useTheme();
+  const ready = useReady();
   const [sheet, setSheet] = useState<EntryKind | null>(null);
   const [period, setPeriod] = useState<Period>('6');
   const [filter, setFilter] = useState<Filter>('todas');
@@ -28,6 +31,14 @@ export default function Financeiro() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll>
+        {!ready ? (
+          <View style={{ paddingHorizontal: spacing.lg, paddingTop: 6, gap: 14 }}>
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={2} />
+            <SkeletonList rows={4} />
+          </View>
+        ) : (
+        <View>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
             <Text style={styles.eyebrow}>FINANCEIRO</Text>
@@ -158,7 +169,7 @@ export default function Financeiro() {
         </View>
         <Card style={{ marginHorizontal: spacing.lg, marginBottom: 8 }}>
           {tx.length === 0 ? (
-            <Text style={{ padding: 22, textAlign: 'center', color: c.muted, fontFamily: font.bodyBold }}>Nenhuma movimentação</Text>
+            <EmptyState icon="receipt-outline" title="Nada por aqui" subtitle={filter === 'entradas' ? 'Nenhuma entrada no período.' : filter === 'saidas' ? 'Nenhuma saída no período.' : 'Nenhuma movimentação registrada.'} actionLabel="Novo lançamento" onAction={() => setSheet('receita')} />
           ) : (
             tx.map((t, i) => (
               <View key={t.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
@@ -174,6 +185,8 @@ export default function Financeiro() {
             ))
           )}
         </Card>
+        </View>
+        )}
       </ResponsiveScroll>
 
       <EntrySheet kind={sheet} onClose={() => setSheet(null)} />
