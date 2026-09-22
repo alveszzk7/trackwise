@@ -17,11 +17,11 @@ export type TeamMember = {
 /** Ordem de exibição dos grupos por categoria. */
 export const ROLE_ORDER: Role[] = ['admin', 'gestor', 'financeiro', 'operador'];
 
-export const ROLE_META: Record<Role, { label: string; emoji: string }> = {
-  admin: { label: 'Administradores', emoji: '👑' },
-  gestor: { label: 'Gestores de Frota', emoji: '🚛' },
-  financeiro: { label: 'Financeiro', emoji: '💰' },
-  operador: { label: 'Motoristas / Operadores', emoji: '📍' },
+export const ROLE_META: Record<Role, { label: string; icon: string }> = {
+  admin: { label: 'Administradores', icon: 'shield-checkmark' },
+  gestor: { label: 'Gestores de Frota', icon: 'bus' },
+  financeiro: { label: 'Financeiro', icon: 'wallet' },
+  operador: { label: 'Motoristas / Operadores', icon: 'car-sport' },
 };
 
 export function initialsFrom(name: string): string {

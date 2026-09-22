@@ -66,8 +66,10 @@ export default function Usuarios() {
         <View style={styles.summary}>
           {ROLE_ORDER.map((r) => (
             <View key={r} style={[styles.sumCard, { backgroundColor: c.surface, borderColor: c.line }]}>
-              <Text style={{ fontSize: 15 }}>{ROLE_META[r].emoji}</Text>
-              <Text style={{ fontFamily: font.display, fontSize: 18, color: c.text, marginTop: 2 }}>
+              <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: roleTint[r] + '1f', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={ROLE_META[r].icon as any} size={16} color={roleTint[r]} />
+              </View>
+              <Text style={{ fontFamily: font.display, fontSize: 18, color: c.text, marginTop: 4 }}>
                 {members.filter((m) => m.role === r).length}
               </Text>
               <Text style={{ fontSize: 9.5, color: c.muted, fontFamily: font.bodyBold, textAlign: 'center' }} numberOfLines={1}>
@@ -99,7 +101,7 @@ export default function Usuarios() {
           return (
             <View key={r}>
               <View style={styles.groupHead}>
-                <Text style={{ fontSize: 14 }}>{ROLE_META[r].emoji}</Text>
+                <Ionicons name={ROLE_META[r].icon as any} size={15} color={roleTint[r]} />
                 <Text style={{ fontFamily: font.display, fontSize: 14.5, color: c.text }}>{ROLE_META[r].label}</Text>
                 <View style={[styles.countPill, { backgroundColor: c.surface2 }]}>
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 11, color: c.muted }}>{group.length}</Text>

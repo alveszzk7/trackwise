@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, radius } from '@/theme/ThemeContext';
 import { Role, ROLE_CONFIG } from '@/context/AuthContext';
 import { useUsers } from '@/context/UsersContext';
@@ -110,11 +111,11 @@ export function UserSheet({
                     { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : c.surface2 },
                   ]}
                 >
-                  <Text style={{ fontSize: 18 }}>{ROLE_META[r].emoji}</Text>
+                  <Ionicons name={ROLE_META[r].icon as any} size={18} color={on ? c.primary : c.muted} />
                   <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? c.primary : c.text, flex: 1 }}>
                     {ROLE_CONFIG[r].name}
                   </Text>
-                  {on ? <Text style={{ color: c.primary, fontFamily: font.bodyBold }}>✓</Text> : null}
+                  {on ? <Ionicons name="checkmark-circle" size={18} color={c.primary} /> : null}
                 </Pressable>
               );
             })}

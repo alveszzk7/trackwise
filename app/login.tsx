@@ -20,9 +20,11 @@ const C = {
   danger: '#FF6B60', good: '#5dffa8',
 };
 
-const ROLE_META: { role: Role; emoji: string }[] = [
-  { role: 'admin', emoji: '👑' }, { role: 'gestor', emoji: '🚛' },
-  { role: 'financeiro', emoji: '💰' }, { role: 'operador', emoji: '📍' },
+const ROLE_META: { role: Role; icon: any; color: string }[] = [
+  { role: 'admin', icon: 'shield-checkmark', color: '#7C93FF' },
+  { role: 'gestor', icon: 'bus', color: '#FFC24D' },
+  { role: 'financeiro', icon: 'wallet', color: '#5dffa8' },
+  { role: 'operador', icon: 'car-sport', color: '#9FB4E6' },
 ];
 
 export default function Login() {
@@ -155,7 +157,7 @@ export default function Login() {
                   <View style={styles.demoRow}>
                     {ROLE_META.map((m) => (
                       <Pressable key={m.role} style={styles.demoChip} onPress={() => onRole(m.role)}>
-                        <Text style={{ fontSize: 16 }}>{m.emoji}</Text>
+                        <Ionicons name={m.icon} size={16} color={m.color} />
                         <Text style={styles.demoChipTxt} numberOfLines={1}>{ROLE_CONFIG[m.role].name}</Text>
                       </Pressable>
                     ))}

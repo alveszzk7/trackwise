@@ -9,11 +9,11 @@ import { Card, SectionHeader, StatusPill, ScreenHeader } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 
-const RBAC: { role: Role; emoji: string; desc: string }[] = [
-  { role: 'admin', emoji: '👑', desc: 'Acesso total ao sistema' },
-  { role: 'gestor', emoji: '🚛', desc: 'Frota, rotas e M2M' },
-  { role: 'financeiro', emoji: '💰', desc: 'Caixa, projeções e relatórios' },
-  { role: 'operador', emoji: '📍', desc: 'Input de hodômetro e viagens' },
+const RBAC: { role: Role; icon: any; desc: string }[] = [
+  { role: 'admin', icon: 'shield-checkmark', desc: 'Acesso total ao sistema' },
+  { role: 'gestor', icon: 'bus', desc: 'Frota, rotas e M2M' },
+  { role: 'financeiro', icon: 'wallet', desc: 'Caixa, projeções e relatórios' },
+  { role: 'operador', icon: 'car-sport', desc: 'Input de hodômetro e viagens' },
 ];
 
 export default function Perfil() {
@@ -73,7 +73,9 @@ export default function Perfil() {
       <Card style={{ marginHorizontal: spacing.lg }}>
         {RBAC.map((r, i) => (
           <View key={r.role} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
-            <View style={[styles.rIcon, { backgroundColor: c.surface2 }]}><Text style={{ fontSize: 16 }}>{r.emoji}</Text></View>
+            <View style={[styles.rIcon, { backgroundColor: r.role === user.role ? c.primarySoft : c.surface2 }]}>
+              <Ionicons name={r.icon} size={17} color={r.role === user.role ? c.primary : c.muted} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>{ROLE_CONFIG[r.role].name}</Text>
               <Text style={{ fontSize: 11, color: c.muted }}>{r.desc}</Text>
@@ -86,7 +88,7 @@ export default function Perfil() {
       <SectionHeader title="Preferências" />
       <Card style={{ marginHorizontal: spacing.lg }}>
         <Pressable style={styles.row} onPress={toggle}>
-          <View style={[styles.rIcon, { backgroundColor: c.surface2 }]}><Text style={{ fontSize: 16 }}>🌙</Text></View>
+          <View style={[styles.rIcon, { backgroundColor: c.surface2 }]}><Ionicons name="moon-outline" size={17} color={c.text} /></View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Tema escuro</Text>
             <Text style={{ fontSize: 11, color: c.muted }}>Alternar aparência</Text>
@@ -96,7 +98,7 @@ export default function Perfil() {
           </View>
         </Pressable>
         <View style={[styles.row, { borderTopColor: c.line, borderTopWidth: 1 }]}>
-          <View style={[styles.rIcon, { backgroundColor: c.goodSoft }]}><Text style={{ fontSize: 16 }}>⟳</Text></View>
+          <View style={[styles.rIcon, { backgroundColor: c.goodSoft }]}><Ionicons name="sync-outline" size={17} color={c.good} /></View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Modo offline</Text>
             <Text style={{ fontSize: 11, color: c.muted }}>Sincroniza ao reconectar</Text>
