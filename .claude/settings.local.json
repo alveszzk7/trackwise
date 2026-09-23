@@ -49,7 +49,11 @@
       "Bash(git commit -m ' *)",
       "PowerShell(Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -match 'expo|metro|ngrok' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; \"limpo\")",
       "PowerShell(try { $t = Invoke-RestMethod -Uri \"http://localhost:4040/api/tunnels\" -TimeoutSec 8; $t.tunnels | ForEach-Object { \"$\\($_.proto\\) -> $\\($_.public_url\\)\" } } catch { \"ngrok API: $\\($_.Exception.Message\\)\" })",
-      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx eas-cli@latest update --branch preview --environment preview --message \"grafico detalhado do caixa \\(entradas, saidas, resultado, projecao\\)\" --non-interactive 2>&1 | Select-Object -Last 25; \"EXIT: $LASTEXITCODE\")"
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx eas-cli@latest update --branch preview --environment preview --message \"grafico detalhado do caixa \\(entradas, saidas, resultado, projecao\\)\" --non-interactive 2>&1 | Select-Object -Last 25; \"EXIT: $LASTEXITCODE\")",
+      "Bash(git config *)",
+      "Bash(chmod +x .githooks/post-commit)",
+      "Bash(git update-index *)",
+      "Bash(echo \"hooksPath=$\\(git config core.hooksPath\\)\")"
     ]
   }
 }

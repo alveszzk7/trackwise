@@ -54,6 +54,15 @@ npx tsc --noEmit            # checar TypeScript
 npx expo-doctor             # saúde do projeto
 ```
 
+## 🔁 Publicação automática no EAS (a cada commit)
+O projeto tem um hook que dispara `eas update` (canal `preview`) automaticamente
+após cada commit, em segundo plano. Para ativar em outra máquina, rode **uma vez**:
+```bash
+git config core.hooksPath .githooks
+```
+Requisitos: estar logado (`npx expo login`) e ter o Node no PATH. O log de cada
+publicação fica em `scripts/eas-last.log`. Para desligar: `git config --unset core.hooksPath`.
+
 ## ⚠️ Atenção — dados sensíveis
 - `src/data/finance.ts` contém **números financeiros reais** da empresa. Se usar GitHub, mantenha o repositório **privado**.
 - `src/services/credentials.ts` tem o **hash** de senha do admin (não é texto puro, mas troque em produção).
