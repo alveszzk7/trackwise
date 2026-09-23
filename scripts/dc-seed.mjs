@@ -1,7 +1,7 @@
 // Seeder do Data Connect: limpa e popula o banco com os dados atuais do app.
 import { initializeApp } from 'firebase/app';
 import {
-  clearAll, addVehicle, addDriver, addFinanceEntry,
+  clearAll, addVehicle, addDriver, addFinanceEntry, addTelemetryAlert,
 } from '@firebasegen/default-connector';
 
 initializeApp({
@@ -80,4 +80,14 @@ for (const [title, date, value, positive] of txs) {
   });
 }
 
-console.log(`OK: ${vehicles.length} veículos, ${drivers.length} motoristas, ${txs.length} lançamentos.`);
+console.log('Inserindo alertas de telemetria...');
+const alerts = [
+  { level: 'bad', title: 'Excesso de velocidade · BWL-9C02', description: '104 km/h em via de 80 · BR-101', plate: 'BWL-9C02' },
+  { level: 'warn', title: 'Consumo acima do previsto · PXG-5510', description: '+18% vs. média da rota · combustível', plate: 'PXG-5510' },
+  { level: 'off', title: 'Sinal perdido · JHR-4420', description: 'Sem transmissão · Túnel Serra', plate: 'JHR-4420' },
+];
+for (const a of alerts) {
+  await addTelemetryAlert({ level: a.level, title: a.title, description: a.description, vehicleId: plateToId[a.plate] });
+}
+
+console.log(`OK: ${vehicles.length} veículos, ${drivers.length} motoristas, ${txs.length} lançamentos, ${alerts.length} alertas.`);

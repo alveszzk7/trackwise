@@ -17,8 +17,9 @@ mutation AddTelemetryAlert(
   $level: String!
   $title: String!
   $description: String
+  $vehicleId: UUID
 ) @auth(level: PUBLIC) {
-  telemetryAlert_insert(data: { level: $level, title: $title, description: $description })
+  telemetryAlert_insert(data: { level: $level, title: $title, description: $description, vehicleId: $vehicleId })
 }
 
 mutation AddVehicle(

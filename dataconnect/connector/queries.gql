@@ -29,3 +29,16 @@ query ListFinanceEntries($limit: Int) @auth(level: PUBLIC) {
     date
   }
 }
+
+query ListTelemetryAlerts($limit: Int) @auth(level: PUBLIC) {
+  telemetryAlerts(orderBy: { at: DESC }, limit: $limit) {
+    id
+    level
+    title
+    description
+    at
+    vehicle {
+      plate
+    }
+  }
+}

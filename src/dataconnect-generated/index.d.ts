@@ -97,6 +97,23 @@ export interface ListFinanceEntriesVariables {
   limit?: number | null;
 }
 
+export interface ListTelemetryAlertsData {
+  telemetryAlerts: ({
+    id: UUIDString;
+    level: string;
+    title: string;
+    description?: string | null;
+    at: TimestampString;
+    vehicle?: {
+      plate: string;
+    };
+  } & TelemetryAlert_Key)[];
+}
+
+export interface ListTelemetryAlertsVariables {
+  limit?: number | null;
+}
+
 export interface ListVehiclesData {
   vehicles: ({
     id: UUIDString;
@@ -212,4 +229,16 @@ export const listFinanceEntriesRef: ListFinanceEntriesRef;
 
 export function listFinanceEntries(vars?: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
 export function listFinanceEntries(dc: DataConnect, vars?: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
+
+interface ListTelemetryAlertsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars?: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+  operationName: string;
+}
+export const listTelemetryAlertsRef: ListTelemetryAlertsRef;
+
+export function listTelemetryAlerts(vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+export function listTelemetryAlerts(dc: DataConnect, vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
 

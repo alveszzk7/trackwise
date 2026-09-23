@@ -11,6 +11,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListVehicles*](#listvehicles)
   - [*ListDrivers*](#listdrivers)
   - [*ListFinanceEntries*](#listfinanceentries)
+  - [*ListTelemetryAlerts*](#listtelemetryalerts)
 - [**Mutations**](#mutations)
   - [*AddFinanceEntry*](#addfinanceentry)
   - [*AddTelemetryAlert*](#addtelemetryalert)
@@ -374,6 +375,128 @@ console.log(data.financeEntries);
 executeQuery(ref).then((response) => {
   const data = response.data;
   console.log(data.financeEntries);
+});
+```
+
+## ListTelemetryAlerts
+You can execute the `ListTelemetryAlerts` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+listTelemetryAlerts(vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+
+interface ListTelemetryAlertsRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+}
+export const listTelemetryAlertsRef: ListTelemetryAlertsRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+listTelemetryAlerts(dc: DataConnect, vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+
+interface ListTelemetryAlertsRef {
+  ...
+  (dc: DataConnect, vars?: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+}
+export const listTelemetryAlertsRef: ListTelemetryAlertsRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the listTelemetryAlertsRef:
+```typescript
+const name = listTelemetryAlertsRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `ListTelemetryAlerts` query has an optional argument of type `ListTelemetryAlertsVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface ListTelemetryAlertsVariables {
+  limit?: number | null;
+}
+```
+### Return Type
+Recall that executing the `ListTelemetryAlerts` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `ListTelemetryAlertsData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface ListTelemetryAlertsData {
+  telemetryAlerts: ({
+    id: UUIDString;
+    level: string;
+    title: string;
+    description?: string | null;
+    at: TimestampString;
+    vehicle?: {
+      plate: string;
+    };
+  } & TelemetryAlert_Key)[];
+}
+```
+### Using `ListTelemetryAlerts`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, listTelemetryAlerts, ListTelemetryAlertsVariables } from '@firebasegen/default-connector';
+
+// The `ListTelemetryAlerts` query has an optional argument of type `ListTelemetryAlertsVariables`:
+const listTelemetryAlertsVars: ListTelemetryAlertsVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listTelemetryAlerts()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await listTelemetryAlerts(listTelemetryAlertsVars);
+// Variables can be defined inline as well.
+const { data } = await listTelemetryAlerts({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListTelemetryAlertsVariables` argument.
+const { data } = await listTelemetryAlerts();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await listTelemetryAlerts(dataConnect, listTelemetryAlertsVars);
+
+console.log(data.telemetryAlerts);
+
+// Or, you can use the `Promise` API.
+listTelemetryAlerts(listTelemetryAlertsVars).then((response) => {
+  const data = response.data;
+  console.log(data.telemetryAlerts);
+});
+```
+
+### Using `ListTelemetryAlerts`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, listTelemetryAlertsRef, ListTelemetryAlertsVariables } from '@firebasegen/default-connector';
+
+// The `ListTelemetryAlerts` query has an optional argument of type `ListTelemetryAlertsVariables`:
+const listTelemetryAlertsVars: ListTelemetryAlertsVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listTelemetryAlertsRef()` function to get a reference to the query.
+const ref = listTelemetryAlertsRef(listTelemetryAlertsVars);
+// Variables can be defined inline as well.
+const ref = listTelemetryAlertsRef({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListTelemetryAlertsVariables` argument.
+const ref = listTelemetryAlertsRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = listTelemetryAlertsRef(dataConnect, listTelemetryAlertsVars);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.telemetryAlerts);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.telemetryAlerts);
 });
 ```
 

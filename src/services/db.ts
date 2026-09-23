@@ -4,11 +4,13 @@ import {
   listVehicles,
   listDrivers,
   listFinanceEntries,
+  listTelemetryAlerts,
   addFinanceEntry,
   addTelemetryAlert,
   type ListVehiclesData,
   type ListDriversData,
   type ListFinanceEntriesData,
+  type ListTelemetryAlertsData,
   type AddFinanceEntryVariables,
   type AddTelemetryAlertVariables,
 } from '@firebasegen/default-connector';
@@ -19,6 +21,7 @@ export const dbEnabled = isFirebaseConfigured;
 export type DbVehicle = ListVehiclesData['vehicles'][number];
 export type DbDriver = ListDriversData['drivers'][number];
 export type DbFinanceEntry = ListFinanceEntriesData['financeEntries'][number];
+export type DbAlert = ListTelemetryAlertsData['telemetryAlerts'][number];
 
 /** Lista os veículos do Data Connect. */
 export async function dbListVehicles(): Promise<DbVehicle[]> {
@@ -36,6 +39,12 @@ export async function dbListDrivers(): Promise<DbDriver[]> {
 export async function dbListFinanceEntries(limit = 50): Promise<DbFinanceEntry[]> {
   const res = await listFinanceEntries({ limit });
   return res.data.financeEntries;
+}
+
+/** Lista os alertas de telemetria mais recentes. */
+export async function dbListTelemetryAlerts(limit = 20): Promise<DbAlert[]> {
+  const res = await listTelemetryAlerts({ limit });
+  return res.data.telemetryAlerts;
 }
 
 /** Insere um lançamento financeiro e devolve o id gerado. */

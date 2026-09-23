@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,21 @@ import { SignalBars, BarChart, Sparkline } from '@/components/Charts';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { TruckIcon } from '@/components/TruckIcon';
 import { vehicles, m2m } from '@/data/mock';
+import type { M2MAlert } from '@/data/mock';
+import { dbEnabled, dbListTelemetryAlerts } from '@/services/db';
+
+/** Timestamp ISO -> "agora / há X min / há X h / há X d". */
+function relTime(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return '';
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 60) return 'agora';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `há ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `há ${h} h`;
+  return `há ${Math.floor(h / 24)} d`;
+}
 
 // Pontos no mini-mapa refletindo o estado dos veículos.
 const MAP_DOTS = [
@@ -23,7 +38,28 @@ const MAP_DOTS = [
 export default function M2M() {
   const { c } = useTheme();
   const router = useRouter();
+  const [dbAlerts, setDbAlerts] = useState<M2MAlert[] | null>(null);
 
+  // Alertas de telemetria do banco (fallback pro mock se offline/sem Firebase).
+  useEffect(() => {
+    if (!dbEnabled) return;
+    let alive = true;
+    dbListTelemetryAlerts(20)
+      .then((rows) => {
+        if (!alive) return;
+        setDbAlerts(rows.map((a) => ({
+          level: (a.level as M2MAlert['level']) || 'off',
+          vehicle: a.vehicle?.plate ? a.vehicle.plate.toLowerCase() : '',
+          title: a.title,
+          desc: a.description ?? '',
+          when: relTime(a.at),
+        })));
+      })
+      .catch(() => { if (alive) setDbAlerts(null); });
+    return () => { alive = false; };
+  }, []);
+
+  const alerts = dbAlerts ?? m2m.alerts;
   const dotColor = (s: 'on' | 'off' | 'mn') => (s === 'on' ? '#5dffa8' : s === 'mn' ? '#FFB020' : '#8AA0D6');
   const dataPeak = Math.max(...m2m.dataPerHour.values);
   const peakHour = m2m.dataPerHour.labels[m2m.dataPerHour.values.indexOf(dataPeak)];
@@ -72,7 +108,7 @@ export default function M2M() {
             icon={<Badge bg={c.primarySoft} fg={c.primary} name="cellular" />} spark={<Sparkline values={m2m.dataTrend} color={c.good} width={62} height={26} />} />
           <KpiCard label="Latência média" value={m2m.latency} trend={m2m.trends.latency.label} trendUp={m2m.trends.latency.up}
             icon={<Badge bg={c.amberSoft} fg="#C9860C" name="pulse" />} spark={<Sparkline values={m2m.latencyTrend} color={c.primary} width={62} height={26} />} />
-          <KpiCard label="Alertas ativos" value={String(m2m.alerts.length)} trend={m2m.trends.alerts.label} trendUp={m2m.trends.alerts.up} icon={<Badge bg={c.badSoft} fg={c.bad} name="warning" />} />
+          <KpiCard label="Alertas ativos" value={String(alerts.length)} trend={m2m.trends.alerts.label} trendUp={m2m.trends.alerts.up} icon={<Badge bg={c.badSoft} fg={c.bad} name="warning" />} />
         </View>
 
         {/* Consumo de dados */}
@@ -93,11 +129,11 @@ export default function M2M() {
         {/* Alertas de telemetria */}
         <SectionHeader title="Alertas de telemetria" />
         <Card style={{ marginHorizontal: spacing.lg }}>
-          {m2m.alerts.map((a, i) => {
+          {alerts.map((a, i) => {
             const tone = a.level === 'bad' ? { bg: c.badSoft, fg: c.bad, ic: 'alert-circle' } : a.level === 'warn' ? { bg: c.amberSoft, fg: '#C9860C', ic: 'trending-up' } : { bg: c.surface2, fg: c.muted, ic: 'cloud-offline' };
             const sev = a.level === 'bad' ? 'crítico' : a.level === 'warn' ? 'atenção' : 'offline';
             return (
-              <Pressable key={i} onPress={() => router.push(`/veiculo/${a.vehicle}`)}
+              <Pressable key={i} onPress={() => { if (a.vehicle) router.push(`/veiculo/${a.vehicle}` as any); }}
                 accessibilityRole="button"
                 accessibilityLabel={`Alerta ${sev}: ${a.title}. ${a.desc}. ${a.when}`}
                 accessibilityHint="Abre o detalhe do veículo"
