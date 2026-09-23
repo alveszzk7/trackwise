@@ -38,8 +38,12 @@ export const isFirebaseConfigured = !firebaseConfig.apiKey.startsWith('COLE');
  * Enquanto ficar o placeholder, o botão "Continuar com Google" usa o modo demo.
  */
 export const googleAuth = {
-  webClientId: 'COLE_O_WEB_CLIENT_ID',
+  webClientId: '800593609542-6b1si8g63vu660m02qt50hksssjkrmgh.apps.googleusercontent.com',
   iosClientId: '',
-  androidClientId: '',
+  // Client Android (vinculado ao package app.trackwise.fleet + SHA-1 da keystore EAS).
+  androidClientId: '800593609542-o1jlbc8h1seftfhklicka0s9et20u2ha.apps.googleusercontent.com',
 };
-export const isGoogleConfigured = !googleAuth.webClientId.startsWith('COLE');
+// Só habilita o login real quando o client do Android também estiver configurado
+// (evita botão que falha no APK). O Web client sozinho não basta no Android.
+export const isGoogleConfigured =
+  !googleAuth.webClientId.startsWith('COLE') && googleAuth.androidClientId.length > 0;
