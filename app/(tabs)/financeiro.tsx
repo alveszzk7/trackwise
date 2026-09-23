@@ -76,10 +76,14 @@ export default function Financeiro() {
             <Text style={styles.eyebrow}>FINANCEIRO</Text>
             <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text }}>Fluxo de caixa</Text>
           </View>
-          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => setSheet('receita')}>
+          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => setSheet('receita')}
+            accessibilityRole="button" accessibilityLabel="Novo lançamento" accessibilityHint="Abre o formulário para registrar uma receita ou despesa">
             <Ionicons name="add" size={20} color={c.primary} />
           </Pressable>
-          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doExport} disabled={exporting}>
+          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doExport} disabled={exporting}
+            accessibilityRole="button" accessibilityLabel="Exportar relatório financeiro em PDF"
+            accessibilityHint="Gera um PDF do fluxo de caixa e abre o compartilhamento"
+            accessibilityState={{ disabled: exporting, busy: exporting }}>
             {exporting ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="download-outline" size={19} color={c.text} />}
           </Pressable>
         </View>

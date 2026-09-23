@@ -16,7 +16,7 @@ export function EmptyState({ icon, title, subtitle, actionLabel, onAction }: { i
       <Text style={{ fontFamily: font.bodyBold, fontSize: 14.5, color: c.text }}>{title}</Text>
       {subtitle ? <Text style={{ fontSize: 12.5, color: c.muted, textAlign: 'center', lineHeight: 18, maxWidth: 260 }}>{subtitle}</Text> : null}
       {actionLabel ? (
-        <Pressable onPress={onAction} style={{ marginTop: 8, backgroundColor: c.primarySoft, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20 }}>
+        <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={actionLabel} style={{ marginTop: 8, backgroundColor: c.primarySoft, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20 }}>
           <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 12.5 }}>{actionLabel}</Text>
         </Pressable>
       ) : null}
@@ -35,9 +35,9 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   const { c } = useTheme();
   return (
     <View style={styles.sec}>
-      <Text style={[styles.secTitle, { color: c.text }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.secTitle, { color: c.text }]}>{title}</Text>
       {action ? (
-        <Pressable onPress={onAction} hitSlop={8}>
+        <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} hitSlop={8}>
           <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 12 }}>{action}</Text>
         </Pressable>
       ) : null}
@@ -52,7 +52,7 @@ export function ScreenHeader({ eyebrow, title, subtitle, right }: { eyebrow?: st
     <View style={styles.screenHead}>
       <View style={{ flex: 1 }}>
         {eyebrow ? <Text style={[styles.eyebrow, { color: c.muted2 }]}>{eyebrow}</Text> : null}
-        <Text style={[styles.screenTitle, { color: c.text }]}>{title}</Text>
+        <Text accessibilityRole="header" style={[styles.screenTitle, { color: c.text }]}>{title}</Text>
         {subtitle ? <Text style={{ fontSize: 12, color: c.muted, marginTop: 2 }}>{subtitle}</Text> : null}
       </View>
       {right}
@@ -78,19 +78,21 @@ export function KpiCard({
   const { c } = useTheme();
   return (
     <Card style={{ flexGrow: 1, flexBasis: '47%', padding: 14 }}>
-      {(icon || spark) ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          {icon}
-          {spark ? <View style={{ opacity: 0.9 }}>{spark}</View> : null}
-        </View>
-      ) : null}
-      <Text style={{ fontFamily: font.display, fontSize: 19, color: c.text, marginTop: (icon || spark) ? 8 : 0 }}>{value}</Text>
-      <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: c.muted, marginTop: 1 }}>{label}</Text>
-      {trend ? (
-        <Text style={{ fontFamily: font.bodyBold, fontSize: 11, marginTop: 6, color: trendUp ? c.good : c.bad }}>
-          {trend}
-        </Text>
-      ) : null}
+      <View accessible accessibilityRole="text" accessibilityLabel={`${label}: ${value}${trend ? `. ${trend}` : ''}`}>
+        {(icon || spark) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+            {icon}
+            {spark ? <View style={{ opacity: 0.9 }}>{spark}</View> : null}
+          </View>
+        ) : null}
+        <Text style={{ fontFamily: font.display, fontSize: 19, color: c.text, marginTop: (icon || spark) ? 8 : 0 }}>{value}</Text>
+        <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: c.muted, marginTop: 1 }}>{label}</Text>
+        {trend ? (
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 11, marginTop: 6, color: trendUp ? c.good : c.bad }}>
+            {trend}
+          </Text>
+        ) : null}
+      </View>
     </Card>
   );
 }
@@ -103,7 +105,7 @@ export function StatusPill({ status }: { status: VehicleStatus }) {
     mn: { fg: c.amber, bg: c.amberSoft, label: 'manutenção' },
   }[status];
   return (
-    <View style={[styles.pill, { backgroundColor: map.bg }]}>
+    <View accessible accessibilityRole="text" accessibilityLabel={`Status: ${map.label}`} style={[styles.pill, { backgroundColor: map.bg }]}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: map.fg }} />
       <Text style={{ color: map.fg, fontFamily: font.bodyBold, fontSize: 10.5 }}>{map.label}</Text>
     </View>

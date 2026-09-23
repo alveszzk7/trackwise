@@ -22,7 +22,31 @@
       "Bash(git commit -q -m 'feat: exportar PDF, offline real \\(NetInfo\\) e motor de projecao *)",
       "Bash(gh --version)",
       "Bash(gh auth *)",
-      "Bash(git commit -q -m 'docs: guia para continuar o projeto em outro computador *)"
+      "Bash(git commit -q -m 'docs: guia para continuar o projeto em outro computador *)",
+      "PowerShell($node = Get-Command node -ErrorAction SilentlyContinue; if\\($node\\){ \"node: $\\($node.Source\\)\" } else { \"node not found on PATH\" }; Get-ChildItem \"$env:ProgramFiles\\\\nodejs\\\\node.exe\" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }; Test-Path \"node_modules\\\\.bin\\\\tsc.ps1\"; Test-Path \"node_modules\\\\typescript\\\\bin\\\\tsc\")",
+      "PowerShell($paths = @\\(\"$env:ProgramFiles\\\\nodejs\",\"$env:LOCALAPPDATA\\\\Programs\\\\nodejs\",\"$env:APPDATA\\\\npm\",\"$env:ProgramFiles\\(x86\\)\\\\nodejs\"\\); foreach\\($p in $paths\\){ if\\(Test-Path \"$p\\\\node.exe\"\\){ \"FOUND: $p\\\\node.exe\" } }; Test-Path \"node_modules\"; \\(Get-Command node.exe -ErrorAction SilentlyContinue\\))",
+      "PowerShell($w = Get-Command winget -ErrorAction SilentlyContinue; if\\($w\\){ \"winget: $\\($w.Source\\)\"; winget --version } else { \"winget NOT found\" })",
+      "PowerShell(winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements --silent 2>&1 | Select-Object -Last 25; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = [System.Environment]::GetEnvironmentVariable\\(\"Path\",\"Machine\"\\) + \";\" + [System.Environment]::GetEnvironmentVariable\\(\"Path\",\"User\"\\); $n = Get-Command node -ErrorAction SilentlyContinue; if\\($n\\){ \"node: $\\($n.Source\\)\"; node -v; npm -v } else { \"node still not on PATH\"; Get-ChildItem \"$env:ProgramFiles\\\\nodejs\\\\node.exe\" -ErrorAction SilentlyContinue | % { $_.FullName } })",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npm install 2>&1 | Select-Object -Last 30; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; \"=== tsc ===\"; npx tsc --noEmit 2>&1 | Select-Object -First 40; \"TSC EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo-doctor 2>&1 | Select-Object -Last 45; \"DOCTOR EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx tsc --noEmit 2>&1 | Select-Object -First 40; \"TSC EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; $env:CI = \"1\"; npx expo start --tunnel)",
+      "PowerShell(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'expo' -and $_.CommandLine -match 'tunnel|start' } | ForEach-Object { \"Killing PID $\\($_.ProcessId\\)\"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Get-Process node -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }; \"done\")",
+      "PowerShell(Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -match 'expo|metro' } | ForEach-Object { \"kill $\\($_.ProcessId\\): $\\($_.CommandLine.Substring\\(0,[Math]::Min\\(80,$_.CommandLine.Length\\)\\)\\)\"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; \"done\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo start --tunnel)",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo start --lan)",
+      "PowerShell(try { $r = Invoke-WebRequest -Uri \"http://localhost:8081/status\" -TimeoutSec 8 -UseBasicParsing; \"STATUS $\\($r.StatusCode\\): $\\($r.Content\\)\" } catch { \"status endpoint: $\\($_.Exception.Message\\)\" })",
+      "PowerShell(try { $r = Invoke-WebRequest -Uri \"http://localhost:8081/status\" -TimeoutSec 8 -UseBasicParsing; \"Metro OK \\($\\($r.StatusCode\\)\\)\" } catch { \"Metro nao respondeu: $\\($_.Exception.Message\\)\" })",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; \"=== expo whoami ===\"; npx expo whoami 2>&1 | Select-Object -First 5)",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo whoami 2>&1 | Select-Object -First 3)",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx eas update --branch preview --message \"onboarding + PDF operacao + acessibilidade\" --non-interactive 2>&1 | Select-Object -Last 45; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx eas-cli@latest update --branch preview --message \"onboarding + PDF operacao + acessibilidade\" --non-interactive 2>&1 | Select-Object -Last 50; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx eas-cli@latest update --branch preview --environment preview --message \"onboarding + PDF operacao + acessibilidade\" --non-interactive 2>&1 | Select-Object -Last 40; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx eas-cli@latest build:list --platform android --limit 5 --non-interactive 2>&1 | Select-Object -Last 60; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx eas-cli@latest build:list --platform android --limit 1 --non-interactive --json 2>$null | ConvertFrom-Json | ForEach-Object { \"ID: $\\($_.id\\)\"; \"Version: $\\($_.appVersion\\)\"; \"Runtime: $\\($_.runtimeVersion\\)\"; \"Channel: $\\($_.channel\\)\"; \"Status: $\\($_.status\\)\"; \"Message: $\\($_.message\\)\"; \"Build page: https://expo.dev/accounts/kauualves/projects/trackwise/builds/$\\($_.id\\)\"; \"APK: $\\($_.artifacts.applicationArchiveUrl\\)\" })",
+      "Bash(git commit -m ' *)"
     ]
   }
 }
