@@ -18,17 +18,19 @@ import { font } from '@/theme/ThemeContext';
 export default function GoogleSignInButton({ onDone, onError }: { onDone: () => void; onError: (m: string) => void }) {
   const { signInWithGoogleCredential } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [, response, promptAsync] = Google.useIdTokenAuthRequest({
-    clientId: googleAuth.webClientId || undefined,
-    iosClientId: googleAuth.iosClientId || undefined,
+  // Fluxo de CÓDIGO (useAuthRequest) — compatível com o client Android
+  // (o fluxo id_token implícito só funciona em client Web -> dava invalid_request).
+  const [, response, promptAsync] = Google.useAuthRequest({
     androidClientId: googleAuth.androidClientId || undefined,
+    iosClientId: googleAuth.iosClientId || undefined,
+    webClientId: googleAuth.webClientId || undefined,
   });
 
   useEffect(() => { WebBrowser.maybeCompleteAuthSession(); }, []);
 
   useEffect(() => {
     if (response?.type !== 'success') return;
-    const idToken = response.params?.id_token;
+    const idToken = response.authentication?.idToken ?? (response.params as any)?.id_token;
     if (!idToken) { setLoading(false); onError('Não foi possível obter o token do Google.'); return; }
     signInWithGoogleCredential(idToken).then((ok) => {
       setLoading(false);
