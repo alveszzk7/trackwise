@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "800593609542",
+    "project_id": "trackwise-49814",
+    "storage_bucket": "trackwise-49814.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:800593609542:android:36cf1a2518aed1a3915b47",
+        "android_client_info": {
+          "package_name": "app.trackwise.fleet"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "800593609542-o1jlbc8h1seftfhklicka0s9et20u2ha.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.trackwise.fleet",
+            "certificate_hash": "b05010d04b5823f0d37e8ff5dcf4d9d8cb0e1f35"
+          }
+        },
+        {
+          "client_id": "800593609542-6b1si8g63vu660m02qt50hksssjkrmgh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD15hdLBKAxlnfG4hV2K5NpUBcH9w3xC5E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "800593609542-6b1si8g63vu660m02qt50hksssjkrmgh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

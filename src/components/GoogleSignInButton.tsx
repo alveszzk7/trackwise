@@ -1,49 +1,47 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { useAuth } from '@/context/AuthContext';
 import { googleAuth } from '@/services/firebaseConfig';
 import { font } from '@/theme/ThemeContext';
 
 /**
- * Login Google real (expo-auth-session -> credencial Firebase).
- *
- * IMPORTANTE: este arquivo importa expo-web-browser, cujo módulo NATIVO é exigido
- * já no import. Por isso ele é carregado via React.lazy no login, somente quando
- * `isGoogleConfigured` é true — assim binários antigos (sem o módulo nativo) nunca
- * o carregam. Requer um build que inclua expo-web-browser.
+ * Login Google via biblioteca NATIVA (@react-native-google-signin).
+ * Usa o fluxo nativo do Google (sem "custom URI scheme"), então não dá o
+ * invalid_request do expo-auth-session. Módulo nativo -> só é carregado via
+ * React.lazy quando isGoogleConfigured (build de dev/produção). Requer rebuild.
  */
+GoogleSignin.configure({ webClientId: googleAuth.webClientId });
+
 export default function GoogleSignInButton({ onDone, onError }: { onDone: () => void; onError: (m: string) => void }) {
   const { signInWithGoogleCredential } = useAuth();
   const [loading, setLoading] = useState(false);
-  // Fluxo de CÓDIGO (useAuthRequest) — compatível com o client Android
-  // (o fluxo id_token implícito só funciona em client Web -> dava invalid_request).
-  const [, response, promptAsync] = Google.useAuthRequest({
-    androidClientId: googleAuth.androidClientId || undefined,
-    iosClientId: googleAuth.iosClientId || undefined,
-    webClientId: googleAuth.webClientId || undefined,
-  });
-
-  useEffect(() => { WebBrowser.maybeCompleteAuthSession(); }, []);
-
-  useEffect(() => {
-    if (response?.type !== 'success') return;
-    const idToken = response.authentication?.idToken ?? (response.params as any)?.id_token;
-    if (!idToken) { setLoading(false); onError('Não foi possível obter o token do Google.'); return; }
-    signInWithGoogleCredential(idToken).then((ok) => {
-      setLoading(false);
-      if (ok) onDone();
-      else onError('Falha ao entrar com o Google.');
-    });
-  }, [response]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const press = async () => {
     setLoading(true);
     onError('');
-    const res = await promptAsync();
-    if (res?.type !== 'success') setLoading(false);
+    try {
+      await GoogleSignin.hasPlayServices();
+      await GoogleSignin.signOut().catch(() => {}); // força o seletor de conta
+      const res: any = await GoogleSignin.signIn();
+      const idToken: string | undefined = res?.data?.idToken ?? res?.idToken;
+      if (!idToken) {
+        setLoading(false);
+        onError('Não foi possível obter o token do Google.');
+        return;
+      }
+      const ok = await signInWithGoogleCredential(idToken);
+      setLoading(false);
+      if (ok) onDone();
+      else onError('Falha ao entrar com o Google.');
+    } catch (e: any) {
+      setLoading(false);
+      const code = String(e?.code ?? '');
+      // Cancelamento do usuário: silencioso.
+      if (code.includes('CANCEL') || code === '-5' || code === '12501') return;
+      onError('Não foi possível entrar com o Google.');
+    }
   };
 
   return (
