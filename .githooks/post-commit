@@ -1,8 +1,10 @@
 #!/bin/sh
 # Dispara um EAS Update (canal preview) automaticamente após cada commit,
-# desacoplado do git para não travar o commit. Log em scripts/eas-last.log.
-MSG=$(git log -1 --pretty=%s | tr -d '"')
+# como processo independente (Start-Process) para não travar o git.
+# Log em scripts/eas-last.log. A mensagem vai pela env EAS_MSG (evita aspas).
 ROOT=$(git rev-parse --show-toplevel)
 WROOT=$(cygpath -w "$ROOT" 2>/dev/null || echo "$ROOT")
-cmd.exe //c "start \"TrackwiseEAS\" /min cmd /c \"$WROOT\\scripts\\eas-publish.cmd\" \"$MSG\"" >/dev/null 2>&1
+EAS_MSG=$(git log -1 --pretty=%s)
+export EAS_MSG
+powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Process -WindowStyle Hidden -FilePath '$WROOT\\scripts\\eas-publish.cmd'" >/dev/null 2>&1
 echo "Trackwise: EAS Update disparado em 2o plano (scripts/eas-last.log)"

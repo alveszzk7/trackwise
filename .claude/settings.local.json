@@ -53,7 +53,10 @@
       "Bash(git config *)",
       "Bash(chmod +x .githooks/post-commit)",
       "Bash(git update-index *)",
-      "Bash(echo \"hooksPath=$\\(git config core.hooksPath\\)\")"
+      "Bash(echo \"hooksPath=$\\(git config core.hooksPath\\)\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx tsc --noEmit 2>&1 | Select-Object -First 30; \"TSC EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo start --tunnel --clear)",
+      "PowerShell(try { $t = Invoke-RestMethod -Uri \"http://localhost:4040/api/tunnels\" -TimeoutSec 8; $url = \\($t.tunnels | Where-Object { $_.proto -eq 'https' }\\).public_url; \"HTTPS: $url\"; $exp = $url -replace '^https://','exp://'; \"EXP: $exp\"; $env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; $out = \"C:\\\\Users\\\\KAUEAL~1\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Kaue-Alves-Documents-Trackwise\\\\e1e93c7f-97cd-45b0-9b1f-32e1c8ecf027\\\\scratchpad\\\\tunnel-qr.png\"; npx --yes qrcode $exp -o $out -w 640 2>&1 | Select-Object -Last 2 } catch { \"erro: $\\($_.Exception.Message\\)\" })"
     ]
   }
 }
