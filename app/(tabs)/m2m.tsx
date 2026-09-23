@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import Svg, { Path, Circle, G } from 'react-native-svg';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { Card, SectionHeader, KpiCard, StatusPill, ScreenHeader } from '@/components/ui';
@@ -12,6 +13,10 @@ import { TruckIcon } from '@/components/TruckIcon';
 import { vehicles, m2m } from '@/data/mock';
 import type { M2MAlert } from '@/data/mock';
 import { dbEnabled, dbListTelemetryAlerts } from '@/services/db';
+
+// Mapa real só carrega fora do Expo Go (evita o módulo nativo react-native-maps no túnel).
+const NATIVE_MAPS = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+const FleetMap = lazy(() => import('@/components/FleetMap'));
 
 /** Timestamp ISO -> "agora / há X min / há X h / há X d". */
 function relTime(iso: string): string {
@@ -75,8 +80,13 @@ export default function M2M() {
             </View>
           } />
 
-        {/* Mini mapa */}
+        {/* Mini mapa — real (build) com fallback SVG (Expo Go) */}
         <Card style={{ marginHorizontal: spacing.lg, overflow: 'hidden' }}>
+          {NATIVE_MAPS ? (
+            <Suspense fallback={<View style={{ height: 158, backgroundColor: c.surface2 }} />}>
+              <FleetMap height={158} />
+            </Suspense>
+          ) : (
           <LinearGradient colors={['#0F2B57', '#1B47A0']} style={{ height: 158 }}>
             <Svg width="100%" height="100%" viewBox="0 0 320 158">
               <G stroke="rgba(255,255,255,.10)" strokeWidth={1}>
@@ -99,6 +109,7 @@ export default function M2M() {
               <Text style={{ color: '#eafff6', fontSize: 11, fontFamily: font.bodyBold }}>RTK-2F19 · 92 km/h · BR-116, km 214</Text>
             </View>
           </LinearGradient>
+          )}
         </Card>
 
         {/* KPIs com tendência */}

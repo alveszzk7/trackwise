@@ -16,12 +16,14 @@ import { NetworkProvider } from '@/context/NetworkContext';
 import { EntriesProvider } from '@/context/EntriesContext';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { useOTAUpdates } from '@/hooks/useOTAUpdates';
+import { usePush } from '@/hooks/usePush';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const { c, isDark } = useTheme();
   useOTAUpdates();
+  usePush();
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
