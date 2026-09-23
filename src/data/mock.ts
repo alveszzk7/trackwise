@@ -89,14 +89,32 @@ export const kpis = {
   projection: 'R$ 341.200',
 };
 
+export type M2MAlert = { level: 'bad' | 'warn' | 'off'; vehicle: string; title: string; desc: string; when: string };
+
 export const m2m = {
   online: '16 / 22',
   dataToday: '4,2 GB',
   activeSims: '22',
   latency: '84 ms',
+  updatedAgo: 'há 1 min',
+  // tendências dos KPIs (up = verde)
+  trends: {
+    online: { label: '▲ +2 vs ontem', up: true },
+    data: { label: '▲ +12% na semana', up: true },
+    latency: { label: '▼ −6 ms', up: true },
+    alerts: { label: '2 críticos', up: false },
+  },
+  // consumo de dados agregado por faixa de horário (MB)
+  dataPerHour: {
+    labels: ['00h', '03h', '06h', '09h', '12h', '15h', '18h', '21h'],
+    values: [180, 120, 260, 540, 620, 700, 480, 320],
+  },
+  // latência ao longo do dia (ms) — para o sparkline do KPI
+  latencyTrend: [92, 88, 95, 84, 80, 86, 83, 84],
+  dataTrend: [180, 120, 260, 540, 620, 700, 480, 320],
   alerts: [
-    { level: 'bad' as const, title: 'Excesso de velocidade · BWL-9C02', desc: '104 km/h em via de 80 · há 6 min, BR-101' },
-    { level: 'warn' as const, title: 'Consumo acima do previsto · PXG-5510', desc: '+18% vs. média da rota · combustível' },
-    { level: 'off' as const, title: 'Sinal perdido · JHR-4420', desc: 'Sem transmissão há 42 min · Túnel Serra' },
-  ],
+    { level: 'bad' as const, vehicle: 'bwl-9c02', title: 'Excesso de velocidade · BWL-9C02', desc: '104 km/h em via de 80 · BR-101', when: 'há 6 min' },
+    { level: 'warn' as const, vehicle: 'pxg-5510', title: 'Consumo acima do previsto · PXG-5510', desc: '+18% vs. média da rota · combustível', when: 'há 20 min' },
+    { level: 'off' as const, vehicle: 'jhr-4420', title: 'Sinal perdido · JHR-4420', desc: 'Sem transmissão · Túnel Serra', when: 'há 42 min' },
+  ] as M2MAlert[],
 };
