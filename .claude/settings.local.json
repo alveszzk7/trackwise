@@ -61,7 +61,10 @@
       "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npm install file:src/dataconnect-generated 2>&1 | Select-Object -Last 8; \"EXIT: $LASTEXITCODE\")",
       "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo install expo-auth-session expo-web-browser 2>&1 | Select-Object -Last 12; \"EXIT: $LASTEXITCODE\")",
       "Bash(curl -s -o /tmp/tw-bundle.txt -w \"%{http_code}\" \"http://localhost:8081/index.bundle?platform=android&dev=true&minify=false\")",
-      "Read(//tmp/**)"
+      "Read(//tmp/**)",
+      "PowerShell(winget install --id GitHub.cli -e --accept-source-agreements --accept-package-agreements --silent 2>&1 | Select-Object -Last 6; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx tsc --noEmit 2>&1 | Select-Object -First 20; \"TSC EXIT: $LASTEXITCODE\")",
+      "Bash(rm -rf dist-check)"
     ]
   }
 }

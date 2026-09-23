@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator,
   TextInput, KeyboardAvoidingView, Platform, Image,
@@ -8,13 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
 import { useAuth, Role, ROLE_CONFIG } from '@/context/AuthContext';
-import { googleAuth, isGoogleConfigured } from '@/services/firebaseConfig';
+import { isGoogleConfigured } from '@/services/firebaseConfig';
 import { font } from '@/theme/ThemeContext';
 
-WebBrowser.maybeCompleteAuthSession();
+// Carregado só quando isGoogleConfigured (evita puxar expo-web-browser em builds sem o módulo nativo).
+const GoogleSignInButton = lazy(() => import('@/components/GoogleSignInButton'));
 
 const C = {
   bg1: '#0A1A3C', bg2: '#12275C', bg3: '#1B3F8F',
@@ -35,14 +34,7 @@ const ROLE_META: { role: Role; icon: any; color: string }[] = [
 export default function Login() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signInWithGoogle, signInWithGoogleCredential, signInAs, signInWithPassword, requestPasswordReset } = useAuth();
-
-  // Fluxo OAuth do Google (só é usado de fato quando isGoogleConfigured).
-  const [, googleResponse, googlePrompt] = Google.useIdTokenAuthRequest({
-    clientId: googleAuth.webClientId || undefined,
-    iosClientId: googleAuth.iosClientId || undefined,
-    androidClientId: googleAuth.androidClientId || undefined,
-  });
+  const { signInWithGoogle, signInAs, signInWithPassword, requestPasswordReset } = useAuth();
 
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [email, setEmail] = useState('');
@@ -66,30 +58,11 @@ export default function Login() {
     else setError('E-mail ou senha inválidos.');
   };
 
+  // Google demo (o fluxo real fica em <GoogleSignInButton>, montado só quando configurado).
   const onGoogle = async () => {
-    if (!isGoogleConfigured) {
-      // Modo demo (sem OAuth real configurado).
-      setLoading('google');
-      setTimeout(async () => { await signInWithGoogle(); finish(); }, 800);
-      return;
-    }
     setLoading('google');
-    setError('');
-    const res = await googlePrompt();
-    if (res?.type !== 'success') setLoading(null); // cancelado/erro: o effect trata o sucesso
+    setTimeout(async () => { await signInWithGoogle(); finish(); }, 800);
   };
-
-  // Troca o id_token do Google por sessão do Firebase quando o login volta com sucesso.
-  useEffect(() => {
-    if (googleResponse?.type !== 'success') return;
-    const idToken = googleResponse.params?.id_token;
-    if (!idToken) { setLoading(null); setError('Não foi possível obter o token do Google.'); return; }
-    signInWithGoogleCredential(idToken).then((ok) => {
-      setLoading(null);
-      if (ok) finish();
-      else setError('Falha ao entrar com o Google.');
-    });
-  }, [googleResponse]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onRole = async (role: Role) => { await signInAs(role); finish(); };
 
@@ -171,19 +144,20 @@ export default function Login() {
                   <View style={styles.orLine} /><Text style={styles.orTxt}>ou</Text><View style={styles.orLine} />
                 </View>
 
-                <Pressable style={styles.googleBtn} onPress={onGoogle} disabled={loading !== null}>
-                  {loading === 'google' ? <ActivityIndicator color="#fff" /> : (
-                    <>
-                      <Svg width={20} height={20} viewBox="0 0 24 24">
-                        <Path fill="#4285F4" d="M22.5 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2-1.9 3.3-4.7 3.3-7.9Z" />
-                        <Path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2v2.8A11 11 0 0 0 12 23Z" />
-                        <Path fill="#FBBC05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2a11 11 0 0 0 0 9.8l3.7-2.8Z" />
-                        <Path fill="#EA4335" d="M12 5.4c1.6 0 3 .6 4.2 1.7l3.1-3.1A11 11 0 0 0 2 7.1l3.7 2.8C6.6 7.3 9.1 5.4 12 5.4Z" />
-                      </Svg>
-                      <Text style={styles.googleTxt}>Continuar com Google</Text>
-                    </>
-                  )}
-                </Pressable>
+                {isGoogleConfigured ? (
+                  <Suspense fallback={<View style={styles.googleBtn}><ActivityIndicator color="#fff" /></View>}>
+                    <GoogleSignInButton onDone={finish} onError={setError} />
+                  </Suspense>
+                ) : (
+                  <Pressable style={styles.googleBtn} onPress={onGoogle} disabled={loading !== null}>
+                    {loading === 'google' ? <ActivityIndicator color="#fff" /> : (
+                      <>
+                        <GoogleIcon />
+                        <Text style={styles.googleTxt}>Continuar com Google</Text>
+                      </>
+                    )}
+                  </Pressable>
+                )}
 
                 {/* Demonstração */}
                 <Pressable onPress={() => setDemoOpen((o) => !o)} style={styles.demoToggle} hitSlop={8}>
@@ -251,6 +225,17 @@ export default function Login() {
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24">
+      <Path fill="#4285F4" d="M22.5 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2-1.9 3.3-4.7 3.3-7.9Z" />
+      <Path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2v2.8A11 11 0 0 0 12 23Z" />
+      <Path fill="#FBBC05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2a11 11 0 0 0 0 9.8l3.7-2.8Z" />
+      <Path fill="#EA4335" d="M12 5.4c1.6 0 3 .6 4.2 1.7l3.1-3.1A11 11 0 0 0 2 7.1l3.7 2.8C6.6 7.3 9.1 5.4 12 5.4Z" />
+    </Svg>
   );
 }
 
