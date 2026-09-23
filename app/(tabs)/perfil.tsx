@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, Alert } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Modal, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as Updates from 'expo-updates';
+import Constants from 'expo-constants';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth, ROLE_CONFIG, Role } from '@/context/AuthContext';
 import { Card, SectionHeader, StatusPill, ScreenHeader } from '@/components/ui';
@@ -21,6 +23,31 @@ export default function Perfil() {
   const { user, signOut, setAvatar } = useAuth();
   const router = useRouter();
   const [photoSheet, setPhotoSheet] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const appVersion = Updates.runtimeVersion || Constants.expoConfig?.version || '—';
+
+  const checkUpdate = async () => {
+    if (__DEV__ || !Updates.isEnabled) {
+      Alert.alert('Indisponível aqui', 'As atualizações só funcionam no app instalado (APK), não no Expo Go.');
+      return;
+    }
+    setChecking(true);
+    try {
+      const res = await Updates.checkForUpdateAsync();
+      if (res.isAvailable) {
+        await Updates.fetchUpdateAsync();
+        Alert.alert('Atualização baixada', 'O app vai reiniciar para aplicar a nova versão.', [
+          { text: 'Aplicar agora', onPress: () => Updates.reloadAsync() },
+        ]);
+      } else {
+        Alert.alert('Tudo em dia', `Você já está na versão mais recente (v${appVersion}).`);
+      }
+    } catch {
+      Alert.alert('Ops', 'Não foi possível verificar agora. Confira sua internet e tente de novo.');
+    } finally {
+      setChecking(false);
+    }
+  };
 
   if (!user) return null;
 
@@ -105,6 +132,21 @@ export default function Perfil() {
           </View>
           <StatusPill status="on" />
         </View>
+        <Pressable
+          style={[styles.row, { borderTopColor: c.line, borderTopWidth: 1 }]}
+          onPress={checkUpdate}
+          disabled={checking}
+          accessibilityRole="button"
+          accessibilityLabel="Buscar atualização do app"
+          accessibilityState={{ busy: checking }}
+        >
+          <View style={[styles.rIcon, { backgroundColor: c.primarySoft }]}><Ionicons name="cloud-download-outline" size={17} color={c.primary} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Buscar atualização</Text>
+            <Text style={{ fontSize: 11, color: c.muted }}>Versão {appVersion}</Text>
+          </View>
+          {checking ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="chevron-forward" size={16} color={c.muted2} />}
+        </Pressable>
       </Card>
 
       <Pressable style={[styles.logout, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doLogout}>
