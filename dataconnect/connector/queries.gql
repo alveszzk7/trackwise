@@ -1,0 +1,31 @@
+# Consultas do connector. @auth(level: PUBLIC) é só para o teste inicial —
+# troque para USER (exige login Firebase) quando o Auth estiver ligado.
+
+query ListVehicles @auth(level: PUBLIC) {
+  vehicles {
+    id
+    plate
+    model
+    status
+    odometerKm
+  }
+}
+
+query ListDrivers @auth(level: PUBLIC) {
+  drivers(orderBy: { score: DESC }) {
+    id
+    name
+    score
+    vehicle { plate }
+  }
+}
+
+query ListFinanceEntries($limit: Int) @auth(level: PUBLIC) {
+  financeEntries(orderBy: { date: DESC }, limit: $limit) {
+    id
+    kind
+    category
+    amount
+    date
+  }
+}

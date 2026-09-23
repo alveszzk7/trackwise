@@ -1,0 +1,22 @@
+# Mutations do connector. Os nomes gerados seguem o TIPO (camelCase), ex.:
+# financeEntry_insert. @auth(level: PUBLIC) é só para teste — use USER com Auth ligado.
+
+mutation AddFinanceEntry(
+  $kind: String!
+  $category: String!
+  $amount: Float!
+  $date: Date!
+  $note: String
+) @auth(level: PUBLIC) {
+  financeEntry_insert(
+    data: { kind: $kind, category: $category, amount: $amount, date: $date, note: $note }
+  )
+}
+
+mutation AddTelemetryAlert(
+  $level: String!
+  $title: String!
+  $description: String
+) @auth(level: PUBLIC) {
+  telemetryAlert_insert(data: { level: $level, title: $title, description: $description })
+}

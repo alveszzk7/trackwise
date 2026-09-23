@@ -1,0 +1,41 @@
+# Esquema do Data Connect (PostgreSQL) — Trackwise.
+# Cada `type @table` vira uma tabela; o Data Connect adiciona uma chave `id: UUID` automática.
+# Ajuste os campos conforme sua modelagem real. Depois rode:
+#   firebase deploy --only dataconnect
+# para aplicar o schema, e gere o SDK tipado com:
+#   firebase dataconnect:sdk:generate
+
+type Vehicle @table {
+  plate: String! @unique
+  model: String!
+  year: String
+  status: String! # on | off | mn
+  odometerKm: Float
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Driver @table {
+  name: String!
+  initials: String
+  score: Int # 0..100
+  vehicle: Vehicle # relação -> gera driver.vehicle
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type FinanceEntry @table(name: "finance_entry") {
+  kind: String! # receita | despesa
+  category: String!
+  amount: Float!
+  date: Date!
+  vehicle: Vehicle
+  note: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type TelemetryAlert @table(name: "telemetry_alert") {
+  level: String! # bad | warn | off
+  title: String!
+  description: String
+  vehicle: Vehicle
+  at: Timestamp! @default(expr: "request.time")
+}

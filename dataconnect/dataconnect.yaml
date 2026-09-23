@@ -1,0 +1,11 @@
+specVersion: "v1"
+serviceId: "trackwise"
+location: "southamerica-east1"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "trackwise"
+      cloudSql:
+        instanceId: "trackwise"
+connectorDirs: ["./connector"]
