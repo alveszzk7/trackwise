@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator,
   TextInput, KeyboardAvoidingView, Platform, Image,
@@ -8,8 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
 import { useAuth, Role, ROLE_CONFIG } from '@/context/AuthContext';
+import { googleAuth, isGoogleConfigured } from '@/services/firebaseConfig';
 import { font } from '@/theme/ThemeContext';
+
+WebBrowser.maybeCompleteAuthSession();
 
 const C = {
   bg1: '#0A1A3C', bg2: '#12275C', bg3: '#1B3F8F',
@@ -30,7 +35,14 @@ const ROLE_META: { role: Role; icon: any; color: string }[] = [
 export default function Login() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signInWithGoogle, signInAs, signInWithPassword, requestPasswordReset } = useAuth();
+  const { signInWithGoogle, signInWithGoogleCredential, signInAs, signInWithPassword, requestPasswordReset } = useAuth();
+
+  // Fluxo OAuth do Google (só é usado de fato quando isGoogleConfigured).
+  const [, googleResponse, googlePrompt] = Google.useIdTokenAuthRequest({
+    clientId: googleAuth.webClientId || undefined,
+    iosClientId: googleAuth.iosClientId || undefined,
+    androidClientId: googleAuth.androidClientId || undefined,
+  });
 
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [email, setEmail] = useState('');
@@ -55,9 +67,29 @@ export default function Login() {
   };
 
   const onGoogle = async () => {
+    if (!isGoogleConfigured) {
+      // Modo demo (sem OAuth real configurado).
+      setLoading('google');
+      setTimeout(async () => { await signInWithGoogle(); finish(); }, 800);
+      return;
+    }
     setLoading('google');
-    setTimeout(async () => { await signInWithGoogle(); finish(); }, 800);
+    setError('');
+    const res = await googlePrompt();
+    if (res?.type !== 'success') setLoading(null); // cancelado/erro: o effect trata o sucesso
   };
+
+  // Troca o id_token do Google por sessão do Firebase quando o login volta com sucesso.
+  useEffect(() => {
+    if (googleResponse?.type !== 'success') return;
+    const idToken = googleResponse.params?.id_token;
+    if (!idToken) { setLoading(null); setError('Não foi possível obter o token do Google.'); return; }
+    signInWithGoogleCredential(idToken).then((ok) => {
+      setLoading(null);
+      if (ok) finish();
+      else setError('Falha ao entrar com o Google.');
+    });
+  }, [googleResponse]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onRole = async (role: Role) => { await signInAs(role); finish(); };
 

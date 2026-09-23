@@ -20,3 +20,30 @@ mutation AddTelemetryAlert(
 ) @auth(level: PUBLIC) {
   telemetryAlert_insert(data: { level: $level, title: $title, description: $description })
 }
+
+mutation AddVehicle(
+  $plate: String!
+  $model: String!
+  $year: String
+  $status: String!
+  $odometerKm: Float
+) @auth(level: PUBLIC) {
+  vehicle_insert(data: { plate: $plate, model: $model, year: $year, status: $status, odometerKm: $odometerKm })
+}
+
+mutation AddDriver(
+  $name: String!
+  $initials: String
+  $score: Int
+  $vehicleId: UUID
+) @auth(level: PUBLIC) {
+  driver_insert(data: { name: $name, initials: $initials, score: $score, vehicleId: $vehicleId })
+}
+
+# Limpa todas as tabelas (ordem segura por causa das FKs). Só para seed/reset.
+mutation ClearAll @auth(level: PUBLIC) {
+  financeEntry_deleteMany(all: true)
+  telemetryAlert_deleteMany(all: true)
+  driver_deleteMany(all: true)
+  vehicle_deleteMany(all: true)
+}

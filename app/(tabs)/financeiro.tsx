@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,6 +10,7 @@ import { SkeletonCard, SkeletonList } from '@/components/Skeleton';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { useReady } from '@/hooks/useReady';
 import { useEntries } from '@/context/EntriesContext';
+import { dbEnabled, dbListFinanceEntries } from '@/services/db';
 import { financeProjection, forecastCashflow, brl, brlK } from '@/services/projections';
 import { exportFinanceReport } from '@/services/report';
 import { financeKpis, financeCashflow, financeCategories, financeTransactions, financeExpenseTotal } from '@/data/finance';
@@ -19,15 +20,43 @@ type TxItem = { id: string; title: string; date: string; value: string; positive
 type Period = '6' | '3' | '12';
 type Filter = 'todas' | 'entradas' | 'saidas';
 
+const MONTHS_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/** ISO "2026-08-31" -> "31 ago" (sem problemas de fuso). */
+function fmtDate(iso: string): string {
+  const [, m, d] = iso.split('-').map(Number);
+  return m ? `${String(d).padStart(2, '0')} ${MONTHS_ABBR[m - 1]}` : iso;
+}
+
 export default function Financeiro() {
   const { c } = useTheme();
   const ready = useReady();
-  const { entries } = useEntries();
+  const { entries, dbRev } = useEntries();
   const [sheet, setSheet] = useState<EntryKind | null>(null);
   const [period, setPeriod] = useState<Period>('6');
   const [filter, setFilter] = useState<Filter>('todas');
   const [exporting, setExporting] = useState(false);
+  const [dbTx, setDbTx] = useState<TxItem[] | null>(null);
   const proj = financeProjection();
+
+  // Lê as movimentações do Data Connect (com fallback pro mock se offline/sem Firebase).
+  useEffect(() => {
+    if (!dbEnabled) { setDbTx(null); return; }
+    let alive = true;
+    dbListFinanceEntries(100)
+      .then((rows) => {
+        if (!alive) return;
+        setDbTx(rows.map((e) => ({
+          id: e.id,
+          title: e.category,
+          date: fmtDate(e.date),
+          value: (e.kind === 'receita' ? '+ ' : '- ') + brl(e.amount),
+          positive: e.kind === 'receita',
+          status: 'Pago',
+        })));
+      })
+      .catch(() => { if (alive) setDbTx(null); }); // fallback: mantém o mock
+    return () => { alive = false; };
+  }, [dbRev]);
 
   // Série do gráfico: meses realizados + projeção pela tendência.
   const chartData = useMemo<CashPoint[]>(() => {
@@ -57,8 +86,8 @@ export default function Financeiro() {
       status: e.pendingSync ? 'Não sincronizado' : 'Pago',
       pending: e.pendingSync,
     }));
-    return [...locais, ...financeTransactions];
-  }, [entries]);
+    return [...locais, ...(dbTx ?? financeTransactions)];
+  }, [entries, dbTx]);
 
   const tx = useMemo(
     () => allTx.filter((t) => (filter === 'todas' ? true : filter === 'entradas' ? t.positive : !t.positive)),

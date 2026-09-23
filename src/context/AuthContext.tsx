@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import { verifyCredentials } from '@/services/credentials';
+import { firebaseAuth } from '@/services/firebase';
 
 /**
  * Controle de acesso (RBAC) — perfis definidos no documento do projeto:
@@ -72,6 +74,7 @@ type AuthValue = {
   config: RoleConfig | null;
   can: (section: Section) => boolean;
   signInWithGoogle: () => Promise<void>;
+  signInWithGoogleCredential: (idToken: string) => Promise<boolean>;
   signInAs: (role: Role) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<boolean>;
   requestPasswordReset: (email: string) => Promise<void>;
@@ -110,8 +113,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const secs = ROLE_CONFIG[user.role].sections;
         return secs.length === 0 || secs.includes(section);
       },
-      // TODO: trocar por expo-auth-session + Google OAuth2 real.
+      // Demo (fallback): entra como admin sem OAuth real.
       signInWithGoogle: async () => persist(DEMO_USERS.admin),
+      // Login Google REAL: troca o id_token do Google por sessão do Firebase.
+      signInWithGoogleCredential: async (idToken) => {
+        if (!firebaseAuth) return false;
+        try {
+          const res = await signInWithCredential(firebaseAuth, GoogleAuthProvider.credential(idToken));
+          const fu = res.user;
+          const name = fu.displayName || fu.email?.split('@')[0] || 'Usuário';
+          const initials = name.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
+          // Perfil padrão para contas Google: admin (ajuste conforme sua política de RBAC).
+          await persist({ role: 'admin', name, email: fu.email || '', initials, avatarUri: fu.photoURL || undefined });
+          return true;
+        } catch {
+          return false;
+        }
+      },
       signInAs: async (role) => persist(DEMO_USERS[role]),
       signInWithPassword: async (email, password) => {
         const cred = await verifyCredentials(email, password);

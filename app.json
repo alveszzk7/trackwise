@@ -43,7 +43,8 @@
           "cameraPermission": "O Trackwise usa a câmera para você fotografar comprovantes de despesas na viagem."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

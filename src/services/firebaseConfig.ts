@@ -28,3 +28,18 @@ export const dataConnectConfig = {
 
 /** true quando a config Web já foi preenchida (libera o Firebase de verdade). */
 export const isFirebaseConfigured = !firebaseConfig.apiKey.startsWith('COLE');
+
+/**
+ * OAuth do Google para o LOGIN REAL. Para obter o Web client ID:
+ *   Console → Authentication → Sign-in method → habilite "Google".
+ * Isso cria automaticamente um "Web client" no Google Cloud — copie o ID dele
+ * (algo como 8005...-xxxx.apps.googleusercontent.com) e cole abaixo.
+ * iOS/Android só são necessários em build de dev (não no Expo Go).
+ * Enquanto ficar o placeholder, o botão "Continuar com Google" usa o modo demo.
+ */
+export const googleAuth = {
+  webClientId: 'COLE_O_WEB_CLIENT_ID',
+  iosClientId: '',
+  androidClientId: '',
+};
+export const isGoogleConfigured = !googleAuth.webClientId.startsWith('COLE');

@@ -18,14 +18,22 @@ let _auth: Auth | null = null;
 let _dc: DataConnect | null = null;
 
 if (isFirebaseConfigured) {
-  _app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   try {
-    _auth = initializeAuth(_app, { persistence: getReactNativePersistence(AsyncStorage) });
-  } catch {
-    // já inicializado (hot reload) — reaproveita a instância existente
-    _auth = getAuth(_app);
+    _app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    try {
+      _auth = initializeAuth(_app, { persistence: getReactNativePersistence(AsyncStorage) });
+    } catch {
+      // já inicializado (hot reload) — reaproveita a instância existente
+      _auth = getAuth(_app);
+    }
+    _dc = getDataConnect(_app, dataConnectConfig);
+  } catch (e) {
+    // Qualquer falha na init mantém o app em modo demo (sem crash).
+    console.warn('[firebase] init falhou, seguindo em modo demo:', e);
+    _app = null;
+    _auth = null;
+    _dc = null;
   }
-  _dc = getDataConnect(_app, dataConnectConfig);
 }
 
 export const firebaseApp = _app;

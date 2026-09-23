@@ -10,6 +10,17 @@ export type DateString = string;
 
 
 
+export interface AddDriverData {
+  driver_insert: Driver_Key;
+}
+
+export interface AddDriverVariables {
+  name: string;
+  initials?: string | null;
+  score?: number | null;
+  vehicleId?: UUIDString | null;
+}
+
 export interface AddFinanceEntryData {
   financeEntry_insert: FinanceEntry_Key;
 }
@@ -30,6 +41,25 @@ export interface AddTelemetryAlertVariables {
   level: string;
   title: string;
   description?: string | null;
+}
+
+export interface AddVehicleData {
+  vehicle_insert: Vehicle_Key;
+}
+
+export interface AddVehicleVariables {
+  plate: string;
+  model: string;
+  year?: string | null;
+  status: string;
+  odometerKm?: number | null;
+}
+
+export interface ClearAllData {
+  financeEntry_deleteMany: number;
+  telemetryAlert_deleteMany: number;
+  driver_deleteMany: number;
+  vehicle_deleteMany: number;
 }
 
 export interface Driver_Key {
@@ -110,6 +140,42 @@ export const addTelemetryAlertRef: AddTelemetryAlertRef;
 
 export function addTelemetryAlert(vars: AddTelemetryAlertVariables): MutationPromise<AddTelemetryAlertData, AddTelemetryAlertVariables>;
 export function addTelemetryAlert(dc: DataConnect, vars: AddTelemetryAlertVariables): MutationPromise<AddTelemetryAlertData, AddTelemetryAlertVariables>;
+
+interface AddVehicleRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddVehicleVariables): MutationRef<AddVehicleData, AddVehicleVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddVehicleVariables): MutationRef<AddVehicleData, AddVehicleVariables>;
+  operationName: string;
+}
+export const addVehicleRef: AddVehicleRef;
+
+export function addVehicle(vars: AddVehicleVariables): MutationPromise<AddVehicleData, AddVehicleVariables>;
+export function addVehicle(dc: DataConnect, vars: AddVehicleVariables): MutationPromise<AddVehicleData, AddVehicleVariables>;
+
+interface AddDriverRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddDriverVariables): MutationRef<AddDriverData, AddDriverVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddDriverVariables): MutationRef<AddDriverData, AddDriverVariables>;
+  operationName: string;
+}
+export const addDriverRef: AddDriverRef;
+
+export function addDriver(vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
+export function addDriver(dc: DataConnect, vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
+
+interface ClearAllRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): MutationRef<ClearAllData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): MutationRef<ClearAllData, undefined>;
+  operationName: string;
+}
+export const clearAllRef: ClearAllRef;
+
+export function clearAll(): MutationPromise<ClearAllData, undefined>;
+export function clearAll(dc: DataConnect): MutationPromise<ClearAllData, undefined>;
 
 interface ListVehiclesRef {
   /* Allow users to create refs without passing in DataConnect */

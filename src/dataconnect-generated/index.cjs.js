@@ -35,6 +35,48 @@ exports.addTelemetryAlert = function addTelemetryAlert(dcOrVars, vars) {
 }
 ;
 
+const addVehicleRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddVehicle', inputVars);
+}
+addVehicleRef.operationName = 'AddVehicle';
+exports.addVehicleRef = addVehicleRef;
+
+exports.addVehicle = function addVehicle(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addVehicleRef(dcInstance, inputVars));
+}
+;
+
+const addDriverRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddDriver', inputVars);
+}
+addDriverRef.operationName = 'AddDriver';
+exports.addDriverRef = addDriverRef;
+
+exports.addDriver = function addDriver(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addDriverRef(dcInstance, inputVars));
+}
+;
+
+const clearAllRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'ClearAll');
+}
+clearAllRef.operationName = 'ClearAll';
+exports.clearAllRef = clearAllRef;
+
+exports.clearAll = function clearAll(dc) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dc, undefined);
+  return executeMutation(clearAllRef(dcInstance, inputVars));
+}
+;
+
 const listVehiclesRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
