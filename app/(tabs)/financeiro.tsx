@@ -4,17 +4,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { Card, SectionHeader, EmptyState } from '@/components/ui';
-import { Donut, CashflowChart, Sparkline } from '@/components/Charts';
+import { Donut, CashflowChart, CashPoint, Sparkline } from '@/components/Charts';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { SkeletonCard, SkeletonList } from '@/components/Skeleton';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { useReady } from '@/hooks/useReady';
 import { useEntries } from '@/context/EntriesContext';
-import { financeProjection, brl } from '@/services/projections';
+import { financeProjection, forecastCashflow, brl, brlK } from '@/services/projections';
 import { exportFinanceReport } from '@/services/report';
 import { financeKpis, financeCashflow, financeCategories, financeTransactions, financeExpenseTotal } from '@/data/finance';
-
-const brlK = (v: number) => (Math.abs(v) >= 1000 ? `R$ ${(v / 1000).toFixed(1).replace('.', ',')}k` : `R$ ${v}`);
 
 type TxItem = { id: string; title: string; date: string; value: string; positive: boolean; status: string; pending?: boolean };
 
@@ -30,6 +28,24 @@ export default function Financeiro() {
   const [filter, setFilter] = useState<Filter>('todas');
   const [exporting, setExporting] = useState(false);
   const proj = financeProjection();
+
+  // Série do gráfico: meses realizados + projeção pela tendência.
+  const chartData = useMemo<CashPoint[]>(() => {
+    const s = financeCashflow[period];
+    const base: CashPoint[] = s.labels.map((label, i) => ({ label, inc: s.inc[i], exp: s.exp[i] }));
+    const f = forecastCashflow(s.labels, s.inc, s.exp, period === '3' ? 2 : 3);
+    const proj: CashPoint[] = f.labels.map((label, i) => ({ label, inc: f.inc[i], exp: f.exp[i], projected: true }));
+    return [...base, ...proj];
+  }, [period]);
+
+  // Totais do período realizado (para o resumo abaixo do gráfico).
+  const totals = useMemo(() => {
+    const s = financeCashflow[period];
+    const inc = s.inc.reduce((a, b) => a + b, 0);
+    const exp = s.exp.reduce((a, b) => a + b, 0);
+    const res = inc - exp;
+    return { inc, exp, res, margin: inc ? (res / inc) * 100 : 0 };
+  }, [period]);
 
   const allTx: TxItem[] = useMemo(() => {
     const locais: TxItem[] = entries.map((e) => ({
@@ -124,27 +140,40 @@ export default function Financeiro() {
           </LinearGradient>
         </View>
 
-        {/* Entradas x Saídas */}
-        <SectionHeader title="Entradas × saídas" />
+        {/* Entradas, saídas e projeção */}
+        <SectionHeader title="Entradas, saídas e projeção" />
         <Card style={{ marginHorizontal: spacing.lg }}>
           <View style={{ padding: 12, paddingBottom: 6 }}>
             <View style={[styles.seg, { backgroundColor: c.surface2, borderColor: c.line }]}>
-              {([['6', '6 meses'], ['3', 'Trimestre'], ['12', 'Ano']] as [Period, string][]).map(([k, l]) => {
+              {([['3', 'Trimestre'], ['6', '6 meses'], ['12', 'Ano']] as [Period, string][]).map(([k, l]) => {
                 const on = k === period;
                 return (
-                  <Pressable key={k} onPress={() => setPeriod(k)} style={[styles.segBtn, on && { backgroundColor: c.bg }]}>
+                  <Pressable key={k} onPress={() => setPeriod(k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Período: ${l}`} style={[styles.segBtn, on && { backgroundColor: c.bg }]}>
                     <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: on ? c.primary : c.muted }}>{l}</Text>
                   </Pressable>
                 );
               })}
             </View>
           </View>
-          <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
-            <CashflowChart {...financeCashflow[period]} />
-            <View style={{ flexDirection: 'row', gap: 18, marginTop: 8 }}>
-              <Legend color={c.primary} label="Entradas" />
-              <Legend color={c.amber} label="Saídas" />
+          <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
+            <CashflowChart data={chartData} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 10 }}>
+              <Legend color={c.good} label="Entradas" />
+              <Legend color={c.bad} label="Saídas" />
+              <Legend color={c.primary} label="Resultado" />
+              <Legend color={c.muted2} label="Projeção" />
             </View>
+          </View>
+
+          {/* Resumo do período */}
+          <View style={[styles.summary, { borderTopColor: c.line }]}>
+            <SummaryCell label="Entradas" value={brlK(totals.inc)} color={c.good} />
+            <View style={[styles.sumDiv, { backgroundColor: c.line }]} />
+            <SummaryCell label="Saídas" value={brlK(totals.exp)} color={c.bad} />
+            <View style={[styles.sumDiv, { backgroundColor: c.line }]} />
+            <SummaryCell label="Resultado" value={brlK(totals.res)} color={totals.res >= 0 ? c.good : c.bad} />
+            <View style={[styles.sumDiv, { backgroundColor: c.line }]} />
+            <SummaryCell label="Margem" value={`${totals.margin.toFixed(0)}%`} color={c.primary} />
           </View>
         </Card>
 
@@ -268,6 +297,16 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
+function SummaryCell({ label, value, color }: { label: string; value: string; color: string }) {
+  const { c } = useTheme();
+  return (
+    <View accessible accessibilityRole="text" accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+      <Text style={{ fontFamily: font.display, fontSize: 13.5, color }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={{ fontSize: 9.5, color: c.muted, fontFamily: font.bodyBold, letterSpacing: 0.3 }}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 8 },
   eyebrow: { fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1.5, color: '#8aa0d6' },
@@ -288,6 +327,9 @@ const styles = StyleSheet.create({
 
   seg: { flexDirection: 'row', gap: 4, borderRadius: 12, borderWidth: 1, padding: 4 },
   segBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
+
+  summary: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, paddingVertical: 14, paddingHorizontal: 8 },
+  sumDiv: { width: 1, height: 26 },
 
   forecast: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, borderWidth: 1, padding: 14 },
   forecastIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

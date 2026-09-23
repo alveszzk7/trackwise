@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
-import { CashflowChart, Sparkline } from '@/components/Charts';
+import { CashflowChart, CashPoint, Sparkline } from '@/components/Charts';
+import { forecastCashflow } from '@/services/projections';
 import { TruckIcon } from '@/components/TruckIcon';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
@@ -24,6 +25,14 @@ export default function Home() {
   const router = useRouter();
   const [range, setRange] = useState<'3' | '6' | '12'>('6');
   const [sheet, setSheet] = useState<EntryKind | null>(null);
+
+  const chartData = useMemo<CashPoint[]>(() => {
+    const s = financeCashflow[range];
+    const base: CashPoint[] = s.labels.map((label, i) => ({ label, inc: s.inc[i], exp: s.exp[i] }));
+    const f = forecastCashflow(s.labels, s.inc, s.exp, range === '3' ? 2 : 3);
+    const proj: CashPoint[] = f.labels.map((label, i) => ({ label, inc: f.inc[i], exp: f.exp[i], projected: true }));
+    return [...base, ...proj];
+  }, [range]);
 
   if (!user) return null;
   const isDriver = user.role === 'operador';
@@ -110,7 +119,13 @@ export default function Home() {
                     <Segmented value={range} onChange={setRange} />
                   </View>
                   <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
-                    <CashflowChart {...financeCashflow[range]} />
+                    <CashflowChart data={chartData} height={172} />
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+                      <MiniLegend color={c.good} label="Entradas" />
+                      <MiniLegend color={c.bad} label="Saídas" />
+                      <MiniLegend color={c.primary} label="Resultado" />
+                      <MiniLegend color={c.muted2} label="Projeção" />
+                    </View>
                   </View>
                 </Card>
               </>
@@ -281,11 +296,21 @@ function Segmented({ value, onChange }: { value: string; onChange: (v: any) => v
       {opts.map((o) => {
         const on = o.k === value;
         return (
-          <Pressable key={o.k} onPress={() => onChange(o.k)} style={{ flex: 1, paddingVertical: 6, borderRadius: 9, backgroundColor: on ? c.surface : 'transparent', alignItems: 'center' }}>
+          <Pressable key={o.k} onPress={() => onChange(o.k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Período: ${o.l}`} style={{ flex: 1, paddingVertical: 6, borderRadius: 9, backgroundColor: on ? c.surface : 'transparent', alignItems: 'center' }}>
             <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: on ? c.primary : c.muted }}>{o.l}</Text>
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+function MiniLegend({ color, label }: { color: string; label: string }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: color }} />
+      <Text style={{ fontSize: 10.5, color: c.muted, fontFamily: font.bodyBold }}>{label}</Text>
     </View>
   );
 }

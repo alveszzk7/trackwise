@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import Svg, { Path, Circle, Defs, LinearGradient, Stop, G, Rect } from 'react-native-svg';
+import Svg, { Path, Circle, Defs, LinearGradient, Stop, G, Rect, Line, Text as SvgText } from 'react-native-svg';
 import { useTheme, font } from '@/theme/ThemeContext';
 
 /** Anel de progresso (nota do motorista). Renderiza só o anel — o número é sobreposto pelo chamador. */
@@ -72,36 +72,123 @@ export function BarChart({ labels, values }: { labels: string[]; values: number[
   );
 }
 
-/** Gráfico de fluxo de caixa (área de entradas + linha de saídas). */
-export function CashflowChart({ inc, exp, labels }: { inc: number[]; exp: number[]; labels: string[] }) {
+export type CashPoint = { label: string; inc: number; exp: number; projected?: boolean };
+
+const kBRL = (v: number) => `${(v / 1000).toFixed(1).replace('.', ',')}k`;
+
+/**
+ * Gráfico de caixa detalhado: barras de Entradas × Saídas, linha de Resultado
+ * (lucro) e faixa de Projeção (tracejada) para os meses futuros.
+ */
+export function CashflowChart({ data, height = 200 }: { data: CashPoint[]; height?: number }) {
   const { c } = useTheme();
-  const W = 320;
-  const H = 132;
-  const pad = 6;
-  const n = inc.length;
-  const max = Math.max(...inc, ...exp) * 1.1;
-  const gx = (i: number) => pad + i * ((W - 2 * pad) / (n - 1));
-  const gy = (v: number) => H - pad - (v / max) * (H - 2 * pad);
-  const line = (a: number[]) => a.map((v, i) => `${i ? 'L' : 'M'}${gx(i).toFixed(1)} ${gy(v).toFixed(1)}`).join(' ');
-  const area = `${line(inc)} L${gx(n - 1)} ${H - pad} L${gx(0)} ${H - pad} Z`;
+  const W = 340;
+  const H = height;
+  const padX = 12;
+  const padTop = 26;
+  const padBottom = 24;
+  const n = Math.max(1, data.length);
+
+  const results = data.map((d) => d.inc - d.exp);
+  const domainMax = Math.max(1, ...data.map((d) => Math.max(d.inc, d.exp)));
+  const domainMin = Math.min(0, ...results);
+  const span = domainMax - domainMin || 1;
+  const plotH = H - padTop - padBottom;
+  const gy = (v: number) => padTop + ((domainMax - v) / span) * plotH;
+  const y0 = gy(0);
+  const slot = (W - 2 * padX) / n;
+  const cx = (i: number) => padX + slot * (i + 0.5);
+  const groupW = Math.min(40, slot * 0.64);
+  const barW = groupW / 2 - 1.2;
+
+  const firstProj = data.findIndex((d) => d.projected);
+  const realIdx = data.map((_, i) => i).filter((i) => !data[i].projected);
+  const projIdx = data.map((_, i) => i).filter((i) => data[i].projected);
+  const junction = firstProj > 0 ? [firstProj - 1] : [];
+  const pt = (i: number) => `${cx(i).toFixed(1)} ${gy(results[i]).toFixed(1)}`;
+  const lineReal = realIdx.map((i, k) => `${k ? 'L' : 'M'}${pt(i)}`).join(' ');
+  const lineProj = [...junction, ...projIdx].map((i, k) => `${k ? 'L' : 'M'}${pt(i)}`).join(' ');
+
+  const showValues = n <= 7;
 
   return (
     <View>
-      <Svg width="100%" height={132} viewBox={`0 0 ${W} ${H}`}>
-        <Defs>
-          <LinearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={c.primary} stopOpacity={0.35} />
-            <Stop offset="1" stopColor={c.primary} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Path d={area} fill="url(#fill)" />
-        <Path d={line(exp)} fill="none" stroke={c.amber} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 5" />
-        <Path d={line(inc)} fill="none" stroke={c.primary} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" />
-        <Circle cx={gx(n - 1)} cy={gy(inc[n - 1])} r={4} fill={c.primary} stroke="#fff" strokeWidth={1.5} />
+      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
+        {/* grade: topo (máx) e base (zero) */}
+        <Line x1={padX} y1={padTop} x2={W - padX} y2={padTop} stroke={c.line} strokeWidth={1} strokeDasharray="2 4" />
+        <Line x1={padX} y1={y0} x2={W - padX} y2={y0} stroke={c.line} strokeWidth={1.2} />
+        <SvgText x={padX} y={padTop - 6} fill={c.muted2} fontSize={8.5} fontFamily={font.bodyBold}>{`R$ ${kBRL(domainMax)}`}</SvgText>
+
+        {/* divisor da projeção */}
+        {firstProj >= 0 ? (
+          <G>
+            <Line x1={padX + slot * firstProj} y1={padTop - 2} x2={padX + slot * firstProj} y2={y0} stroke={c.muted2} strokeWidth={1} strokeDasharray="3 3" opacity={0.5} />
+            <SvgText x={padX + slot * firstProj + 4} y={padTop + 8} fill={c.muted2} fontSize={8.5} fontFamily={font.bodyBold}>Projeção</SvgText>
+          </G>
+        ) : null}
+
+        {/* barras entradas × saídas */}
+        {data.map((d, i) => {
+          const center = cx(i);
+          const op = d.projected ? 0.38 : 1;
+          const bars = [
+            { v: d.inc, x: center - 1.2 - barW, color: c.good },
+            { v: d.exp, x: center + 1.2, color: c.bad },
+          ];
+          return (
+            <G key={i}>
+              {bars.map((b, bi) => {
+                const y = gy(b.v);
+                const h = Math.max(1, y0 - y);
+                return (
+                  <Rect
+                    key={bi}
+                    x={b.x}
+                    y={y}
+                    width={barW}
+                    height={h}
+                    rx={3}
+                    fill={b.color}
+                    fillOpacity={op}
+                    stroke={d.projected ? b.color : undefined}
+                    strokeWidth={d.projected ? 1 : 0}
+                    strokeDasharray={d.projected ? '2 2' : undefined}
+                  />
+                );
+              })}
+            </G>
+          );
+        })}
+
+        {/* linha de resultado (lucro) */}
+        <Path d={lineReal} fill="none" stroke={c.primary} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+        {lineProj ? (
+          <Path d={lineProj} fill="none" stroke={c.primary} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 4" opacity={0.75} />
+        ) : null}
+        {data.map((d, i) => (
+          <Circle key={i} cx={cx(i)} cy={gy(results[i])} r={d.projected ? 2.8 : 3.2} fill={d.projected ? c.surface : c.primary} stroke={c.primary} strokeWidth={1.6} />
+        ))}
+
+        {/* rótulos do resultado */}
+        {showValues
+          ? data.map((d, i) => (
+              <SvgText key={i} x={cx(i)} y={gy(results[i]) - 7} fill={c.primary} fontSize={8.5} fontFamily={font.bodyBold} textAnchor="middle" opacity={d.projected ? 0.75 : 1}>
+                {kBRL(results[i])}
+              </SvgText>
+            ))
+          : null}
       </Svg>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6, paddingTop: 2 }}>
-        {labels.map((l, i) => (
-          <Text key={i} style={{ fontSize: 10, color: c.muted2, fontFamily: font.bodyBold }}>{l}</Text>
+
+      {/* rótulos de mês */}
+      <View style={{ flexDirection: 'row', paddingHorizontal: padX }}>
+        {data.map((d, i) => (
+          <Text
+            key={i}
+            numberOfLines={1}
+            style={{ flex: 1, textAlign: 'center', fontSize: n > 8 ? 8 : 9.5, color: d.projected ? c.primary : c.muted2, fontFamily: font.bodyBold }}
+          >
+            {d.label}
+          </Text>
         ))}
       </View>
     </View>

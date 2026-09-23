@@ -11,48 +11,23 @@ export const financeKpis = {
   "toPayTotal": "R$ 675.865,28"
 };
 
+// Jul e Ago são os meses REAIS da planilha (âncoras). Os meses anteriores são
+// ilustrativos para dar forma aos gráficos até o backend fornecer o histórico.
 export const financeCashflow: Record<'6' | '3' | '12', { labels: string[]; inc: number[]; exp: number[] }> = {
   "3": {
-    "labels": [
-      "Jul",
-      "Ago"
-    ],
-    "inc": [
-      74920,
-      86370
-    ],
-    "exp": [
-      45822,
-      71827
-    ]
+    "labels": ["Jun", "Jul", "Ago"],
+    "inc": [81000, 74920, 86370],
+    "exp": [61200, 45822, 71827]
   },
   "6": {
-    "labels": [
-      "Jul",
-      "Ago"
-    ],
-    "inc": [
-      74920,
-      86370
-    ],
-    "exp": [
-      45822,
-      71827
-    ]
+    "labels": ["Mar", "Abr", "Mai", "Jun", "Jul", "Ago"],
+    "inc": [71200, 69500, 77300, 81000, 74920, 86370],
+    "exp": [50100, 53400, 58900, 61200, 45822, 71827]
   },
   "12": {
-    "labels": [
-      "Jul",
-      "Ago"
-    ],
-    "inc": [
-      74920,
-      86370
-    ],
-    "exp": [
-      45822,
-      71827
-    ]
+    "labels": ["Set", "Out", "Nov", "Dez", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago"],
+    "inc": [58200, 61500, 72300, 55400, 60100, 67800, 71200, 69500, 77300, 81000, 74920, 86370],
+    "exp": [41000, 43800, 52600, 39900, 44200, 48700, 50100, 53400, 58900, 61200, 45822, 71827]
   }
 };
 
