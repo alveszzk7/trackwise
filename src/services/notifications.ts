@@ -47,3 +47,25 @@ export async function notifyLocal(title: string, body: string): Promise<void> {
     /* ignore */
   }
 }
+
+/** Agenda uma notificação para uma data futura. Datas no passado são ignoradas. */
+export async function scheduleAt(title: string, body: string, date: Date, data?: Record<string, unknown>): Promise<void> {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) return;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, data },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Limpa os agendamentos (usado antes de reagendar os lembretes de vencimento). */
+export async function cancelAllScheduled(): Promise<void> {
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  } catch {
+    /* ignore */
+  }
+}

@@ -153,6 +153,17 @@ export type PayableLike = {
 
 export type PayableStatus = 'pago' | 'vencida' | 'vence-hoje' | 'a-vencer';
 
+/**
+ * Dias até o vencimento. Negativo = já venceu; 0 = vence hoje.
+ * Usa UTC nas duas pontas para não sofrer com fuso/horário de verão.
+ */
+export function daysUntilDue(dueDate: string, todayISO: string): number {
+  const hoje = Date.parse(`${todayISO}T00:00:00Z`);
+  const venc = Date.parse(`${dueDate}T00:00:00Z`);
+  if (Number.isNaN(hoje) || Number.isNaN(venc)) return 0;
+  return Math.round((venc - hoje) / 86_400_000);
+}
+
 /** `todayISO` é parâmetro (e não Date.now()) para a função ser determinística. */
 export function payableStatus(p: PayableLike, todayISO: string): PayableStatus {
   if (p.paidAt) return 'pago';
@@ -161,27 +172,50 @@ export function payableStatus(p: PayableLike, todayISO: string): PayableStatus {
   return 'a-vencer';
 }
 
-/** Consolida o que está em aberto, vencido e o saldo previsto. */
-export function payablesSummary(list: PayableLike[], todayISO: string) {
+/**
+ * Consolida o que está em aberto, vencido e o saldo previsto.
+ * `leadDays` define a janela de "vence em breve" (alerta antecipado).
+ */
+export function payablesSummary(list: PayableLike[], todayISO: string, leadDays = 7) {
   let open = 0;
   let toPay = 0;
   let toReceive = 0;
   let overdue = 0;
   let overdueCount = 0;
+  let dueSoon = 0;
+  let dueSoonCount = 0;
 
   for (const p of list) {
-    if (payableStatus(p, todayISO) === 'pago') continue;
+    const st = payableStatus(p, todayISO);
+    if (st === 'pago') continue;
     open++;
     const amt = n(p.amount);
     if (p.kind === 'receber') toReceive += amt;
     else toPay += amt;
-    if (payableStatus(p, todayISO) === 'vencida') {
+
+    if (st === 'vencida') {
       overdue += amt;
       overdueCount++;
+    } else {
+      // vence hoje ou dentro da janela de aviso
+      const d = daysUntilDue(p.dueDate, todayISO);
+      if (d >= 0 && d <= leadDays) {
+        dueSoon += amt;
+        dueSoonCount++;
+      }
     }
   }
 
-  return { open, toPay, toReceive, net: toReceive - toPay, overdue, overdueCount };
+  return {
+    open,
+    toPay,
+    toReceive,
+    net: toReceive - toPay,
+    overdue,
+    overdueCount,
+    dueSoon,
+    dueSoonCount,
+  };
 }
 
 /** Totais consolidados de um conjunto de viagens. */

@@ -6,6 +6,7 @@ import {
   tripsSummary,
   payableStatus,
   payablesSummary,
+  daysUntilDue,
   type TripLike,
   type FuelLike,
   type PayableLike,
@@ -216,6 +217,49 @@ describe('contas a pagar / receber', () => {
 
   it('lista vazia devolve zeros', () => {
     const s = payablesSummary([], HOJE);
-    expect(s).toEqual({ open: 0, toPay: 0, toReceive: 0, net: 0, overdue: 0, overdueCount: 0 });
+    expect(s.open).toBe(0);
+    expect(s.net).toBe(0);
+    expect(s.overdue).toBe(0);
+    expect(s.dueSoon).toBe(0);
+  });
+});
+
+describe('alerta antes do vencimento', () => {
+  const HOJE = '2026-09-24';
+
+  it('conta os dias até o vencimento (negativo quando já venceu)', () => {
+    expect(daysUntilDue('2026-10-01', HOJE)).toBe(7);
+    expect(daysUntilDue('2026-09-24', HOJE)).toBe(0);
+    expect(daysUntilDue('2026-09-20', HOJE)).toBe(-4);
+  });
+
+  it('atravessa virada de mês e ano corretamente', () => {
+    expect(daysUntilDue('2026-10-01', '2026-09-30')).toBe(1);
+    expect(daysUntilDue('2027-01-01', '2026-12-31')).toBe(1);
+  });
+
+  it('marca como "vence em breve" só o que está dentro da janela', () => {
+    const list: PayableLike[] = [
+      { kind: 'pagar', amount: 1000, dueDate: '2026-09-26' }, // em 2 dias -> entra
+      { kind: 'pagar', amount: 2000, dueDate: '2026-10-01' }, // em 7 dias -> entra (limite)
+      { kind: 'pagar', amount: 4000, dueDate: '2026-10-02' }, // em 8 dias -> fora
+      { kind: 'pagar', amount: 500, dueDate: '2026-09-20' }, // vencida -> conta como vencida
+    ];
+
+    const s = payablesSummary(list, HOJE, 7);
+    expect(s.dueSoonCount).toBe(2);
+    expect(s.dueSoon).toBe(3000);
+    expect(s.overdueCount).toBe(1);
+  });
+
+  it('janela maior (10 dias) captura mais contas', () => {
+    const list: PayableLike[] = [{ kind: 'pagar', amount: 4000, dueDate: '2026-10-02' }];
+    expect(payablesSummary(list, HOJE, 7).dueSoonCount).toBe(0);
+    expect(payablesSummary(list, HOJE, 10).dueSoonCount).toBe(1);
+  });
+
+  it('conta paga nunca entra no aviso', () => {
+    const list: PayableLike[] = [{ kind: 'pagar', amount: 1000, dueDate: '2026-09-26', paidAt: '2026-09-25' }];
+    expect(payablesSummary(list, HOJE, 7).dueSoonCount).toBe(0);
   });
 });

@@ -1,0 +1,76 @@
+import { useEffect, useMemo } from 'react';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { daysUntilDue, payableStatus } from '@/services/fleetMetrics';
+import { brl } from '@/services/projections';
+
+// Notificação local só existe fora do Expo Go (precisa do módulo nativo).
+const AVAILABLE = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+
+export type ReminderItem = {
+  id: string;
+  kind: string; // pagar | receber
+  description: string;
+  amount: number;
+  dueDate: string; // ISO
+  paidAt?: string | null;
+};
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const fmt = (iso: string) => {
+  const [, m, d] = iso.split('-').map(Number);
+  return m ? `${String(d).padStart(2, '0')}/${MONTHS[m - 1]}` : iso;
+};
+
+/**
+ * Agenda um lembrete local `leadDays` antes do vencimento de cada conta em
+ * aberto (às 9h). Reagenda sempre que a lista ou a antecedência mudam.
+ *
+ * O expo-notifications é importado dinamicamente para não carregar o módulo
+ * nativo no Expo Go.
+ */
+export function useDueReminders(list: ReminderItem[], leadDays: number, enabled = true) {
+  // Assinatura estável: evita reagendar a cada render por identidade de array.
+  const sig = useMemo(
+    () => list.map((p) => `${p.id}:${p.dueDate}:${p.paidAt ?? ''}`).join('|'),
+    [list],
+  );
+
+  useEffect(() => {
+    if (!AVAILABLE || !enabled) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const notif = await import('@/services/notifications');
+        await notif.cancelAllScheduled();
+        if (cancelled) return;
+
+        const today = new Date().toISOString().slice(0, 10);
+        for (const p of list) {
+          if (payableStatus(p, today) === 'pago') continue;
+          const faltam = daysUntilDue(p.dueDate, today);
+          // já venceu ou vence hoje: o app já destaca na tela, não precisa agendar
+          if (faltam <= 0) continue;
+
+          const quando = new Date(`${p.dueDate}T09:00:00`);
+          quando.setDate(quando.getDate() - leadDays);
+
+          const tipo = p.kind === 'receber' ? 'a receber' : 'a pagar';
+          await notif.scheduleAt(
+            `Conta ${tipo} vence em ${leadDays} dia${leadDays > 1 ? 's' : ''}`,
+            `${p.description} · ${brl(p.amount)} · vence ${fmt(p.dueDate)}`,
+            quando,
+            { payableId: p.id },
+          );
+          if (cancelled) return;
+        }
+      } catch {
+        /* sem permissão ou sem suporte: silencioso */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sig, leadDays, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+}

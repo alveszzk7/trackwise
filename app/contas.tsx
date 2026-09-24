@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator, RefreshControl, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -6,9 +6,23 @@ import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { Card, SectionHeader, ScreenHeader, EmptyState } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dbEnabled, dbListPayables, dbMarkPayablePaid, type DbPayable } from '@/services/db';
-import { payableStatus, payablesSummary, type PayableStatus } from '@/services/fleetMetrics';
+import { payableStatus, payablesSummary, daysUntilDue, type PayableStatus } from '@/services/fleetMetrics';
+import { useDueReminders } from '@/hooks/useDueReminders';
 import { brl, brlK } from '@/services/projections';
+
+/** Antecedência do alerta de vencimento (em dias). */
+const LEAD_KEY = '@trackwise/dueLeadDays';
+const LEAD_OPTIONS = [7, 10, 15];
+
+type Filtro = 'todas' | 'aberto' | 'vencidas' | 'pagas';
+const FILTROS: { k: Filtro; label: string }[] = [
+  { k: 'aberto', label: 'Em aberto' },
+  { k: 'vencidas', label: 'Vencidas' },
+  { k: 'pagas', label: 'Pagas' },
+  { k: 'todas', label: 'Todas' },
+];
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const fmtDate = (iso: string) => {
@@ -24,7 +38,21 @@ export default function Contas() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sheet, setSheet] = useState<EntryKind | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>('aberto');
+  const [leadDays, setLeadDays] = useState(7);
   const today = todayISO();
+
+  // Antecedência do alerta, lembrada entre sessões.
+  useEffect(() => {
+    AsyncStorage.getItem(LEAD_KEY)
+      .then((v) => { const d = Number(v); if (LEAD_OPTIONS.includes(d)) setLeadDays(d); })
+      .catch(() => {});
+  }, []);
+
+  const changeLead = (d: number) => {
+    setLeadDays(d);
+    AsyncStorage.setItem(LEAD_KEY, String(d)).catch(() => {});
+  };
 
   const load = useCallback(async () => {
     if (!dbEnabled) { setList([]); setLoading(false); return; }
@@ -41,7 +69,22 @@ export default function Contas() {
   useEffect(() => { load(); }, [load]);
 
   const items = list ?? [];
-  const s = payablesSummary(items, today);
+  const s = payablesSummary(items, today, leadDays);
+
+  // Agenda os lembretes locais de vencimento (só roda em build, não no Expo Go).
+  useDueReminders(items, leadDays);
+
+  const visiveis = useMemo(
+    () =>
+      items.filter((p) => {
+        const st = payableStatus(p, today);
+        if (filtro === 'todas') return true;
+        if (filtro === 'pagas') return st === 'pago';
+        if (filtro === 'vencidas') return st === 'vencida';
+        return st !== 'pago'; // em aberto
+      }),
+    [items, filtro, today],
+  );
 
   const givePaid = (p: DbPayable) => {
     Alert.alert('Dar baixa', `Marcar "${p.description}" como ${p.kind === 'pagar' ? 'paga' : 'recebida'}?`, [
@@ -109,6 +152,17 @@ export default function Contas() {
               </View>
             ) : null}
 
+            {s.dueSoonCount > 0 ? (
+              <View style={{ paddingHorizontal: spacing.lg, paddingBottom: 12 }}>
+                <View style={[styles.alert, { backgroundColor: c.amberSoft, borderColor: c.amber + '55' }]}>
+                  <Ionicons name="time-outline" size={20} color="#9a6a00" />
+                  <Text style={{ flex: 1, fontFamily: font.bodyBold, fontSize: 12.5, color: '#9a6a00' }}>
+                    {s.dueSoonCount} conta(s) vencem em até {leadDays} dias · {brl(s.dueSoon)}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+
             <Card style={{ marginHorizontal: spacing.lg, padding: 16 }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1, color: c.muted }}>
                 SALDO PREVISTO · {s.open} EM ABERTO
@@ -126,9 +180,36 @@ export default function Contas() {
             </Card>
 
             <SectionHeader title="Lançamentos" action="Nova conta" onAction={() => setSheet('conta')} />
+
+            {/* Filtros — para achar rápido o que já foi lançado */}
+            <View style={styles.chips}>
+              {FILTROS.map((f) => {
+                const on = f.k === filtro;
+                return (
+                  <Pressable
+                    key={f.k}
+                    onPress={() => setFiltro(f.k)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={`Filtrar: ${f.label}`}
+                    style={[styles.chip, { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : 'transparent' }]}
+                  >
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: on ? c.primary : c.muted }}>{f.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <Card style={{ marginHorizontal: spacing.lg, marginBottom: 8 }}>
-              {items.map((p, i) => {
-                const st = payableStatus(p as any, today);
+              {visiveis.length === 0 ? (
+                <EmptyState
+                  icon="funnel-outline"
+                  title="Nada neste filtro"
+                  subtitle="Troque o filtro acima para ver as outras contas."
+                />
+              ) : visiveis.map((p, i) => {
+                const st = payableStatus(p, today);
+                const faltam = daysUntilDue(p.dueDate, today);
                 const t = tone(st, p.kind);
                 const receber = p.kind === 'receber';
                 return (
@@ -148,10 +229,15 @@ export default function Contas() {
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }} numberOfLines={1}>
                         {p.description}
                       </Text>
-                      <Text style={{ fontSize: 11, color: c.muted, marginTop: 1 }} numberOfLines={1}>
-                        vence {fmtDate(p.dueDate)}
+                      <Text style={{ fontSize: 11, color: st === 'vencida' ? c.bad : c.muted, marginTop: 1 }} numberOfLines={1}>
+                        {st === 'pago'
+                          ? `paga · venceu ${fmtDate(p.dueDate)}`
+                          : faltam > 0
+                            ? `vence ${fmtDate(p.dueDate)} · em ${faltam} dia${faltam > 1 ? 's' : ''}`
+                            : faltam === 0
+                              ? 'vence hoje'
+                              : `venceu ${fmtDate(p.dueDate)} · há ${Math.abs(faltam)} dia${Math.abs(faltam) > 1 ? 's' : ''}`}
                         {p.counterparty ? ` · ${p.counterparty}` : ''}
-                        {p.vehicle?.plate ? ` · ${p.vehicle.plate}` : ''}
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end', gap: 3 }}>
@@ -167,8 +253,34 @@ export default function Contas() {
               })}
             </Card>
 
-            <Text style={{ fontSize: 11, color: c.muted2, textAlign: 'center', paddingHorizontal: spacing.xl, paddingTop: 10 }}>
-              Toque em uma conta em aberto para dar baixa.
+            <SectionHeader title="Alerta de vencimento" />
+            <Card style={{ marginHorizontal: spacing.lg, padding: 16 }}>
+              <Text style={{ fontSize: 12.5, color: c.muted, lineHeight: 18, marginBottom: 12 }}>
+                Receber aviso no celular com esta antecedência do vencimento:
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {LEAD_OPTIONS.map((d) => {
+                  const on = d === leadDays;
+                  return (
+                    <Pressable
+                      key={d}
+                      onPress={() => changeLead(d)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={`Avisar ${d} dias antes do vencimento`}
+                      style={[styles.chip, { flex: 1, alignItems: 'center', borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : 'transparent' }]}
+                    >
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 12.5, color: on ? c.primary : c.muted }}>
+                        {d} dias
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Card>
+
+            <Text style={{ fontSize: 11, color: c.muted2, textAlign: 'center', paddingHorizontal: spacing.xl, paddingTop: 12, lineHeight: 16 }}>
+              Toque em uma conta em aberto para dar baixa. Os avisos são agendados no aparelho e funcionam mesmo sem internet.
             </Text>
           </>
         )}
@@ -198,4 +310,6 @@ const styles = StyleSheet.create({
   div: { width: 1, height: 26 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
   icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', gap: 7, paddingHorizontal: spacing.lg, paddingBottom: 10, flexWrap: 'wrap' },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5 },
 });
