@@ -25,11 +25,17 @@ export default function Frota() {
   const ready = useReady();
 
   const list = useMemo(() => (filter === 'all' ? vehicles : vehicles.filter((v) => v.status === filter)), [filter]);
+  // Subtítulo derivado dos dados reais — antes era um texto fixo ("22 veículos ·
+  // 4 em manutenção") que não batia com a lista exibida.
+  const inMaintenance = useMemo(() => vehicles.filter((v) => v.status === 'mn').length, []);
+  const subtitle = `${vehicles.length} ${vehicles.length === 1 ? 'veículo' : 'veículos'}${
+    inMaintenance > 0 ? ` · ${inMaintenance} em manutenção` : ''
+  }`;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll>
-        <ScreenHeader eyebrow="FROTA" title="Frota" subtitle="22 veículos · 4 em manutenção"
+        <ScreenHeader eyebrow="FROTA" title="Frota" subtitle={subtitle}
           right={
             <Pressable style={[styles.addBtn, { backgroundColor: c.primary }]} onPress={() => setSheet(true)}>
               <Ionicons name="add" size={15} color="#fff" />
