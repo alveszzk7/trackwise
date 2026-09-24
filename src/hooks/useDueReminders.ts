@@ -1,7 +1,14 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { daysUntilDue, payableStatus } from '@/services/fleetMetrics';
 import { brl } from '@/services/projections';
+import { dbEnabled, dbListPayables } from '@/services/db';
+import { useAuth } from '@/context/AuthContext';
+
+/** Antecedência do alerta de vencimento (dias), lembrada entre sessões. */
+export const LEAD_KEY = '@trackwise/dueLeadDays';
+export const LEAD_OPTIONS = [7, 10, 15];
 
 // Notificação local só existe fora do Expo Go (precisa do módulo nativo).
 const AVAILABLE = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
@@ -73,4 +80,39 @@ export function useDueReminders(list: ReminderItem[], leadDays: number, enabled 
       cancelled = true;
     };
   }, [sig, leadDays, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * Reagenda os lembretes a CADA ABERTURA do app (não só quando a tela de Contas
+ * é visitada). Como o agendamento fica guardado no Android, os avisos disparam
+ * na data mesmo que o app não seja aberto nesse meio-tempo.
+ *
+ * Roda assim que houver usuário autenticado — sem sessão não há acesso ao banco.
+ */
+export function useDueRemindersBootstrap() {
+  const { user } = useAuth();
+  const [items, setItems] = useState<ReminderItem[]>([]);
+  const [leadDays, setLeadDays] = useState(7);
+
+  useEffect(() => {
+    if (!AVAILABLE || !user || !dbEnabled) return;
+    let alive = true;
+
+    (async () => {
+      try {
+        const saved = Number(await AsyncStorage.getItem(LEAD_KEY));
+        if (alive && LEAD_OPTIONS.includes(saved)) setLeadDays(saved);
+        const rows = await dbListPayables(200);
+        if (alive) setItems(rows);
+      } catch {
+        /* offline ou sem permissão de leitura: mantém o que já estava agendado */
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [user?.email]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useDueReminders(items, leadDays, items.length > 0);
 }

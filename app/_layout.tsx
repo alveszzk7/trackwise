@@ -17,6 +17,7 @@ import { EntriesProvider } from '@/context/EntriesContext';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { useOTAUpdates } from '@/hooks/useOTAUpdates';
 import { usePush } from '@/hooks/usePush';
+import { useDueRemindersBootstrap } from '@/hooks/useDueReminders';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -24,6 +25,8 @@ function RootNavigator() {
   const { c, isDark } = useTheme();
   useOTAUpdates();
   usePush();
+  // Reagenda os avisos de vencimento a cada abertura do app.
+  useDueRemindersBootstrap();
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />

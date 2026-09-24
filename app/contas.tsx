@@ -9,12 +9,8 @@ import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { dbEnabled, dbListPayables, dbMarkPayablePaid, type DbPayable } from '@/services/db';
 import { payableStatus, payablesSummary, daysUntilDue, type PayableStatus } from '@/services/fleetMetrics';
-import { useDueReminders } from '@/hooks/useDueReminders';
+import { useDueReminders, LEAD_KEY, LEAD_OPTIONS } from '@/hooks/useDueReminders';
 import { brl, brlK } from '@/services/projections';
-
-/** Antecedência do alerta de vencimento (em dias). */
-const LEAD_KEY = '@trackwise/dueLeadDays';
-const LEAD_OPTIONS = [7, 10, 15];
 
 type Filtro = 'todas' | 'aberto' | 'vencidas' | 'pagas';
 const FILTROS: { k: Filtro; label: string }[] = [
