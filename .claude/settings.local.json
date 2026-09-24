@@ -69,7 +69,16 @@
       "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx tsc --noEmit 2>&1 | Select-Object -First 25; \"TSC EXIT: $LASTEXITCODE\")",
       "Bash(git ls-remote *)",
       "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx tsc --noEmit 2>&1 | Select-Object -First 15; \"TSC EXIT: $LASTEXITCODE\")",
-      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo install @react-native-google-signin/google-signin 2>&1 | Select-Object -Last 6; \"EXIT: $LASTEXITCODE\")"
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo install @react-native-google-signin/google-signin 2>&1 | Select-Object -Last 6; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell(winget install --id EclipseAdoptium.Temurin.17.JDK -e --accept-source-agreements --accept-package-agreements --silent 2>&1 | Select-Object -Last 5; \"EXIT: $LASTEXITCODE\")",
+      "Bash(grep -viE \"^\\\\s*$\")",
+      "PowerShell(winget install --id BlueStacks.BlueStacks -e --accept-source-agreements --accept-package-agreements 2>&1 | Select-Object -Last 8; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell(winget search BlueStacks 2>&1)",
+      "PowerShell(winget install --id BlueStack.BlueStacks -e --accept-source-agreements --accept-package-agreements 2>&1 | Select-Object -Last 8; \"EXIT: $LASTEXITCODE\")",
+      "Read(//c/Program Files/BlueStacks_nxt/**)",
+      "Read(//c/Program Files/**)",
+      "Bash(./HD-Player.exe)",
+      "Read(//c/Program Files/BlueStacks_nxt//**)"
     ]
   }
 }

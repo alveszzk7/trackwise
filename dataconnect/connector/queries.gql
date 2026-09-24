@@ -1,7 +1,7 @@
-# Consultas do connector. @auth(level: PUBLIC) é só para o teste inicial —
-# troque para USER (exige login Firebase) quando o Auth estiver ligado.
+# Consultas do connector. @auth(level: USER): exigem usuário autenticado
+# (login Google/Firebase). Sem sessão, o app cai no fallback local (mock).
 
-query ListVehicles @auth(level: PUBLIC) {
+query ListVehicles @auth(level: USER) {
   vehicles {
     id
     plate
@@ -11,7 +11,7 @@ query ListVehicles @auth(level: PUBLIC) {
   }
 }
 
-query ListDrivers @auth(level: PUBLIC) {
+query ListDrivers @auth(level: USER) {
   drivers(orderBy: { score: DESC }) {
     id
     name
@@ -20,7 +20,7 @@ query ListDrivers @auth(level: PUBLIC) {
   }
 }
 
-query ListFinanceEntries($limit: Int) @auth(level: PUBLIC) {
+query ListFinanceEntries($limit: Int) @auth(level: USER) {
   financeEntries(orderBy: { date: DESC }, limit: $limit) {
     id
     kind
@@ -30,7 +30,7 @@ query ListFinanceEntries($limit: Int) @auth(level: PUBLIC) {
   }
 }
 
-query ListTelemetryAlerts($limit: Int) @auth(level: PUBLIC) {
+query ListTelemetryAlerts($limit: Int) @auth(level: USER) {
   telemetryAlerts(orderBy: { at: DESC }, limit: $limit) {
     id
     level
