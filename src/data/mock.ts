@@ -1,4 +1,4 @@
-/** Dados de exemplo. Substitua por chamadas à API (ver src/services/api.ts). */
+/** Dados de exemplo (mock). Sendo migrados para o Data Connect — ver src/services/db.ts. */
 
 export type VehicleStatus = 'on' | 'off' | 'mn';
 

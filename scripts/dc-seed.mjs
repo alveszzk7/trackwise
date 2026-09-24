@@ -1,7 +1,11 @@
 // Seeder do Data Connect: limpa e popula o banco com os dados atuais do app.
 import { initializeApp } from 'firebase/app';
+// NOTA: a mutation "clearAll" foi removida do connector por segurança (qualquer
+// usuário autenticado podia apagar o banco). Este seeder agora apenas INSERE.
+// Para limpar antes de re-semear, use uma ferramenta administrativa/SQL.
+// As mutations exigem usuário autenticado (@auth USER) — faça login antes.
 import {
-  clearAll, addVehicle, addDriver, addFinanceEntry, addTelemetryAlert,
+  addVehicle, addDriver, addFinanceEntry, addTelemetryAlert,
 } from '@firebasegen/default-connector';
 
 initializeApp({
@@ -53,9 +57,6 @@ const MONTHS = { jan: '01', fev: '02', mar: '03', abr: '04', mai: '05', jun: '06
 const parseDate = (s) => { const m = s.match(/(\d{1,2}) de (\w{3})/); return `2026-${MONTHS[m[2]]}-${m[1].padStart(2, '0')}`; };
 const parseAmount = (s) => Number(s.replace(/[^\d,]/g, '').replace(/\./g, '').replace(',', '.'));
 const parseCategory = (title) => (title.includes('·') ? title.split('·')[1].trim() : title);
-
-console.log('Limpando tabelas...');
-await clearAll();
 
 console.log('Inserindo veículos...');
 const plateToId = {};

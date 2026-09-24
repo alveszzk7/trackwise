@@ -32,6 +32,9 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((v) => { if (v) setEntries(JSON.parse(v)); }).catch(() => {});
+    // Limpeza única: a antiga fila REST ("outbox") apontava para um endpoint
+    // inexistente e nunca esvaziava, crescendo sem limite no dispositivo.
+    AsyncStorage.removeItem('@trackwise/outbox').catch(() => {});
   }, []);
 
   const persist = (next: LocalEntry[]) => {

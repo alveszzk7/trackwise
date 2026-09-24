@@ -41,6 +41,7 @@ export interface AddTelemetryAlertVariables {
   level: string;
   title: string;
   description?: string | null;
+  vehicleId?: UUIDString | null;
 }
 
 export interface AddVehicleData {
@@ -53,13 +54,6 @@ export interface AddVehicleVariables {
   year?: string | null;
   status: string;
   odometerKm?: number | null;
-}
-
-export interface ClearAllData {
-  financeEntry_deleteMany: number;
-  telemetryAlert_deleteMany: number;
-  driver_deleteMany: number;
-  vehicle_deleteMany: number;
 }
 
 export interface Driver_Key {
@@ -181,18 +175,6 @@ export const addDriverRef: AddDriverRef;
 
 export function addDriver(vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
 export function addDriver(dc: DataConnect, vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
-
-interface ClearAllRef {
-  /* Allow users to create refs without passing in DataConnect */
-  (): MutationRef<ClearAllData, undefined>;
-  /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect): MutationRef<ClearAllData, undefined>;
-  operationName: string;
-}
-export const clearAllRef: ClearAllRef;
-
-export function clearAll(): MutationPromise<ClearAllData, undefined>;
-export function clearAll(dc: DataConnect): MutationPromise<ClearAllData, undefined>;
 
 interface ListVehiclesRef {
   /* Allow users to create refs without passing in DataConnect */

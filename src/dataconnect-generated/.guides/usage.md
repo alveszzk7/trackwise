@@ -14,7 +14,7 @@ If a user is not using a supported framework, they can use the generated SDK dir
 Here's an example of how to use it with the first 5 operations:
 
 ```js
-import { addFinanceEntry, addTelemetryAlert, addVehicle, addDriver, clearAll, listVehicles, listDrivers, listFinanceEntries, listTelemetryAlerts } from '@firebasegen/default-connector';
+import { addFinanceEntry, addTelemetryAlert, addVehicle, addDriver, listVehicles, listDrivers, listFinanceEntries, listTelemetryAlerts } from '@firebasegen/default-connector';
 
 
 // Operation AddFinanceEntry:  For variables, look at type AddFinanceEntryVars in ../index.d.ts
@@ -28,9 +28,6 @@ const { data } = await AddVehicle(dataConnect, addVehicleVars);
 
 // Operation AddDriver:  For variables, look at type AddDriverVars in ../index.d.ts
 const { data } = await AddDriver(dataConnect, addDriverVars);
-
-// Operation ClearAll: 
-const { data } = await ClearAll(dataConnect);
 
 // Operation ListVehicles: 
 const { data } = await ListVehicles(dataConnect);

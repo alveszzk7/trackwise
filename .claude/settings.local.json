@@ -78,7 +78,11 @@
       "Read(//c/Program Files/BlueStacks_nxt/**)",
       "Read(//c/Program Files/**)",
       "Bash(./HD-Player.exe)",
-      "Read(//c/Program Files/BlueStacks_nxt//**)"
+      "Read(//c/Program Files/BlueStacks_nxt//**)",
+      "Bash(xargs wc -l)",
+      "WebSearch",
+      "Bash(rm -f src/services/api.ts src/services/offlineQueue.ts src/services/config.ts)",
+      "Bash(sed -i 's#/\\\\*\\\\* Dados de exemplo. Substitua por chamadas à API \\(ver src/services/api.ts\\). \\\\*/#/** Dados de exemplo \\(mock\\). Sendo migrados para o Data Connect — ver src/services/db.ts. */#' src/data/mock.ts)"
     ]
   }
 }

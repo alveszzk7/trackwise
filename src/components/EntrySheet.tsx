@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
-import { api } from '@/services/api';
+import { dbAddVehicle } from '@/services/db';
 import { useEntries } from '@/context/EntriesContext';
 
 export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'hodometro' | 'veiculo';
@@ -82,28 +82,32 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
     setErrors(e);
     if (Object.keys(e).length) return;
 
-    // Persiste (offline-first). Não bloqueia a UI se estiver sem rede.
+    // Persiste no Data Connect. Offline, o lançamento financeiro fica na fila
+    // local do EntriesContext e sincroniza ao reconectar.
     try {
       if (effectiveType) {
         const valor = num(fields.amount) / 100;
         const cat = fields.category || (effectiveType === 'receita' ? 'Receita' : 'Despesa');
         const date = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
         addEntry({ type: effectiveType, amount: valor, category: cat, vehicle: fields.vehicle, date });
-        await api.createEntry({ type: effectiveType, amount: valor, category: cat, date, vehicleId: fields.vehicle, receiptUri: receipt || undefined });
-      } else if (kind === 'viagem') {
-        await api.createTrip({ vehicleId: fields.vehicle || '', origin: fields.origin || '', destination: fields.destination || '', odometerStart: num(fields.ki), odometerEnd: num(fields.kf) });
-      } else if (kind === 'hodometro') {
-        await api.createOdometer({ vehicleId: fields.vehicle || '', value: num(fields.odo) });
       } else if (kind === 'veiculo') {
-        await api.createVehicle({ plate: fields.plate, model: fields.model || '', year: fields.year || '' });
+        await dbAddVehicle({
+          plate: fields.plate.trim().toUpperCase(),
+          model: fields.model || '—',
+          year: fields.year || undefined,
+          status: 'off',
+        });
       }
+      // TODO(P1): 'viagem' e 'hodometro' ainda NÃO persistem — falta a entidade
+      // Trip/Frete no schema (origem, destino, km, valor, pedágio, motorista).
+      // É ela que permite calcular margem por viagem e custo/km reais.
     } catch {
-      /* já enfileirado offline */
+      /* sem rede ou sem sessão: segue sem travar a UI */
     }
 
     const msg =
-      kind === 'viagem' ? `Viagem salva offline ⟳ ${num(fields.kf) - num(fields.ki)} km`
-      : kind === 'hodometro' ? 'Hodômetro salvo offline ⟳'
+      kind === 'viagem' ? `Viagem de ${num(fields.kf) - num(fields.ki)} km anotada`
+      : kind === 'hodometro' ? 'Hodômetro anotado'
       : kind === 'veiculo' ? 'Veículo cadastrado ✓'
       : `${effectiveType === 'receita' ? 'Receita' : 'Despesa'} salva ✓`;
     onClose(msg);

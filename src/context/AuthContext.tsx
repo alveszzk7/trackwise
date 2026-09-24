@@ -1,7 +1,12 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
-import { verifyCredentials } from '@/services/credentials';
+import {
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
 import { firebaseAuth } from '@/services/firebase';
 
 /**
@@ -60,6 +65,22 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
     home: 'motorista',
   },
 };
+
+/**
+ * Perfil (RBAC) por e-mail — mapeamento TEMPORÁRIO no cliente.
+ * NÃO é credencial (nenhuma senha/hash trafega ou fica no app).
+ * TODO(P1): mover para custom claims do Firebase Auth ou uma tabela de usuários,
+ * para que a autorização seja verificada no servidor e não no dispositivo.
+ */
+const ROLE_BY_EMAIL: Record<string, Role> = {
+  'vinicius.souza@trackwise.app': 'admin',
+  'intelegenciac@gmail.com': 'admin',
+};
+const roleFor = (email: string): Role => ROLE_BY_EMAIL[email.trim().toLowerCase()] ?? 'gestor';
+
+/** Iniciais a partir do nome (ex.: "Vinicius Souza" -> "VS"). */
+const initialsOf = (name: string) =>
+  name.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
 
 const DEMO_USERS: Record<Role, User> = {
   admin: { role: 'admin', name: 'Kauê Costa', email: 'intelegenciac@gmail.com', initials: 'KC' },
@@ -121,26 +142,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const res = await signInWithCredential(firebaseAuth, GoogleAuthProvider.credential(idToken));
           const fu = res.user;
-          const name = fu.displayName || fu.email?.split('@')[0] || 'Usuário';
-          const initials = name.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
-          // Perfil padrão para contas Google: admin (ajuste conforme sua política de RBAC).
-          await persist({ role: 'admin', name, email: fu.email || '', initials, avatarUri: fu.photoURL || undefined });
+          const mail = fu.email ?? '';
+          const name = fu.displayName || mail.split('@')[0] || 'Usuário';
+          await persist({ role: roleFor(mail), name, email: mail, initials: initialsOf(name), avatarUri: fu.photoURL || undefined });
           return true;
         } catch {
           return false;
         }
       },
       signInAs: async (role) => persist(DEMO_USERS[role]),
+      // Login por e-mail/senha via Firebase Auth. Nenhuma senha ou hash vive no app.
       signInWithPassword: async (email, password) => {
-        const cred = await verifyCredentials(email, password);
-        if (!cred) return false;
-        await persist({ role: cred.role, name: cred.name, email: cred.email, initials: cred.initials });
-        return true;
+        if (!firebaseAuth) return false;
+        try {
+          const res = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
+          const fu = res.user;
+          const mail = fu.email ?? email.trim();
+          const name = fu.displayName || mail.split('@')[0];
+          await persist({ role: roleFor(mail), name, email: mail, initials: initialsOf(name), avatarUri: fu.photoURL || undefined });
+          return true;
+        } catch {
+          return false;
+        }
       },
-      // TODO: backend real enviaria o e-mail de recuperação. Aqui apenas registramos a intenção.
-      requestPasswordReset: async (_email) => { /* no-op na fase demo */ },
+      // Recuperação de senha REAL (e-mail do Firebase). Falha silenciosa de propósito:
+      // não revelamos se a conta existe (evita enumeração de usuários).
+      requestPasswordReset: async (email) => {
+        if (!firebaseAuth) return;
+        try {
+          await sendPasswordResetEmail(firebaseAuth, email.trim());
+        } catch {
+          /* silencioso por segurança */
+        }
+      },
       setAvatar: async (uri) => { if (user) await persist({ ...user, avatarUri: uri ?? undefined }); },
-      signOut: async () => persist(null),
+      // Encerra TAMBÉM a sessão do Firebase — sem isso o acesso ao banco continuaria
+      // válido após "sair da conta".
+      signOut: async () => {
+        try {
+          if (firebaseAuth) await firebaseSignOut(firebaseAuth);
+        } catch {
+          /* ignore */
+        }
+        await persist(null);
+      },
     }),
     [user, ready],
   );

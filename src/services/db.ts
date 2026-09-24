@@ -7,12 +7,14 @@ import {
   listTelemetryAlerts,
   addFinanceEntry,
   addTelemetryAlert,
+  addVehicle,
   type ListVehiclesData,
   type ListDriversData,
   type ListFinanceEntriesData,
   type ListTelemetryAlertsData,
   type AddFinanceEntryVariables,
   type AddTelemetryAlertVariables,
+  type AddVehicleVariables,
 } from '@firebasegen/default-connector';
 
 /** true quando o Firebase/Data Connect está configurado e disponível. */
@@ -57,4 +59,10 @@ export async function dbAddFinanceEntry(vars: AddFinanceEntryVariables) {
 export async function dbAddTelemetryAlert(vars: AddTelemetryAlertVariables) {
   const res = await addTelemetryAlert(vars);
   return res.data.telemetryAlert_insert;
+}
+
+/** Cadastra um veículo na frota e devolve o id gerado. */
+export async function dbAddVehicle(vars: AddVehicleVariables) {
+  const res = await addVehicle(vars);
+  return res.data.vehicle_insert;
 }

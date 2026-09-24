@@ -41,10 +41,7 @@ mutation AddDriver(
   driver_insert(data: { name: $name, initials: $initials, score: $score, vehicleId: $vehicleId })
 }
 
-# Limpa todas as tabelas (ordem segura por causa das FKs). Só para seed/reset.
-mutation ClearAll @auth(level: USER) {
-  financeEntry_deleteMany(all: true)
-  telemetryAlert_deleteMany(all: true)
-  driver_deleteMany(all: true)
-  vehicle_deleteMany(all: true)
-}
+# NOTA DE SEGURANÇA: a mutation "ClearAll" (apagava todas as tabelas) foi REMOVIDA.
+# Ela estava exposta com @auth(level: USER), ou seja, qualquer usuário autenticado
+# podia zerar o banco inteiro. Operações destrutivas em massa não devem viver no
+# connector do app — se precisar re-semear, faça via ferramenta administrativa.

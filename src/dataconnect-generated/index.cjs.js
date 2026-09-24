@@ -63,20 +63,6 @@ exports.addDriver = function addDriver(dcOrVars, vars) {
 }
 ;
 
-const clearAllRef = (dc) => {
-  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
-  dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'ClearAll');
-}
-clearAllRef.operationName = 'ClearAll';
-exports.clearAllRef = clearAllRef;
-
-exports.clearAll = function clearAll(dc) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dc, undefined);
-  return executeMutation(clearAllRef(dcInstance, inputVars));
-}
-;
-
 const listVehiclesRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
