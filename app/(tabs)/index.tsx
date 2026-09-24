@@ -136,8 +136,8 @@ export default function Home() {
             <View style={styles.qa}>
               {can('finance') && <Qa icon="add" bg={c.goodSoft} fg={c.good} label="Receita" onPress={() => setSheet('receita')} />}
               {can('finance') && <Qa icon="remove" bg={c.badSoft} fg={c.bad} label="Despesa" onPress={() => setSheet('despesa')} />}
-              {can('fleet') && <Qa icon="time-outline" bg={c.primarySoft} fg={c.primary} label="Hodômetro" onPress={() => setSheet('hodometro')} />}
-              {can('fleet') && <Qa icon="wifi" bg={c.amberSoft} fg="#C9860C" label="Rastrear" onPress={() => router.push('/(tabs)/m2m')} />}
+              {can('fleet') && <Qa icon="map-outline" bg={c.primarySoft} fg={c.primary} label="Viagem" onPress={() => setSheet('viagem')} />}
+              {can('fleet') && <Qa icon="water-outline" bg={c.amberSoft} fg="#C9860C" label="Abastecer" onPress={() => setSheet('abastecimento')} />}
             </View>
 
             {/* M2M ao vivo */}

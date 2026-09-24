@@ -30,6 +30,38 @@ query ListFinanceEntries($limit: Int) @auth(level: USER) {
   }
 }
 
+query ListTrips($limit: Int) @auth(level: USER) {
+  trips(orderBy: { date: DESC }, limit: $limit) {
+    id
+    origin
+    destination
+    date
+    cargo
+    status
+    distanceKm
+    freightValue
+    tollCost
+    otherCost
+    vehicle { plate }
+    driver { name }
+    # abastecimentos amarrados a esta viagem (custo real de diesel)
+    fuelEntries_on_trip { totalCost liters }
+  }
+}
+
+query ListFuelEntries($limit: Int) @auth(level: USER) {
+  fuelEntries(orderBy: { date: DESC }, limit: $limit) {
+    id
+    date
+    liters
+    pricePerLiter
+    totalCost
+    odometerKm
+    station
+    vehicle { plate }
+  }
+}
+
 query ListTelemetryAlerts($limit: Int) @auth(level: USER) {
   telemetryAlerts(orderBy: { at: DESC }, limit: $limit) {
     id

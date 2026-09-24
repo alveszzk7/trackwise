@@ -67,6 +67,27 @@ export default function Operacao() {
           ))}
         </View>
 
+        {/* Margem por viagem — o número que define o negócio */}
+        <SectionHeader title="Viagens & margem" action="Ver todas" onAction={() => router.push('/viagens' as any)} />
+        <Pressable
+          onPress={() => router.push('/viagens' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Ver lucro por frete"
+          accessibilityHint="Abre a lista de viagens com margem, custo por km e diesel"
+          style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+        >
+          <Card style={{ marginHorizontal: spacing.lg, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: c.goodSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="trending-up" size={22} color={c.good} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }}>Lucro por frete</Text>
+              <Text style={{ fontSize: 11.5, color: c.muted, marginTop: 1 }}>Receita − diesel − pedágio, viagem a viagem</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.muted2} />
+          </Card>
+        </Pressable>
+
         {/* Ranking de motoristas */}
         <SectionHeader title="Desempenho dos motoristas" action="Ver todos" onAction={() => router.push(`/motorista/${ranked[0].id}` as any)} />
         <Card style={{ marginHorizontal: spacing.lg }}>

@@ -4,18 +4,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
-import { dbAddVehicle } from '@/services/db';
+import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbFindVehicleIdByPlate } from '@/services/db';
 import { useEntries } from '@/context/EntriesContext';
 
-export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'hodometro' | 'veiculo';
+export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'hodometro' | 'veiculo';
 
 const TITLES: Record<EntryKind, string> = {
   receita: 'Nova receita',
   despesa: 'Nova despesa',
   viagem: 'Registrar viagem',
+  abastecimento: 'Registrar abastecimento',
   hodometro: 'Registrar hodômetro',
   veiculo: 'Cadastrar veículo',
 };
+
+/** Data de hoje em ISO (YYYY-MM-DD), formato exigido pelo banco. */
+const todayISO = () => new Date().toISOString().slice(0, 10);
 
 const LAST_ODO = 418320;
 
@@ -40,6 +44,8 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
   const set = (k: string, v: string) => setFields((f) => ({ ...f, [k]: v }));
   const num = (v?: string) => parseInt((v || '').replace(/\D/g, ''), 10) || 0;
+  /** Decimal digitado em pt-BR ("340,5") -> 340.5. Usado em litros. */
+  const dec = (v?: string) => parseFloat((v || '').replace(/\./g, '').replace(',', '.')) || 0;
 
   // Foto do comprovante (câmera ou galeria). Funciona offline — guarda o URI local.
   const pickReceipt = async (fromCamera: boolean) => {
@@ -71,6 +77,13 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
       const kf = num(fields.kf);
       if (!ki) e.ki = 'Informe o km inicial.';
       if (!kf || kf <= ki) e.kf = 'O km final deve ser maior que o inicial.';
+      if (num(fields.freight) <= 0) e.freight = 'Informe o valor do frete (é o que define a margem).';
+      if (!(fields.origin || '').trim()) e.origin = 'Informe a origem.';
+      if (!(fields.destination || '').trim()) e.destination = 'Informe o destino.';
+    }
+    if (kind === 'abastecimento') {
+      if (num(fields.liters) <= 0) e.liters = 'Informe os litros.';
+      if (num(fields.fuelTotal) <= 0) e.fuelTotal = 'Informe o valor pago.';
     }
     if (kind === 'hodometro') {
       if (num(fields.odo) <= LAST_ODO) e.odo = `Deve ser maior que o último registro (${LAST_ODO.toLocaleString('pt-BR')} km).`;
@@ -97,16 +110,44 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
           year: fields.year || undefined,
           status: 'off',
         });
+      } else if (kind === 'viagem') {
+        const ki = num(fields.ki);
+        const kf = num(fields.kf);
+        await dbAddTrip({
+          origin: (fields.origin || '').trim(),
+          destination: (fields.destination || '').trim(),
+          date: todayISO(),
+          cargo: fields.cargo || undefined,
+          status: 'concluida',
+          distanceKm: kf - ki,
+          odometerStart: ki,
+          odometerEnd: kf,
+          freightValue: num(fields.freight) / 100,
+          tollCost: num(fields.toll) / 100 || undefined,
+          vehicleId: await dbFindVehicleIdByPlate(fields.vehicle),
+        });
+      } else if (kind === 'abastecimento') {
+        const liters = dec(fields.liters);
+        const total = num(fields.fuelTotal) / 100;
+        await dbAddFuelEntry({
+          date: todayISO(),
+          liters,
+          pricePerLiter: liters > 0 ? total / liters : 0,
+          totalCost: total,
+          odometerKm: num(fields.odo) || undefined,
+          station: fields.station || undefined,
+          vehicleId: await dbFindVehicleIdByPlate(fields.vehicle),
+        });
       }
-      // TODO(P1): 'viagem' e 'hodometro' ainda NÃO persistem — falta a entidade
-      // Trip/Frete no schema (origem, destino, km, valor, pedágio, motorista).
-      // É ela que permite calcular margem por viagem e custo/km reais.
+      // TODO(P1): 'hodometro' ainda não tem entidade própria — hoje o hodômetro
+      // é capturado junto do abastecimento (que é onde ele tem valor analítico).
     } catch {
       /* sem rede ou sem sessão: segue sem travar a UI */
     }
 
     const msg =
-      kind === 'viagem' ? `Viagem de ${num(fields.kf) - num(fields.ki)} km anotada`
+      kind === 'viagem' ? `Viagem salva ✓ · ${num(fields.kf) - num(fields.ki)} km`
+      : kind === 'abastecimento' ? `Abastecimento salvo ✓ · ${dec(fields.liters).toLocaleString('pt-BR')} L`
       : kind === 'hodometro' ? 'Hodômetro anotado'
       : kind === 'veiculo' ? 'Veículo cadastrado ✓'
       : `${effectiveType === 'receita' ? 'Receita' : 'Despesa'} salva ✓`;
@@ -168,11 +209,41 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
           {kind === 'viagem' && (
             <>
-              <Field label="Veículo"><Input value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
-              <Field label="Origem"><Input value={fields.origin} onChangeText={(v) => set('origin', v)} placeholder="São Paulo/SP" /></Field>
-              <Field label="Destino"><Input value={fields.destination} onChangeText={(v) => set('destination', v)} placeholder="Curitiba/PR" /></Field>
+              <Field label="Valor do frete (R$)" error={errors.freight}>
+                <MoneyInput value={fields.freight} onChange={(v) => set('freight', v)} error={!!errors.freight} />
+              </Field>
+              <Field label="Pedágio (R$)">
+                <MoneyInput value={fields.toll} onChange={(v) => set('toll', v)} />
+              </Field>
+              <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
+              <Field label="Origem" error={errors.origin}><Input value={fields.origin} onChangeText={(v) => set('origin', v)} placeholder="Sete Lagoas/MG" error={!!errors.origin} /></Field>
+              <Field label="Destino" error={errors.destination}><Input value={fields.destination} onChangeText={(v) => set('destination', v)} placeholder="Santana/SP" error={!!errors.destination} /></Field>
+              <Field label="Carga (opcional)"><Input value={fields.cargo} onChangeText={(v) => set('cargo', v)} placeholder="Cimento · 28t" /></Field>
               <Field label="Hodômetro inicial (km)" error={errors.ki}><Input keyboardType="numeric" value={fields.ki} onChangeText={(v) => set('ki', v)} placeholder="418320" error={!!errors.ki} /></Field>
               <Field label="Hodômetro final (km)" error={errors.kf}><Input keyboardType="numeric" value={fields.kf} onChangeText={(v) => set('kf', v)} placeholder="418728" error={!!errors.kf} /></Field>
+            </>
+          )}
+
+          {kind === 'abastecimento' && (
+            <>
+              <Field label="Valor pago (R$)" error={errors.fuelTotal}>
+                <MoneyInput value={fields.fuelTotal} onChange={(v) => set('fuelTotal', v)} error={!!errors.fuelTotal} />
+              </Field>
+              <Field label="Litros" error={errors.liters}>
+                <Input keyboardType="decimal-pad" value={fields.liters} onChangeText={(v) => set('liters', v)} placeholder="340,5" error={!!errors.liters} />
+              </Field>
+              <Field label="Hodômetro no abastecimento (km)">
+                <Input keyboardType="numeric" value={fields.odo} onChangeText={(v) => set('odo', v)} placeholder="418728" />
+              </Field>
+              <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
+              <Field label="Posto (opcional)"><Input value={fields.station} onChangeText={(v) => set('station', v)} placeholder="Posto Graal" /></Field>
+              {dec(fields.liters) > 0 && num(fields.fuelTotal) > 0 ? (
+                <View style={{ paddingHorizontal: 22, marginTop: -6, paddingBottom: 12 }}>
+                  <Text style={{ fontSize: 12, color: c.muted, fontFamily: font.bodyBold }}>
+                    Preço por litro: R$ {(num(fields.fuelTotal) / 100 / dec(fields.liters)).toFixed(2).replace('.', ',')}
+                  </Text>
+                </View>
+              ) : null}
             </>
           )}
 

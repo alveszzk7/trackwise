@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, View, useWindowDimensions, ViewStyle } from 'react-native';
+import { ScrollView, View, useWindowDimensions, ViewStyle, RefreshControlProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 
@@ -15,11 +15,14 @@ export function ResponsiveScroll({
   topGap = 12,
   bottomGap = 28,
   maxWidth = 720,
+  refreshControl,
 }: {
   children: React.ReactNode;
   topGap?: number;
   bottomGap?: number;
   maxWidth?: number;
+  /** Puxar-para-atualizar (opcional). */
+  refreshControl?: React.ReactElement<RefreshControlProps>;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -34,7 +37,7 @@ export function ResponsiveScroll({
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
         <View style={{ width: '100%', maxWidth }}>{children}</View>
       </ScrollView>
       {/* Faixa da barra de status (fica por cima do conteúdo que rola) */}

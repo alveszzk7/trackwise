@@ -1,0 +1,178 @@
+import {
+  tripMargin,
+  avgFuelCostPerKm,
+  kmPerLiter,
+  fleetCostPerKm,
+  tripsSummary,
+  type TripLike,
+  type FuelLike,
+} from '../fleetMetrics';
+
+describe('tripMargin', () => {
+  it('usa o custo REAL de diesel quando há abastecimento vinculado', () => {
+    const trip: TripLike = {
+      distanceKm: 420,
+      freightValue: 5100,
+      tollCost: 186,
+      otherCost: 0,
+      fuelEntries_on_trip: [{ totalCost: 1990.66, liters: 340 }],
+    };
+
+    const m = tripMargin(trip);
+
+    expect(m.fuelSource).toBe('real');
+    expect(m.fuelCost).toBeCloseTo(1990.66, 2);
+    expect(m.totalCost).toBeCloseTo(2176.66, 2);
+    expect(m.margin).toBeCloseTo(2923.34, 2);
+    expect(m.marginPct).toBeCloseTo(57.32, 1);
+    expect(m.costPerKm).toBeCloseTo(5.18, 2);
+    expect(m.revenuePerKm).toBeCloseTo(12.14, 2);
+  });
+
+  it('soma múltiplos abastecimentos da mesma viagem', () => {
+    const m = tripMargin({
+      distanceKm: 800,
+      freightValue: 9000,
+      fuelEntries_on_trip: [
+        { totalCost: 1200, liters: 200 },
+        { totalCost: 900, liters: 150 },
+      ],
+    });
+    expect(m.fuelCost).toBe(2100);
+    expect(m.margin).toBe(6900);
+  });
+
+  it('ESTIMA o diesel quando não há abastecimento vinculado, e marca como estimado', () => {
+    const m = tripMargin({ distanceKm: 400, freightValue: 5000 }, 4.5);
+
+    expect(m.fuelSource).toBe('estimado');
+    expect(m.fuelCost).toBe(1800); // 400 km * 4,50/km
+    expect(m.margin).toBe(3200);
+  });
+
+  it('não inventa custo quando não há dado nenhum de combustível', () => {
+    const m = tripMargin({ distanceKm: 400, freightValue: 5000 });
+
+    expect(m.fuelSource).toBe('sem-dados');
+    expect(m.fuelCost).toBe(0);
+  });
+
+  it('aceita margem negativa (frete que deu prejuízo)', () => {
+    const m = tripMargin({
+      distanceKm: 300,
+      freightValue: 1000,
+      tollCost: 200,
+      fuelEntries_on_trip: [{ totalCost: 1500, liters: 250 }],
+    });
+    expect(m.margin).toBe(-700);
+    expect(m.marginPct).toBeCloseTo(-70, 5);
+  });
+
+  it('não divide por zero com km ou receita zerados', () => {
+    const m = tripMargin({ distanceKm: 0, freightValue: 0, tollCost: 100 });
+    expect(m.costPerKm).toBe(0);
+    expect(m.revenuePerKm).toBe(0);
+    expect(m.marginPct).toBe(0);
+    expect(Number.isFinite(m.margin)).toBe(true);
+  });
+
+  it('trata campos nulos vindos do banco como zero', () => {
+    const m = tripMargin({
+      distanceKm: 100,
+      freightValue: 1000,
+      tollCost: null,
+      otherCost: null,
+      fuelEntries_on_trip: null,
+    });
+    expect(m.totalCost).toBe(0);
+    expect(m.margin).toBe(1000);
+  });
+});
+
+describe('avgFuelCostPerKm (tanque-a-tanque)', () => {
+  it('calcula pelo delta de hodômetro entre abastecimentos', () => {
+    const fuels: FuelLike[] = [
+      { odometerKm: 100000, liters: 300, totalCost: 1800 }, // base (não conta custo)
+      { odometerKm: 100600, liters: 200, totalCost: 1200 }, // 600 km / R$1200
+    ];
+    // 1200 / 600 = 2,00 por km
+    expect(avgFuelCostPerKm(fuels)).toBeCloseTo(2, 5);
+  });
+
+  it('retorna 0 (em vez de chutar) com menos de dois registros', () => {
+    expect(avgFuelCostPerKm([])).toBe(0);
+    expect(avgFuelCostPerKm([{ odometerKm: 1000, liters: 100, totalCost: 600 }])).toBe(0);
+  });
+
+  it('ignora par com hodômetro inconsistente (andou para trás)', () => {
+    const fuels: FuelLike[] = [
+      { odometerKm: 100000, liters: 300, totalCost: 1800 },
+      { odometerKm: 100500, liters: 250, totalCost: 1500 }, // 500 km / 1500
+      { odometerKm: 100500, liters: 100, totalCost: 600 }, // delta 0 -> ignorado
+    ];
+    expect(avgFuelCostPerKm(fuels)).toBeCloseTo(3, 5);
+  });
+
+  it('ignora registros sem hodômetro', () => {
+    const fuels: FuelLike[] = [
+      { liters: 100, totalCost: 600 },
+      { odometerKm: 200000, liters: 300, totalCost: 1800 },
+      { odometerKm: 200400, liters: 200, totalCost: 1200 },
+    ];
+    expect(avgFuelCostPerKm(fuels)).toBeCloseTo(3, 5);
+  });
+});
+
+describe('kmPerLiter', () => {
+  it('calcula o consumo real entre abastecimentos', () => {
+    const fuels: FuelLike[] = [
+      { odometerKm: 50000, liters: 200, totalCost: 1200 },
+      { odometerKm: 50600, liters: 200, totalCost: 1200 }, // 600 km / 200 L = 3,0
+    ];
+    expect(kmPerLiter(fuels)).toBeCloseTo(3, 5);
+  });
+
+  it('retorna 0 sem dados suficientes', () => {
+    expect(kmPerLiter([{ odometerKm: 1, liters: 1, totalCost: 1 }])).toBe(0);
+  });
+});
+
+describe('fleetCostPerKm e tripsSummary', () => {
+  const trips: TripLike[] = [
+    {
+      distanceKm: 400,
+      freightValue: 5000,
+      tollCost: 200,
+      fuelEntries_on_trip: [{ totalCost: 1800, liters: 300 }],
+    },
+    {
+      distanceKm: 600,
+      freightValue: 7000,
+      tollCost: 300,
+      fuelEntries_on_trip: [{ totalCost: 2700, liters: 450 }],
+    },
+  ];
+
+  it('custo por km da frota = custo total / km total', () => {
+    // (2000 + 3000) / 1000 km = 5,00
+    expect(fleetCostPerKm(trips)).toBeCloseTo(5, 5);
+  });
+
+  it('consolida receita, custo, margem e km', () => {
+    const s = tripsSummary(trips);
+    expect(s.trips).toBe(2);
+    expect(s.km).toBe(1000);
+    expect(s.revenue).toBe(12000);
+    expect(s.totalCost).toBe(5000);
+    expect(s.margin).toBe(7000);
+    expect(s.marginPct).toBeCloseTo(58.33, 1);
+    expect(s.revenuePerKm).toBeCloseTo(12, 5);
+  });
+
+  it('lida com lista vazia sem quebrar', () => {
+    const s = tripsSummary([]);
+    expect(s.trips).toBe(0);
+    expect(s.costPerKm).toBe(0);
+    expect(s.marginPct).toBe(0);
+  });
+});

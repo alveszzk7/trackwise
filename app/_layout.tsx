@@ -41,6 +41,7 @@ function RootNavigator() {
         <Stack.Screen name="veiculo/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="motorista/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="notificacoes" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="viagens" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <OfflineBanner />
     </>

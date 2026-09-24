@@ -41,6 +41,64 @@ mutation AddDriver(
   driver_insert(data: { name: $name, initials: $initials, score: $score, vehicleId: $vehicleId })
 }
 
+mutation AddTrip(
+  $origin: String!
+  $destination: String!
+  $date: Date!
+  $cargo: String
+  $status: String!
+  $distanceKm: Float!
+  $odometerStart: Float
+  $odometerEnd: Float
+  $freightValue: Float!
+  $tollCost: Float
+  $otherCost: Float
+  $vehicleId: UUID
+  $driverId: UUID
+) @auth(level: USER) {
+  trip_insert(
+    data: {
+      origin: $origin
+      destination: $destination
+      date: $date
+      cargo: $cargo
+      status: $status
+      distanceKm: $distanceKm
+      odometerStart: $odometerStart
+      odometerEnd: $odometerEnd
+      freightValue: $freightValue
+      tollCost: $tollCost
+      otherCost: $otherCost
+      vehicleId: $vehicleId
+      driverId: $driverId
+    }
+  )
+}
+
+mutation AddFuelEntry(
+  $date: Date!
+  $liters: Float!
+  $pricePerLiter: Float!
+  $totalCost: Float!
+  $odometerKm: Float
+  $station: String
+  $vehicleId: UUID
+  $tripId: UUID
+) @auth(level: USER) {
+  fuelEntry_insert(
+    data: {
+      date: $date
+      liters: $liters
+      pricePerLiter: $pricePerLiter
+      totalCost: $totalCost
+      odometerKm: $odometerKm
+      station: $station
+      vehicleId: $vehicleId
+      tripId: $tripId
+    }
+  )
+}
+
 # NOTA DE SEGURANÇA: a mutation "ClearAll" (apagava todas as tabelas) foi REMOVIDA.
 # Ela estava exposta com @auth(level: USER), ou seja, qualquer usuário autenticado
 # podia zerar o banco inteiro. Operações destrutivas em massa não devem viver no

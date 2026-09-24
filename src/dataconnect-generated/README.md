@@ -11,12 +11,16 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListVehicles*](#listvehicles)
   - [*ListDrivers*](#listdrivers)
   - [*ListFinanceEntries*](#listfinanceentries)
+  - [*ListTrips*](#listtrips)
+  - [*ListFuelEntries*](#listfuelentries)
   - [*ListTelemetryAlerts*](#listtelemetryalerts)
 - [**Mutations**](#mutations)
   - [*AddFinanceEntry*](#addfinanceentry)
   - [*AddTelemetryAlert*](#addtelemetryalert)
   - [*AddVehicle*](#addvehicle)
   - [*AddDriver*](#adddriver)
+  - [*AddTrip*](#addtrip)
+  - [*AddFuelEntry*](#addfuelentry)
 
 # Accessing the connector
 A connector is a collection of Queries and Mutations. One SDK is generated for each connector - this SDK is generated for the connector `default`. You can find more information about connectors in the [Data Connect documentation](https://firebase.google.com/docs/data-connect#how-does).
@@ -374,6 +378,264 @@ console.log(data.financeEntries);
 executeQuery(ref).then((response) => {
   const data = response.data;
   console.log(data.financeEntries);
+});
+```
+
+## ListTrips
+You can execute the `ListTrips` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+listTrips(vars?: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+
+interface ListTripsRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
+}
+export const listTripsRef: ListTripsRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+listTrips(dc: DataConnect, vars?: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+
+interface ListTripsRef {
+  ...
+  (dc: DataConnect, vars?: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
+}
+export const listTripsRef: ListTripsRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the listTripsRef:
+```typescript
+const name = listTripsRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `ListTrips` query has an optional argument of type `ListTripsVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface ListTripsVariables {
+  limit?: number | null;
+}
+```
+### Return Type
+Recall that executing the `ListTrips` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `ListTripsData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface ListTripsData {
+  trips: ({
+    id: UUIDString;
+    origin: string;
+    destination: string;
+    date: DateString;
+    cargo?: string | null;
+    status: string;
+    distanceKm: number;
+    freightValue: number;
+    tollCost?: number | null;
+    otherCost?: number | null;
+    vehicle?: {
+      plate: string;
+    };
+    driver?: {
+      name: string;
+    };
+    fuelEntries_on_trip: ({
+      totalCost: number;
+      liters: number;
+    })[];
+  } & Trip_Key)[];
+}
+```
+### Using `ListTrips`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, listTrips, ListTripsVariables } from '@firebasegen/default-connector';
+
+// The `ListTrips` query has an optional argument of type `ListTripsVariables`:
+const listTripsVars: ListTripsVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listTrips()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await listTrips(listTripsVars);
+// Variables can be defined inline as well.
+const { data } = await listTrips({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListTripsVariables` argument.
+const { data } = await listTrips();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await listTrips(dataConnect, listTripsVars);
+
+console.log(data.trips);
+
+// Or, you can use the `Promise` API.
+listTrips(listTripsVars).then((response) => {
+  const data = response.data;
+  console.log(data.trips);
+});
+```
+
+### Using `ListTrips`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, listTripsRef, ListTripsVariables } from '@firebasegen/default-connector';
+
+// The `ListTrips` query has an optional argument of type `ListTripsVariables`:
+const listTripsVars: ListTripsVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listTripsRef()` function to get a reference to the query.
+const ref = listTripsRef(listTripsVars);
+// Variables can be defined inline as well.
+const ref = listTripsRef({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListTripsVariables` argument.
+const ref = listTripsRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = listTripsRef(dataConnect, listTripsVars);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.trips);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.trips);
+});
+```
+
+## ListFuelEntries
+You can execute the `ListFuelEntries` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+listFuelEntries(vars?: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
+
+interface ListFuelEntriesRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
+}
+export const listFuelEntriesRef: ListFuelEntriesRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+listFuelEntries(dc: DataConnect, vars?: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
+
+interface ListFuelEntriesRef {
+  ...
+  (dc: DataConnect, vars?: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
+}
+export const listFuelEntriesRef: ListFuelEntriesRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the listFuelEntriesRef:
+```typescript
+const name = listFuelEntriesRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `ListFuelEntries` query has an optional argument of type `ListFuelEntriesVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface ListFuelEntriesVariables {
+  limit?: number | null;
+}
+```
+### Return Type
+Recall that executing the `ListFuelEntries` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `ListFuelEntriesData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface ListFuelEntriesData {
+  fuelEntries: ({
+    id: UUIDString;
+    date: DateString;
+    liters: number;
+    pricePerLiter: number;
+    totalCost: number;
+    odometerKm?: number | null;
+    station?: string | null;
+    vehicle?: {
+      plate: string;
+    };
+  } & FuelEntry_Key)[];
+}
+```
+### Using `ListFuelEntries`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, listFuelEntries, ListFuelEntriesVariables } from '@firebasegen/default-connector';
+
+// The `ListFuelEntries` query has an optional argument of type `ListFuelEntriesVariables`:
+const listFuelEntriesVars: ListFuelEntriesVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listFuelEntries()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await listFuelEntries(listFuelEntriesVars);
+// Variables can be defined inline as well.
+const { data } = await listFuelEntries({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListFuelEntriesVariables` argument.
+const { data } = await listFuelEntries();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await listFuelEntries(dataConnect, listFuelEntriesVars);
+
+console.log(data.fuelEntries);
+
+// Or, you can use the `Promise` API.
+listFuelEntries(listFuelEntriesVars).then((response) => {
+  const data = response.data;
+  console.log(data.fuelEntries);
+});
+```
+
+### Using `ListFuelEntries`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, listFuelEntriesRef, ListFuelEntriesVariables } from '@firebasegen/default-connector';
+
+// The `ListFuelEntries` query has an optional argument of type `ListFuelEntriesVariables`:
+const listFuelEntriesVars: ListFuelEntriesVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listFuelEntriesRef()` function to get a reference to the query.
+const ref = listFuelEntriesRef(listFuelEntriesVars);
+// Variables can be defined inline as well.
+const ref = listFuelEntriesRef({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListFuelEntriesVariables` argument.
+const ref = listFuelEntriesRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = listFuelEntriesRef(dataConnect, listFuelEntriesVars);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.fuelEntries);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.fuelEntries);
 });
 ```
 
@@ -989,6 +1251,281 @@ console.log(data.driver_insert);
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.driver_insert);
+});
+```
+
+## AddTrip
+You can execute the `AddTrip` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+addTrip(vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
+
+interface AddTripRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
+}
+export const addTripRef: AddTripRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+addTrip(dc: DataConnect, vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
+
+interface AddTripRef {
+  ...
+  (dc: DataConnect, vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
+}
+export const addTripRef: AddTripRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the addTripRef:
+```typescript
+const name = addTripRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `AddTrip` mutation requires an argument of type `AddTripVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface AddTripVariables {
+  origin: string;
+  destination: string;
+  date: DateString;
+  cargo?: string | null;
+  status: string;
+  distanceKm: number;
+  odometerStart?: number | null;
+  odometerEnd?: number | null;
+  freightValue: number;
+  tollCost?: number | null;
+  otherCost?: number | null;
+  vehicleId?: UUIDString | null;
+  driverId?: UUIDString | null;
+}
+```
+### Return Type
+Recall that executing the `AddTrip` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `AddTripData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface AddTripData {
+  trip_insert: Trip_Key;
+}
+```
+### Using `AddTrip`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, addTrip, AddTripVariables } from '@firebasegen/default-connector';
+
+// The `AddTrip` mutation requires an argument of type `AddTripVariables`:
+const addTripVars: AddTripVariables = {
+  origin: ..., 
+  destination: ..., 
+  date: ..., 
+  cargo: ..., // optional
+  status: ..., 
+  distanceKm: ..., 
+  odometerStart: ..., // optional
+  odometerEnd: ..., // optional
+  freightValue: ..., 
+  tollCost: ..., // optional
+  otherCost: ..., // optional
+  vehicleId: ..., // optional
+  driverId: ..., // optional
+};
+
+// Call the `addTrip()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await addTrip(addTripVars);
+// Variables can be defined inline as well.
+const { data } = await addTrip({ origin: ..., destination: ..., date: ..., cargo: ..., status: ..., distanceKm: ..., odometerStart: ..., odometerEnd: ..., freightValue: ..., tollCost: ..., otherCost: ..., vehicleId: ..., driverId: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await addTrip(dataConnect, addTripVars);
+
+console.log(data.trip_insert);
+
+// Or, you can use the `Promise` API.
+addTrip(addTripVars).then((response) => {
+  const data = response.data;
+  console.log(data.trip_insert);
+});
+```
+
+### Using `AddTrip`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, addTripRef, AddTripVariables } from '@firebasegen/default-connector';
+
+// The `AddTrip` mutation requires an argument of type `AddTripVariables`:
+const addTripVars: AddTripVariables = {
+  origin: ..., 
+  destination: ..., 
+  date: ..., 
+  cargo: ..., // optional
+  status: ..., 
+  distanceKm: ..., 
+  odometerStart: ..., // optional
+  odometerEnd: ..., // optional
+  freightValue: ..., 
+  tollCost: ..., // optional
+  otherCost: ..., // optional
+  vehicleId: ..., // optional
+  driverId: ..., // optional
+};
+
+// Call the `addTripRef()` function to get a reference to the mutation.
+const ref = addTripRef(addTripVars);
+// Variables can be defined inline as well.
+const ref = addTripRef({ origin: ..., destination: ..., date: ..., cargo: ..., status: ..., distanceKm: ..., odometerStart: ..., odometerEnd: ..., freightValue: ..., tollCost: ..., otherCost: ..., vehicleId: ..., driverId: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = addTripRef(dataConnect, addTripVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.trip_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.trip_insert);
+});
+```
+
+## AddFuelEntry
+You can execute the `AddFuelEntry` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+addFuelEntry(vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
+
+interface AddFuelEntryRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
+}
+export const addFuelEntryRef: AddFuelEntryRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+addFuelEntry(dc: DataConnect, vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
+
+interface AddFuelEntryRef {
+  ...
+  (dc: DataConnect, vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
+}
+export const addFuelEntryRef: AddFuelEntryRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the addFuelEntryRef:
+```typescript
+const name = addFuelEntryRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `AddFuelEntry` mutation requires an argument of type `AddFuelEntryVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface AddFuelEntryVariables {
+  date: DateString;
+  liters: number;
+  pricePerLiter: number;
+  totalCost: number;
+  odometerKm?: number | null;
+  station?: string | null;
+  vehicleId?: UUIDString | null;
+  tripId?: UUIDString | null;
+}
+```
+### Return Type
+Recall that executing the `AddFuelEntry` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `AddFuelEntryData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface AddFuelEntryData {
+  fuelEntry_insert: FuelEntry_Key;
+}
+```
+### Using `AddFuelEntry`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, addFuelEntry, AddFuelEntryVariables } from '@firebasegen/default-connector';
+
+// The `AddFuelEntry` mutation requires an argument of type `AddFuelEntryVariables`:
+const addFuelEntryVars: AddFuelEntryVariables = {
+  date: ..., 
+  liters: ..., 
+  pricePerLiter: ..., 
+  totalCost: ..., 
+  odometerKm: ..., // optional
+  station: ..., // optional
+  vehicleId: ..., // optional
+  tripId: ..., // optional
+};
+
+// Call the `addFuelEntry()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await addFuelEntry(addFuelEntryVars);
+// Variables can be defined inline as well.
+const { data } = await addFuelEntry({ date: ..., liters: ..., pricePerLiter: ..., totalCost: ..., odometerKm: ..., station: ..., vehicleId: ..., tripId: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await addFuelEntry(dataConnect, addFuelEntryVars);
+
+console.log(data.fuelEntry_insert);
+
+// Or, you can use the `Promise` API.
+addFuelEntry(addFuelEntryVars).then((response) => {
+  const data = response.data;
+  console.log(data.fuelEntry_insert);
+});
+```
+
+### Using `AddFuelEntry`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, addFuelEntryRef, AddFuelEntryVariables } from '@firebasegen/default-connector';
+
+// The `AddFuelEntry` mutation requires an argument of type `AddFuelEntryVariables`:
+const addFuelEntryVars: AddFuelEntryVariables = {
+  date: ..., 
+  liters: ..., 
+  pricePerLiter: ..., 
+  totalCost: ..., 
+  odometerKm: ..., // optional
+  station: ..., // optional
+  vehicleId: ..., // optional
+  tripId: ..., // optional
+};
+
+// Call the `addFuelEntryRef()` function to get a reference to the mutation.
+const ref = addFuelEntryRef(addFuelEntryVars);
+// Variables can be defined inline as well.
+const ref = addFuelEntryRef({ date: ..., liters: ..., pricePerLiter: ..., totalCost: ..., odometerKm: ..., station: ..., vehicleId: ..., tripId: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = addFuelEntryRef(dataConnect, addFuelEntryVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.fuelEntry_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.fuelEntry_insert);
 });
 ```
 

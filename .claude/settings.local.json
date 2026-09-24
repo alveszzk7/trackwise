@@ -82,7 +82,9 @@
       "Bash(xargs wc -l)",
       "WebSearch",
       "Bash(rm -f src/services/api.ts src/services/offlineQueue.ts src/services/config.ts)",
-      "Bash(sed -i 's#/\\\\*\\\\* Dados de exemplo. Substitua por chamadas à API \\(ver src/services/api.ts\\). \\\\*/#/** Dados de exemplo \\(mock\\). Sendo migrados para o Data Connect — ver src/services/db.ts. */#' src/data/mock.ts)"
+      "Bash(sed -i 's#/\\\\*\\\\* Dados de exemplo. Substitua por chamadas à API \\(ver src/services/api.ts\\). \\\\*/#/** Dados de exemplo \\(mock\\). Sendo migrados para o Data Connect — ver src/services/db.ts. */#' src/data/mock.ts)",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npx expo install -- --save-dev jest-expo jest @types/jest 2>&1 | Select-Object -Last 5; \"EXIT: $LASTEXITCODE\")",
+      "PowerShell($env:Path = \"C:\\\\Program Files\\\\nodejs;\" + $env:Path; npm install --save-dev @react-native/jest-preset 2>&1 | Select-Object -Last 3; \"EXIT: $LASTEXITCODE\")"
     ]
   }
 }

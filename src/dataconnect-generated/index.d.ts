@@ -33,6 +33,21 @@ export interface AddFinanceEntryVariables {
   note?: string | null;
 }
 
+export interface AddFuelEntryData {
+  fuelEntry_insert: FuelEntry_Key;
+}
+
+export interface AddFuelEntryVariables {
+  date: DateString;
+  liters: number;
+  pricePerLiter: number;
+  totalCost: number;
+  odometerKm?: number | null;
+  station?: string | null;
+  vehicleId?: UUIDString | null;
+  tripId?: UUIDString | null;
+}
+
 export interface AddTelemetryAlertData {
   telemetryAlert_insert: TelemetryAlert_Key;
 }
@@ -42,6 +57,26 @@ export interface AddTelemetryAlertVariables {
   title: string;
   description?: string | null;
   vehicleId?: UUIDString | null;
+}
+
+export interface AddTripData {
+  trip_insert: Trip_Key;
+}
+
+export interface AddTripVariables {
+  origin: string;
+  destination: string;
+  date: DateString;
+  cargo?: string | null;
+  status: string;
+  distanceKm: number;
+  odometerStart?: number | null;
+  odometerEnd?: number | null;
+  freightValue: number;
+  tollCost?: number | null;
+  otherCost?: number | null;
+  vehicleId?: UUIDString | null;
+  driverId?: UUIDString | null;
 }
 
 export interface AddVehicleData {
@@ -64,6 +99,11 @@ export interface Driver_Key {
 export interface FinanceEntry_Key {
   id: UUIDString;
   __typename?: 'FinanceEntry_Key';
+}
+
+export interface FuelEntry_Key {
+  id: UUIDString;
+  __typename?: 'FuelEntry_Key';
 }
 
 export interface ListDriversData {
@@ -91,6 +131,25 @@ export interface ListFinanceEntriesVariables {
   limit?: number | null;
 }
 
+export interface ListFuelEntriesData {
+  fuelEntries: ({
+    id: UUIDString;
+    date: DateString;
+    liters: number;
+    pricePerLiter: number;
+    totalCost: number;
+    odometerKm?: number | null;
+    station?: string | null;
+    vehicle?: {
+      plate: string;
+    };
+  } & FuelEntry_Key)[];
+}
+
+export interface ListFuelEntriesVariables {
+  limit?: number | null;
+}
+
 export interface ListTelemetryAlertsData {
   telemetryAlerts: ({
     id: UUIDString;
@@ -108,6 +167,35 @@ export interface ListTelemetryAlertsVariables {
   limit?: number | null;
 }
 
+export interface ListTripsData {
+  trips: ({
+    id: UUIDString;
+    origin: string;
+    destination: string;
+    date: DateString;
+    cargo?: string | null;
+    status: string;
+    distanceKm: number;
+    freightValue: number;
+    tollCost?: number | null;
+    otherCost?: number | null;
+    vehicle?: {
+      plate: string;
+    };
+    driver?: {
+      name: string;
+    };
+    fuelEntries_on_trip: ({
+      totalCost: number;
+      liters: number;
+    })[];
+  } & Trip_Key)[];
+}
+
+export interface ListTripsVariables {
+  limit?: number | null;
+}
+
 export interface ListVehiclesData {
   vehicles: ({
     id: UUIDString;
@@ -121,6 +209,11 @@ export interface ListVehiclesData {
 export interface TelemetryAlert_Key {
   id: UUIDString;
   __typename?: 'TelemetryAlert_Key';
+}
+
+export interface Trip_Key {
+  id: UUIDString;
+  __typename?: 'Trip_Key';
 }
 
 export interface Vehicle_Key {
@@ -176,6 +269,30 @@ export const addDriverRef: AddDriverRef;
 export function addDriver(vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
 export function addDriver(dc: DataConnect, vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
 
+interface AddTripRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
+  operationName: string;
+}
+export const addTripRef: AddTripRef;
+
+export function addTrip(vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
+export function addTrip(dc: DataConnect, vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
+
+interface AddFuelEntryRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
+  operationName: string;
+}
+export const addFuelEntryRef: AddFuelEntryRef;
+
+export function addFuelEntry(vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
+export function addFuelEntry(dc: DataConnect, vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
+
 interface ListVehiclesRef {
   /* Allow users to create refs without passing in DataConnect */
   (): QueryRef<ListVehiclesData, undefined>;
@@ -211,6 +328,30 @@ export const listFinanceEntriesRef: ListFinanceEntriesRef;
 
 export function listFinanceEntries(vars?: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
 export function listFinanceEntries(dc: DataConnect, vars?: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
+
+interface ListTripsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars?: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
+  operationName: string;
+}
+export const listTripsRef: ListTripsRef;
+
+export function listTrips(vars?: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+export function listTrips(dc: DataConnect, vars?: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+
+interface ListFuelEntriesRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars?: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
+  operationName: string;
+}
+export const listFuelEntriesRef: ListFuelEntriesRef;
+
+export function listFuelEntries(vars?: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
+export function listFuelEntries(dc: DataConnect, vars?: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
 
 interface ListTelemetryAlertsRef {
   /* Allow users to create refs without passing in DataConnect */

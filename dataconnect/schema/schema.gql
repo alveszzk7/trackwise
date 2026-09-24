@@ -39,3 +39,38 @@ type TelemetryAlert @table(name: "telemetry_alert") {
   vehicle: Vehicle
   at: Timestamp! @default(expr: "request.time")
 }
+
+# ---------------------------------------------------------------------------
+# NÚCLEO DO NEGÓCIO: a viagem (frete) é o objeto que permite calcular
+# margem por viagem e custo por km — os números que o transportador cobra.
+# ---------------------------------------------------------------------------
+type Trip @table(name: "trip") {
+  origin: String!
+  destination: String!
+  date: Date!
+  cargo: String
+  status: String! # planejada | andamento | concluida
+  distanceKm: Float! # km rodados na viagem
+  odometerStart: Float
+  odometerEnd: Float
+  freightValue: Float! # valor do frete (receita bruta)
+  tollCost: Float # pedágio
+  otherCost: Float # diárias, descarga, taxas
+  vehicle: Vehicle
+  driver: Driver
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Abastecimento: diesel é 30-40% do custo operacional. Sem isso não há
+# consumo real (km/l) nem detecção de desvio.
+type FuelEntry @table(name: "fuel_entry") {
+  date: Date!
+  liters: Float!
+  pricePerLiter: Float!
+  totalCost: Float!
+  odometerKm: Float # hodômetro no momento do abastecimento
+  station: String
+  vehicle: Vehicle
+  trip: Trip # opcional: amarra o abastecimento a uma viagem
+  createdAt: Timestamp! @default(expr: "request.time")
+}
