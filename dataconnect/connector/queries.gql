@@ -1,8 +1,11 @@
-# Consultas do connector. @auth(level: USER): exigem usuário autenticado
-# (login Google/Firebase). Sem sessão, o app cai no fallback local (mock).
+# Consultas do connector. @auth(level: USER): exigem usuário autenticado.
+#
+# MULTI-TENANT: todo `where` filtra por `ownerUid == auth.uid`. O uid vem do
+# token verificado pelo servidor, não do cliente — então não há como um usuário
+# pedir os dados de outro, mesmo alterando o app.
 
 query ListVehicles @auth(level: USER) {
-  vehicles {
+  vehicles(where: { ownerUid: { eq_expr: "auth.uid" } }) {
     id
     plate
     model
@@ -12,7 +15,7 @@ query ListVehicles @auth(level: USER) {
 }
 
 query ListDrivers @auth(level: USER) {
-  drivers(orderBy: { score: DESC }) {
+  drivers(where: { ownerUid: { eq_expr: "auth.uid" } }, orderBy: { score: DESC }) {
     id
     name
     score
@@ -21,7 +24,11 @@ query ListDrivers @auth(level: USER) {
 }
 
 query ListFinanceEntries($limit: Int) @auth(level: USER) {
-  financeEntries(orderBy: { date: DESC }, limit: $limit) {
+  financeEntries(
+    where: { ownerUid: { eq_expr: "auth.uid" } }
+    orderBy: { date: DESC }
+    limit: $limit
+  ) {
     id
     kind
     category
@@ -31,7 +38,11 @@ query ListFinanceEntries($limit: Int) @auth(level: USER) {
 }
 
 query ListTrips($limit: Int) @auth(level: USER) {
-  trips(orderBy: { date: DESC }, limit: $limit) {
+  trips(
+    where: { ownerUid: { eq_expr: "auth.uid" } }
+    orderBy: { date: DESC }
+    limit: $limit
+  ) {
     id
     origin
     destination
@@ -50,7 +61,11 @@ query ListTrips($limit: Int) @auth(level: USER) {
 }
 
 query ListFuelEntries($limit: Int) @auth(level: USER) {
-  fuelEntries(orderBy: { date: DESC }, limit: $limit) {
+  fuelEntries(
+    where: { ownerUid: { eq_expr: "auth.uid" } }
+    orderBy: { date: DESC }
+    limit: $limit
+  ) {
     id
     date
     liters
@@ -63,7 +78,11 @@ query ListFuelEntries($limit: Int) @auth(level: USER) {
 }
 
 query ListTelemetryAlerts($limit: Int) @auth(level: USER) {
-  telemetryAlerts(orderBy: { at: DESC }, limit: $limit) {
+  telemetryAlerts(
+    where: { ownerUid: { eq_expr: "auth.uid" } }
+    orderBy: { at: DESC }
+    limit: $limit
+  ) {
     id
     level
     title
@@ -72,5 +91,24 @@ query ListTelemetryAlerts($limit: Int) @auth(level: USER) {
     vehicle {
       plate
     }
+  }
+}
+
+# Contas a pagar/receber em aberto e pagas, ordenadas pelo vencimento.
+query ListPayables($limit: Int) @auth(level: USER) {
+  payables(
+    where: { ownerUid: { eq_expr: "auth.uid" } }
+    orderBy: { dueDate: ASC }
+    limit: $limit
+  ) {
+    id
+    kind
+    description
+    counterparty
+    category
+    amount
+    dueDate
+    paidAt
+    vehicle { plate }
   }
 }

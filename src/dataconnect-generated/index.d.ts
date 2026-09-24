@@ -48,6 +48,20 @@ export interface AddFuelEntryVariables {
   tripId?: UUIDString | null;
 }
 
+export interface AddPayableData {
+  payable_insert: Payable_Key;
+}
+
+export interface AddPayableVariables {
+  kind: string;
+  description: string;
+  counterparty?: string | null;
+  category?: string | null;
+  amount: number;
+  dueDate: DateString;
+  vehicleId?: UUIDString | null;
+}
+
 export interface AddTelemetryAlertData {
   telemetryAlert_insert: TelemetryAlert_Key;
 }
@@ -150,6 +164,26 @@ export interface ListFuelEntriesVariables {
   limit?: number | null;
 }
 
+export interface ListPayablesData {
+  payables: ({
+    id: UUIDString;
+    kind: string;
+    description: string;
+    counterparty?: string | null;
+    category?: string | null;
+    amount: number;
+    dueDate: DateString;
+    paidAt?: DateString | null;
+    vehicle?: {
+      plate: string;
+    };
+  } & Payable_Key)[];
+}
+
+export interface ListPayablesVariables {
+  limit?: number | null;
+}
+
 export interface ListTelemetryAlertsData {
   telemetryAlerts: ({
     id: UUIDString;
@@ -204,6 +238,20 @@ export interface ListVehiclesData {
     status: string;
     odometerKm?: number | null;
   } & Vehicle_Key)[];
+}
+
+export interface MarkPayablePaidData {
+  payable_updateMany: number;
+}
+
+export interface MarkPayablePaidVariables {
+  id: UUIDString;
+  paidAt: DateString;
+}
+
+export interface Payable_Key {
+  id: UUIDString;
+  __typename?: 'Payable_Key';
 }
 
 export interface TelemetryAlert_Key {
@@ -293,6 +341,30 @@ export const addFuelEntryRef: AddFuelEntryRef;
 export function addFuelEntry(vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
 export function addFuelEntry(dc: DataConnect, vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
 
+interface AddPayableRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddPayableVariables): MutationRef<AddPayableData, AddPayableVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddPayableVariables): MutationRef<AddPayableData, AddPayableVariables>;
+  operationName: string;
+}
+export const addPayableRef: AddPayableRef;
+
+export function addPayable(vars: AddPayableVariables): MutationPromise<AddPayableData, AddPayableVariables>;
+export function addPayable(dc: DataConnect, vars: AddPayableVariables): MutationPromise<AddPayableData, AddPayableVariables>;
+
+interface MarkPayablePaidRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkPayablePaidVariables): MutationRef<MarkPayablePaidData, MarkPayablePaidVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MarkPayablePaidVariables): MutationRef<MarkPayablePaidData, MarkPayablePaidVariables>;
+  operationName: string;
+}
+export const markPayablePaidRef: MarkPayablePaidRef;
+
+export function markPayablePaid(vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
+export function markPayablePaid(dc: DataConnect, vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
+
 interface ListVehiclesRef {
   /* Allow users to create refs without passing in DataConnect */
   (): QueryRef<ListVehiclesData, undefined>;
@@ -364,4 +436,16 @@ export const listTelemetryAlertsRef: ListTelemetryAlertsRef;
 
 export function listTelemetryAlerts(vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
 export function listTelemetryAlerts(dc: DataConnect, vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+
+interface ListPayablesRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars?: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
+  operationName: string;
+}
+export const listPayablesRef: ListPayablesRef;
+
+export function listPayables(vars?: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
+export function listPayables(dc: DataConnect, vars?: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
 

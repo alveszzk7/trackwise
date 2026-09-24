@@ -14,7 +14,7 @@ If a user is not using a supported framework, they can use the generated SDK dir
 Here's an example of how to use it with the first 5 operations:
 
 ```js
-import { addFinanceEntry, addTelemetryAlert, addVehicle, addDriver, addTrip, addFuelEntry, listVehicles, listDrivers, listFinanceEntries, listTrips } from '@firebasegen/default-connector';
+import { addFinanceEntry, addTelemetryAlert, addVehicle, addDriver, addTrip, addFuelEntry, addPayable, markPayablePaid, listVehicles, listDrivers } from '@firebasegen/default-connector';
 
 
 // Operation AddFinanceEntry:  For variables, look at type AddFinanceEntryVars in ../index.d.ts
@@ -35,17 +35,17 @@ const { data } = await AddTrip(dataConnect, addTripVars);
 // Operation AddFuelEntry:  For variables, look at type AddFuelEntryVars in ../index.d.ts
 const { data } = await AddFuelEntry(dataConnect, addFuelEntryVars);
 
+// Operation AddPayable:  For variables, look at type AddPayableVars in ../index.d.ts
+const { data } = await AddPayable(dataConnect, addPayableVars);
+
+// Operation MarkPayablePaid:  For variables, look at type MarkPayablePaidVars in ../index.d.ts
+const { data } = await MarkPayablePaid(dataConnect, markPayablePaidVars);
+
 // Operation ListVehicles: 
 const { data } = await ListVehicles(dataConnect);
 
 // Operation ListDrivers: 
 const { data } = await ListDrivers(dataConnect);
-
-// Operation ListFinanceEntries:  For variables, look at type ListFinanceEntriesVars in ../index.d.ts
-const { data } = await ListFinanceEntries(dataConnect, listFinanceEntriesVars);
-
-// Operation ListTrips:  For variables, look at type ListTripsVars in ../index.d.ts
-const { data } = await ListTrips(dataConnect, listTripsVars);
 
 
 ```

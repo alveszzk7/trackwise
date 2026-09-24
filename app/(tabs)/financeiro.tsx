@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { Card, SectionHeader, EmptyState } from '@/components/ui';
@@ -31,6 +32,7 @@ export default function Financeiro() {
   const { c } = useTheme();
   const ready = useReady();
   const { entries, dbRev } = useEntries();
+  const router = useRouter();
   const [sheet, setSheet] = useState<EntryKind | null>(null);
   const [period, setPeriod] = useState<Period>('6');
   const [filter, setFilter] = useState<Filter>('todas');
@@ -225,18 +227,23 @@ export default function Financeiro() {
         </Card>
 
         {/* Contas a pagar (mês) */}
-        <View style={{ paddingHorizontal: spacing.lg, marginTop: 18 }}>
+        <Pressable
+          onPress={() => router.push('/contas' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir contas a pagar e a receber"
+          style={({ pressed }) => [{ paddingHorizontal: spacing.lg, marginTop: 18 }, pressed && { opacity: 0.7 }]}
+        >
           <View style={[styles.forecast, { backgroundColor: c.amberSoft, borderColor: c.amber + '55' }]}>
             <View style={[styles.forecastIcon, { backgroundColor: c.amber }]}>
               <Ionicons name="calendar-outline" size={18} color="#3a2a00" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: '#9a6a00' }}>CONTAS A PAGAR · SETEMBRO</Text>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: '#9a6a00' }}>CONTAS A PAGAR E RECEBER</Text>
               <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text, marginTop: 1 }}>{financeKpis.toPayMonth}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={c.muted2} />
           </View>
-        </View>
+        </Pressable>
 
         {/* Despesas por categoria */}
         <SectionHeader title="Para onde vai o dinheiro" />

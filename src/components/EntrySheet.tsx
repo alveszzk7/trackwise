@@ -4,22 +4,46 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
-import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbFindVehicleIdByPlate } from '@/services/db';
+import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate } from '@/services/db';
 import { useEntries } from '@/context/EntriesContext';
 
-export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'hodometro' | 'veiculo';
+export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'conta' | 'hodometro' | 'veiculo';
 
 const TITLES: Record<EntryKind, string> = {
   receita: 'Nova receita',
   despesa: 'Nova despesa',
   viagem: 'Registrar viagem',
   abastecimento: 'Registrar abastecimento',
+  conta: 'Nova conta',
   hodometro: 'Registrar hodômetro',
   veiculo: 'Cadastrar veículo',
 };
 
 /** Data de hoje em ISO (YYYY-MM-DD), formato exigido pelo banco. */
 const todayISO = () => new Date().toISOString().slice(0, 10);
+
+/** "24/09/2026" -> "2026-09-24". Devolve null se a data for inválida. */
+export function parseBrDate(v?: string): string | null {
+  const m = (v || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return null;
+  const [, d, mo, y] = m;
+  const day = Number(d);
+  const month = Number(mo);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const iso = `${y}-${mo}-${d}`;
+  const dt = new Date(`${iso}T00:00:00`);
+  // rejeita datas que "viram" (ex.: 31/02)
+  if (Number.isNaN(dt.getTime()) || dt.getDate() !== day) return null;
+  return iso;
+}
+
+/** Máscara progressiva de data: 24092026 -> 24/09/2026 */
+const maskDate = (v: string) => {
+  const d = v.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+};
 
 const LAST_ODO = 418320;
 
@@ -28,6 +52,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
   const insets = useSafeAreaInsets();
   const { addEntry } = useEntries();
   const [type, setType] = useState<'receita' | 'despesa'>('receita');
+  const [payKind, setPayKind] = useState<'pagar' | 'receber'>('pagar');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -85,6 +110,11 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
       if (num(fields.liters) <= 0) e.liters = 'Informe os litros.';
       if (num(fields.fuelTotal) <= 0) e.fuelTotal = 'Informe o valor pago.';
     }
+    if (kind === 'conta') {
+      if (num(fields.amount) <= 0) e.amount = 'Informe um valor maior que zero.';
+      if (!(fields.description || '').trim()) e.description = 'Descreva a conta.';
+      if (!parseBrDate(fields.due)) e.due = 'Vencimento inválido. Use DD/MM/AAAA.';
+    }
     if (kind === 'hodometro') {
       if (num(fields.odo) <= LAST_ODO) e.odo = `Deve ser maior que o último registro (${LAST_ODO.toLocaleString('pt-BR')} km).`;
     }
@@ -138,6 +168,16 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
           station: fields.station || undefined,
           vehicleId: await dbFindVehicleIdByPlate(fields.vehicle),
         });
+      } else if (kind === 'conta') {
+        await dbAddPayable({
+          kind: payKind,
+          description: (fields.description || '').trim(),
+          counterparty: fields.counterparty || undefined,
+          category: fields.category || undefined,
+          amount: num(fields.amount) / 100,
+          dueDate: parseBrDate(fields.due)!,
+          vehicleId: await dbFindVehicleIdByPlate(fields.vehicle),
+        });
       }
       // TODO(P1): 'hodometro' ainda não tem entidade própria — hoje o hodômetro
       // é capturado junto do abastecimento (que é onde ele tem valor analítico).
@@ -148,6 +188,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
     const msg =
       kind === 'viagem' ? `Viagem salva ✓ · ${num(fields.kf) - num(fields.ki)} km`
       : kind === 'abastecimento' ? `Abastecimento salvo ✓ · ${dec(fields.liters).toLocaleString('pt-BR')} L`
+      : kind === 'conta' ? `Conta ${payKind === 'pagar' ? 'a pagar' : 'a receber'} salva ✓`
       : kind === 'hodometro' ? 'Hodômetro anotado'
       : kind === 'veiculo' ? 'Veículo cadastrado ✓'
       : `${effectiveType === 'receita' ? 'Receita' : 'Despesa'} salva ✓`;
@@ -204,6 +245,39 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
                   </View>
                 )}
               </View>
+            </>
+          )}
+
+          {kind === 'conta' && (
+            <>
+              <View style={styles.typeToggle}>
+                <TypeBtn label="↓ A pagar" active={payKind === 'pagar'} tone="out" onPress={() => setPayKind('pagar')} />
+                <TypeBtn label="↑ A receber" active={payKind === 'receber'} tone="in" onPress={() => setPayKind('receber')} />
+              </View>
+              <Field label="Valor (R$)" error={errors.amount}>
+                <MoneyInput value={fields.amount} onChange={(v) => set('amount', v)} error={!!errors.amount} />
+              </Field>
+              <Field label="Vencimento" error={errors.due}>
+                <Input
+                  keyboardType="numeric"
+                  value={fields.due}
+                  onChangeText={(v) => set('due', maskDate(v))}
+                  placeholder="DD/MM/AAAA"
+                  error={!!errors.due}
+                />
+              </Field>
+              <Field label="Descrição" error={errors.description}>
+                <Input value={fields.description} onChangeText={(v) => set('description', v)} placeholder="Parcela do financiamento" error={!!errors.description} />
+              </Field>
+              <Field label={payKind === 'pagar' ? 'Fornecedor (opcional)' : 'Cliente (opcional)'}>
+                <Input value={fields.counterparty} onChangeText={(v) => set('counterparty', v)} placeholder={payKind === 'pagar' ? 'Banco / Posto' : 'Transportadora X'} />
+              </Field>
+              <Field label="Categoria (opcional)">
+                <Input value={fields.category} onChangeText={(v) => set('category', v)} placeholder="Financiamento" />
+              </Field>
+              <Field label="Veículo (opcional)">
+                <Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" />
+              </Field>
             </>
           )}
 

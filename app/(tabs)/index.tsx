@@ -8,7 +8,8 @@ import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
 import { CashflowChart, CashPoint, Sparkline } from '@/components/Charts';
-import { forecastCashflow } from '@/services/projections';
+import { forecastCashflow, brl } from '@/services/projections';
+import { useFleetCosts } from '@/hooks/useFleetCosts';
 import { TruckIcon } from '@/components/TruckIcon';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
@@ -128,6 +129,7 @@ export default function Home() {
                     </View>
                   </View>
                 </Card>
+                <RealCostsCard />
               </>
             )}
 
@@ -302,6 +304,43 @@ function Segmented({ value, onChange }: { value: string; onChange: (v: any) => v
         );
       })}
     </View>
+  );
+}
+
+/**
+ * Custo por km REAL, apurado das viagens e abastecimentos.
+ * Só aparece quando existem dados — nunca exibe número estimado como se fosse real.
+ */
+function RealCostsCard() {
+  const { c } = useTheme();
+  const router = useRouter();
+  const { loading, costPerKm, kmPerL, trips } = useFleetCosts();
+
+  if (loading || trips === 0 || costPerKm <= 0) return null;
+
+  return (
+    <Pressable
+      onPress={() => router.push('/viagens' as any)}
+      accessibilityRole="button"
+      accessibilityLabel={`Custo real por km: ${brl(costPerKm)}. Abrir viagens`}
+      style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+    >
+      <Card style={{ marginHorizontal: spacing.lg, marginTop: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="speedometer-outline" size={22} color={c.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1, color: c.muted }}>
+            CUSTO REAL · {trips} VIAGEM(NS)
+          </Text>
+          <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text, marginTop: 1 }}>{brl(costPerKm)}/km</Text>
+          {kmPerL > 0 ? (
+            <Text style={{ fontSize: 11.5, color: c.muted }}>consumo {kmPerL.toFixed(1).replace('.', ',')} km/l</Text>
+          ) : null}
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={c.muted2} />
+      </Card>
+    </Pressable>
   );
 }
 

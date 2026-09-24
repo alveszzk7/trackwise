@@ -5,12 +5,18 @@
 # para aplicar o schema, e gere o SDK tipado com:
 #   firebase dataconnect:sdk:generate
 
+# ---------------------------------------------------------------------------
+# MULTI-TENANT: `ownerUid` é preenchido PELO SERVIDOR com o uid do usuário
+# autenticado (@default(expr: "auth.uid")) — o cliente não consegue forjar.
+# As consultas filtram por ele, então um usuário nunca enxerga dado de outro.
+# ---------------------------------------------------------------------------
 type Vehicle @table {
   plate: String! @unique
   model: String!
   year: String
   status: String! # on | off | mn
   odometerKm: Float
+  ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -19,6 +25,7 @@ type Driver @table {
   initials: String
   score: Int # 0..100
   vehicle: Vehicle # relação -> gera driver.vehicle
+  ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -29,6 +36,7 @@ type FinanceEntry @table(name: "finance_entry") {
   date: Date!
   vehicle: Vehicle
   note: String
+  ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -37,7 +45,23 @@ type TelemetryAlert @table(name: "telemetry_alert") {
   title: String!
   description: String
   vehicle: Vehicle
+  ownerUid: String @default(expr: "auth.uid")
   at: Timestamp! @default(expr: "request.time")
+}
+
+# Contas a pagar e a receber: vencimento, baixa e inadimplência —
+# o que o mercado trata como básico e faltava no app.
+type Payable @table(name: "payable") {
+  kind: String! # pagar | receber
+  description: String!
+  counterparty: String # fornecedor ou cliente
+  category: String
+  amount: Float!
+  dueDate: Date!
+  paidAt: Date # nulo = em aberto
+  vehicle: Vehicle
+  ownerUid: String @default(expr: "auth.uid")
+  createdAt: Timestamp! @default(expr: "request.time")
 }
 
 # ---------------------------------------------------------------------------
@@ -58,6 +82,7 @@ type Trip @table(name: "trip") {
   otherCost: Float # diárias, descarga, taxas
   vehicle: Vehicle
   driver: Driver
+  ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -72,5 +97,6 @@ type FuelEntry @table(name: "fuel_entry") {
   station: String
   vehicle: Vehicle
   trip: Trip # opcional: amarra o abastecimento a uma viagem
+  ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }

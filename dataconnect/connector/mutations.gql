@@ -99,6 +99,37 @@ mutation AddFuelEntry(
   )
 }
 
+mutation AddPayable(
+  $kind: String!
+  $description: String!
+  $counterparty: String
+  $category: String
+  $amount: Float!
+  $dueDate: Date!
+  $vehicleId: UUID
+) @auth(level: USER) {
+  payable_insert(
+    data: {
+      kind: $kind
+      description: $description
+      counterparty: $counterparty
+      category: $category
+      amount: $amount
+      dueDate: $dueDate
+      vehicleId: $vehicleId
+    }
+  )
+}
+
+# Baixa da conta. Usa updateMany com filtro de dono para garantir que ninguém
+# consiga quitar (ou mexer em) a conta de outro usuário passando um id qualquer.
+mutation MarkPayablePaid($id: UUID!, $paidAt: Date!) @auth(level: USER) {
+  payable_updateMany(
+    where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } }
+    data: { paidAt: $paidAt }
+  )
+}
+
 # NOTA DE SEGURANÇA: a mutation "ClearAll" (apagava todas as tabelas) foi REMOVIDA.
 # Ela estava exposta com @auth(level: USER), ou seja, qualquer usuário autenticado
 # podia zerar o banco inteiro. Operações destrutivas em massa não devem viver no

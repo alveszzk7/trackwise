@@ -14,6 +14,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListTrips*](#listtrips)
   - [*ListFuelEntries*](#listfuelentries)
   - [*ListTelemetryAlerts*](#listtelemetryalerts)
+  - [*ListPayables*](#listpayables)
 - [**Mutations**](#mutations)
   - [*AddFinanceEntry*](#addfinanceentry)
   - [*AddTelemetryAlert*](#addtelemetryalert)
@@ -21,6 +22,8 @@ This README will guide you through the process of using the generated JavaScript
   - [*AddDriver*](#adddriver)
   - [*AddTrip*](#addtrip)
   - [*AddFuelEntry*](#addfuelentry)
+  - [*AddPayable*](#addpayable)
+  - [*MarkPayablePaid*](#markpayablepaid)
 
 # Accessing the connector
 A connector is a collection of Queries and Mutations. One SDK is generated for each connector - this SDK is generated for the connector `default`. You can find more information about connectors in the [Data Connect documentation](https://firebase.google.com/docs/data-connect#how-does).
@@ -758,6 +761,131 @@ console.log(data.telemetryAlerts);
 executeQuery(ref).then((response) => {
   const data = response.data;
   console.log(data.telemetryAlerts);
+});
+```
+
+## ListPayables
+You can execute the `ListPayables` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+listPayables(vars?: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
+
+interface ListPayablesRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
+}
+export const listPayablesRef: ListPayablesRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+listPayables(dc: DataConnect, vars?: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
+
+interface ListPayablesRef {
+  ...
+  (dc: DataConnect, vars?: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
+}
+export const listPayablesRef: ListPayablesRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the listPayablesRef:
+```typescript
+const name = listPayablesRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `ListPayables` query has an optional argument of type `ListPayablesVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface ListPayablesVariables {
+  limit?: number | null;
+}
+```
+### Return Type
+Recall that executing the `ListPayables` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `ListPayablesData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface ListPayablesData {
+  payables: ({
+    id: UUIDString;
+    kind: string;
+    description: string;
+    counterparty?: string | null;
+    category?: string | null;
+    amount: number;
+    dueDate: DateString;
+    paidAt?: DateString | null;
+    vehicle?: {
+      plate: string;
+    };
+  } & Payable_Key)[];
+}
+```
+### Using `ListPayables`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, listPayables, ListPayablesVariables } from '@firebasegen/default-connector';
+
+// The `ListPayables` query has an optional argument of type `ListPayablesVariables`:
+const listPayablesVars: ListPayablesVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listPayables()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await listPayables(listPayablesVars);
+// Variables can be defined inline as well.
+const { data } = await listPayables({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListPayablesVariables` argument.
+const { data } = await listPayables();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await listPayables(dataConnect, listPayablesVars);
+
+console.log(data.payables);
+
+// Or, you can use the `Promise` API.
+listPayables(listPayablesVars).then((response) => {
+  const data = response.data;
+  console.log(data.payables);
+});
+```
+
+### Using `ListPayables`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, listPayablesRef, ListPayablesVariables } from '@firebasegen/default-connector';
+
+// The `ListPayables` query has an optional argument of type `ListPayablesVariables`:
+const listPayablesVars: ListPayablesVariables = {
+  limit: ..., // optional
+};
+
+// Call the `listPayablesRef()` function to get a reference to the query.
+const ref = listPayablesRef(listPayablesVars);
+// Variables can be defined inline as well.
+const ref = listPayablesRef({ limit: ..., });
+// Since all variables are optional for this query, you can omit the `ListPayablesVariables` argument.
+const ref = listPayablesRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = listPayablesRef(dataConnect, listPayablesVars);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.payables);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.payables);
 });
 ```
 
@@ -1526,6 +1654,245 @@ console.log(data.fuelEntry_insert);
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.fuelEntry_insert);
+});
+```
+
+## AddPayable
+You can execute the `AddPayable` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+addPayable(vars: AddPayableVariables): MutationPromise<AddPayableData, AddPayableVariables>;
+
+interface AddPayableRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddPayableVariables): MutationRef<AddPayableData, AddPayableVariables>;
+}
+export const addPayableRef: AddPayableRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+addPayable(dc: DataConnect, vars: AddPayableVariables): MutationPromise<AddPayableData, AddPayableVariables>;
+
+interface AddPayableRef {
+  ...
+  (dc: DataConnect, vars: AddPayableVariables): MutationRef<AddPayableData, AddPayableVariables>;
+}
+export const addPayableRef: AddPayableRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the addPayableRef:
+```typescript
+const name = addPayableRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `AddPayable` mutation requires an argument of type `AddPayableVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface AddPayableVariables {
+  kind: string;
+  description: string;
+  counterparty?: string | null;
+  category?: string | null;
+  amount: number;
+  dueDate: DateString;
+  vehicleId?: UUIDString | null;
+}
+```
+### Return Type
+Recall that executing the `AddPayable` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `AddPayableData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface AddPayableData {
+  payable_insert: Payable_Key;
+}
+```
+### Using `AddPayable`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, addPayable, AddPayableVariables } from '@firebasegen/default-connector';
+
+// The `AddPayable` mutation requires an argument of type `AddPayableVariables`:
+const addPayableVars: AddPayableVariables = {
+  kind: ..., 
+  description: ..., 
+  counterparty: ..., // optional
+  category: ..., // optional
+  amount: ..., 
+  dueDate: ..., 
+  vehicleId: ..., // optional
+};
+
+// Call the `addPayable()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await addPayable(addPayableVars);
+// Variables can be defined inline as well.
+const { data } = await addPayable({ kind: ..., description: ..., counterparty: ..., category: ..., amount: ..., dueDate: ..., vehicleId: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await addPayable(dataConnect, addPayableVars);
+
+console.log(data.payable_insert);
+
+// Or, you can use the `Promise` API.
+addPayable(addPayableVars).then((response) => {
+  const data = response.data;
+  console.log(data.payable_insert);
+});
+```
+
+### Using `AddPayable`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, addPayableRef, AddPayableVariables } from '@firebasegen/default-connector';
+
+// The `AddPayable` mutation requires an argument of type `AddPayableVariables`:
+const addPayableVars: AddPayableVariables = {
+  kind: ..., 
+  description: ..., 
+  counterparty: ..., // optional
+  category: ..., // optional
+  amount: ..., 
+  dueDate: ..., 
+  vehicleId: ..., // optional
+};
+
+// Call the `addPayableRef()` function to get a reference to the mutation.
+const ref = addPayableRef(addPayableVars);
+// Variables can be defined inline as well.
+const ref = addPayableRef({ kind: ..., description: ..., counterparty: ..., category: ..., amount: ..., dueDate: ..., vehicleId: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = addPayableRef(dataConnect, addPayableVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.payable_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.payable_insert);
+});
+```
+
+## MarkPayablePaid
+You can execute the `MarkPayablePaid` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+markPayablePaid(vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
+
+interface MarkPayablePaidRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkPayablePaidVariables): MutationRef<MarkPayablePaidData, MarkPayablePaidVariables>;
+}
+export const markPayablePaidRef: MarkPayablePaidRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+markPayablePaid(dc: DataConnect, vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
+
+interface MarkPayablePaidRef {
+  ...
+  (dc: DataConnect, vars: MarkPayablePaidVariables): MutationRef<MarkPayablePaidData, MarkPayablePaidVariables>;
+}
+export const markPayablePaidRef: MarkPayablePaidRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the markPayablePaidRef:
+```typescript
+const name = markPayablePaidRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `MarkPayablePaid` mutation requires an argument of type `MarkPayablePaidVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface MarkPayablePaidVariables {
+  id: UUIDString;
+  paidAt: DateString;
+}
+```
+### Return Type
+Recall that executing the `MarkPayablePaid` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `MarkPayablePaidData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface MarkPayablePaidData {
+  payable_updateMany: number;
+}
+```
+### Using `MarkPayablePaid`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, markPayablePaid, MarkPayablePaidVariables } from '@firebasegen/default-connector';
+
+// The `MarkPayablePaid` mutation requires an argument of type `MarkPayablePaidVariables`:
+const markPayablePaidVars: MarkPayablePaidVariables = {
+  id: ..., 
+  paidAt: ..., 
+};
+
+// Call the `markPayablePaid()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await markPayablePaid(markPayablePaidVars);
+// Variables can be defined inline as well.
+const { data } = await markPayablePaid({ id: ..., paidAt: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await markPayablePaid(dataConnect, markPayablePaidVars);
+
+console.log(data.payable_updateMany);
+
+// Or, you can use the `Promise` API.
+markPayablePaid(markPayablePaidVars).then((response) => {
+  const data = response.data;
+  console.log(data.payable_updateMany);
+});
+```
+
+### Using `MarkPayablePaid`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, markPayablePaidRef, MarkPayablePaidVariables } from '@firebasegen/default-connector';
+
+// The `MarkPayablePaid` mutation requires an argument of type `MarkPayablePaidVariables`:
+const markPayablePaidVars: MarkPayablePaidVariables = {
+  id: ..., 
+  paidAt: ..., 
+};
+
+// Call the `markPayablePaidRef()` function to get a reference to the mutation.
+const ref = markPayablePaidRef(markPayablePaidVars);
+// Variables can be defined inline as well.
+const ref = markPayablePaidRef({ id: ..., paidAt: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = markPayablePaidRef(dataConnect, markPayablePaidVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.payable_updateMany);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.payable_updateMany);
 });
 ```
 

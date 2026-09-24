@@ -4,8 +4,11 @@ import {
   kmPerLiter,
   fleetCostPerKm,
   tripsSummary,
+  payableStatus,
+  payablesSummary,
   type TripLike,
   type FuelLike,
+  type PayableLike,
 } from '../fleetMetrics';
 
 describe('tripMargin', () => {
@@ -174,5 +177,45 @@ describe('fleetCostPerKm e tripsSummary', () => {
     expect(s.trips).toBe(0);
     expect(s.costPerKm).toBe(0);
     expect(s.marginPct).toBe(0);
+  });
+});
+
+describe('contas a pagar / receber', () => {
+  const HOJE = '2026-09-24';
+
+  it('classifica pago, vencida, vence hoje e a vencer', () => {
+    expect(payableStatus({ kind: 'pagar', amount: 100, dueDate: '2026-09-01', paidAt: '2026-09-02' }, HOJE)).toBe('pago');
+    expect(payableStatus({ kind: 'pagar', amount: 100, dueDate: '2026-09-23' }, HOJE)).toBe('vencida');
+    expect(payableStatus({ kind: 'pagar', amount: 100, dueDate: HOJE }, HOJE)).toBe('vence-hoje');
+    expect(payableStatus({ kind: 'pagar', amount: 100, dueDate: '2026-10-05' }, HOJE)).toBe('a-vencer');
+  });
+
+  it('conta vencida continua vencida mesmo com data antiga, mas paga não', () => {
+    const antiga: PayableLike = { kind: 'pagar', amount: 500, dueDate: '2020-01-01' };
+    expect(payableStatus(antiga, HOJE)).toBe('vencida');
+    expect(payableStatus({ ...antiga, paidAt: '2020-01-05' }, HOJE)).toBe('pago');
+  });
+
+  it('consolida saldo previsto, em aberto e vencidos (ignorando as pagas)', () => {
+    const list: PayableLike[] = [
+      { kind: 'receber', amount: 8000, dueDate: '2026-10-01' },
+      { kind: 'pagar', amount: 3000, dueDate: '2026-09-30' },
+      { kind: 'pagar', amount: 1200, dueDate: '2026-09-20' }, // vencida
+      { kind: 'pagar', amount: 900, dueDate: '2026-09-10', paidAt: '2026-09-11' }, // paga: fora
+    ];
+
+    const s = payablesSummary(list, HOJE);
+
+    expect(s.open).toBe(3);
+    expect(s.toReceive).toBe(8000);
+    expect(s.toPay).toBe(4200);
+    expect(s.net).toBe(3800); // saldo previsto
+    expect(s.overdue).toBe(1200);
+    expect(s.overdueCount).toBe(1);
+  });
+
+  it('lista vazia devolve zeros', () => {
+    const s = payablesSummary([], HOJE);
+    expect(s).toEqual({ open: 0, toPay: 0, toReceive: 0, net: 0, overdue: 0, overdueCount: 0 });
   });
 });

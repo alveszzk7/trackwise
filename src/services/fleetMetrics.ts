@@ -139,6 +139,51 @@ export function fleetCostPerKm(trips: TripLike[], fuelCostPerKmFallback = 0): nu
   return div(cost, km);
 }
 
+// ---------------------------------------------------------------------------
+// Contas a pagar / a receber
+// ---------------------------------------------------------------------------
+
+export type PayableLike = {
+  kind: string; // 'pagar' | 'receber'
+  amount: number;
+  /** ISO YYYY-MM-DD (comparação lexicográfica é segura nesse formato). */
+  dueDate: string;
+  paidAt?: string | null;
+};
+
+export type PayableStatus = 'pago' | 'vencida' | 'vence-hoje' | 'a-vencer';
+
+/** `todayISO` é parâmetro (e não Date.now()) para a função ser determinística. */
+export function payableStatus(p: PayableLike, todayISO: string): PayableStatus {
+  if (p.paidAt) return 'pago';
+  if (p.dueDate < todayISO) return 'vencida';
+  if (p.dueDate === todayISO) return 'vence-hoje';
+  return 'a-vencer';
+}
+
+/** Consolida o que está em aberto, vencido e o saldo previsto. */
+export function payablesSummary(list: PayableLike[], todayISO: string) {
+  let open = 0;
+  let toPay = 0;
+  let toReceive = 0;
+  let overdue = 0;
+  let overdueCount = 0;
+
+  for (const p of list) {
+    if (payableStatus(p, todayISO) === 'pago') continue;
+    open++;
+    const amt = n(p.amount);
+    if (p.kind === 'receber') toReceive += amt;
+    else toPay += amt;
+    if (payableStatus(p, todayISO) === 'vencida') {
+      overdue += amt;
+      overdueCount++;
+    }
+  }
+
+  return { open, toPay, toReceive, net: toReceive - toPay, overdue, overdueCount };
+}
+
 /** Totais consolidados de um conjunto de viagens. */
 export function tripsSummary(trips: TripLike[], fuelCostPerKmFallback = 0) {
   const margins = trips.map((t) => tripMargin(t, fuelCostPerKmFallback));

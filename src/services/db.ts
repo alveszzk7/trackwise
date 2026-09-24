@@ -7,6 +7,9 @@ import {
   listTelemetryAlerts,
   listTrips,
   listFuelEntries,
+  listPayables,
+  addPayable,
+  markPayablePaid,
   addFinanceEntry,
   addTelemetryAlert,
   addVehicle,
@@ -18,6 +21,8 @@ import {
   type ListTelemetryAlertsData,
   type ListTripsData,
   type ListFuelEntriesData,
+  type ListPayablesData,
+  type AddPayableVariables,
   type AddFinanceEntryVariables,
   type AddTelemetryAlertVariables,
   type AddVehicleVariables,
@@ -34,6 +39,7 @@ export type DbFinanceEntry = ListFinanceEntriesData['financeEntries'][number];
 export type DbAlert = ListTelemetryAlertsData['telemetryAlerts'][number];
 export type DbTrip = ListTripsData['trips'][number];
 export type DbFuelEntry = ListFuelEntriesData['fuelEntries'][number];
+export type DbPayable = ListPayablesData['payables'][number];
 
 /** Lista os veículos do Data Connect. */
 export async function dbListVehicles(): Promise<DbVehicle[]> {
@@ -114,4 +120,22 @@ export async function dbAddTrip(vars: AddTripVariables) {
 export async function dbAddFuelEntry(vars: AddFuelEntryVariables) {
   const res = await addFuelEntry(vars);
   return res.data.fuelEntry_insert;
+}
+
+/** Lista contas a pagar/receber, das mais próximas do vencimento em diante. */
+export async function dbListPayables(limit = 100): Promise<DbPayable[]> {
+  const res = await listPayables({ limit });
+  return res.data.payables;
+}
+
+/** Cria uma conta a pagar ou a receber. */
+export async function dbAddPayable(vars: AddPayableVariables) {
+  const res = await addPayable(vars);
+  return res.data.payable_insert;
+}
+
+/** Dá baixa na conta (quitada). O servidor só atualiza se a conta for sua. */
+export async function dbMarkPayablePaid(id: string, paidAt: string) {
+  const res = await markPayablePaid({ id, paidAt });
+  return res.data.payable_updateMany;
 }
