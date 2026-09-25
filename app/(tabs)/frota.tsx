@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
@@ -10,6 +11,8 @@ import { SkeletonList } from '@/components/Skeleton';
 import { EntrySheet } from '@/components/EntrySheet';
 import { useReady } from '@/hooks/useReady';
 import { vehicles, VehicleStatus } from '@/data/mock';
+
+const MGMT_KEY = '@trackwise/frotaMgmtLayout';
 
 const FILTERS: { label: string; match: VehicleStatus | 'all' }[] = [
   { label: 'Todos', match: 'all' },
@@ -23,6 +26,17 @@ export default function Frota() {
   const [filter, setFilter] = useState<VehicleStatus | 'all'>('all');
   const [sheet, setSheet] = useState(false);
   const ready = useReady();
+
+  // Layout dos atalhos de gestão: 'faixa' (horizontal, novo) ou 'grade' (2x2, antigo).
+  const [mgmtLayout, setMgmtLayout] = useState<'faixa' | 'grade'>('faixa');
+  useEffect(() => {
+    AsyncStorage.getItem(MGMT_KEY).then((v) => { if (v === 'grade' || v === 'faixa') setMgmtLayout(v); }).catch(() => {});
+  }, []);
+  const toggleMgmt = () => {
+    const next = mgmtLayout === 'faixa' ? 'grade' : 'faixa';
+    setMgmtLayout(next);
+    AsyncStorage.setItem(MGMT_KEY, next).catch(() => {});
+  };
 
   const list = useMemo(() => (filter === 'all' ? vehicles : vehicles.filter((v) => v.status === filter)), [filter]);
   // Subtítulo derivado dos dados reais — antes era um texto fixo ("22 veículos ·
@@ -56,18 +70,32 @@ export default function Frota() {
           </View>
         </View>
 
-        {/* Atalhos de gestão — faixa horizontal deslizável (só admin/gestor) */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginTop: 10 }}
-          contentContainerStyle={{ gap: 10, paddingHorizontal: spacing.lg }}
-        >
-          <MgmtTile icon="cash" label="Rentabilidade" onPress={() => router.push('/rentabilidade' as any)} />
-          <MgmtTile icon="construct" label="Manutenção" onPress={() => router.push('/manutencao' as any)} />
-          <MgmtTile icon="ribbon" label="Avaliação" onPress={() => router.push('/avaliacao' as any)} />
-          <MgmtTile icon="document-text" label="Documentos" onPress={() => router.push('/documentos' as any)} />
-        </ScrollView>
+        {/* Atalhos de gestão (só admin/gestor têm acesso a esta aba) */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, marginTop: 12 }}>
+          <Text style={{ flex: 1, fontSize: 11, letterSpacing: 1, color: c.muted2, fontFamily: font.bodyBold }}>GESTÃO</Text>
+          <Pressable onPress={toggleMgmt} hitSlop={8} accessibilityRole="button"
+            accessibilityLabel={`Alternar layout dos atalhos para ${mgmtLayout === 'faixa' ? 'grade' : 'faixa'}`}
+            style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 5 }, pressed && { opacity: 0.6 }]}>
+            <Ionicons name={mgmtLayout === 'faixa' ? 'grid-outline' : 'swap-horizontal'} size={14} color={c.muted} />
+            <Text style={{ fontSize: 11, color: c.muted, fontFamily: font.bodyBold }}>{mgmtLayout === 'faixa' ? 'Grade' : 'Faixa'}</Text>
+          </Pressable>
+        </View>
+
+        {mgmtLayout === 'faixa' ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 10, paddingHorizontal: spacing.lg }}>
+            <MgmtTile icon="cash" label="Rentabilidade" wide onPress={() => router.push('/rentabilidade' as any)} />
+            <MgmtTile icon="construct" label="Manutenção" wide onPress={() => router.push('/manutencao' as any)} />
+            <MgmtTile icon="ribbon" label="Avaliação" wide onPress={() => router.push('/avaliacao' as any)} />
+            <MgmtTile icon="document-text" label="Documentos" wide onPress={() => router.push('/documentos' as any)} />
+          </ScrollView>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: spacing.lg, marginTop: 8 }}>
+            <MgmtTile icon="cash" label="Rentabilidade" onPress={() => router.push('/rentabilidade' as any)} />
+            <MgmtTile icon="construct" label="Manutenção" onPress={() => router.push('/manutencao' as any)} />
+            <MgmtTile icon="ribbon" label="Avaliação" onPress={() => router.push('/avaliacao' as any)} />
+            <MgmtTile icon="document-text" label="Documentos" onPress={() => router.push('/documentos' as any)} />
+          </View>
+        )}
 
         {!ready ? (
           <View style={{ marginHorizontal: spacing.lg, marginTop: 14 }}><SkeletonList rows={5} /></View>
@@ -122,11 +150,11 @@ export default function Frota() {
   );
 }
 
-function MgmtTile({ icon, label, onPress }: { icon: any; label: string; onPress: () => void }) {
+function MgmtTile({ icon, label, onPress, wide }: { icon: any; label: string; onPress: () => void; wide?: boolean }) {
   const { c } = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => [styles.mgmtTile, { backgroundColor: c.surface, borderColor: c.line }, pressed && { opacity: 0.75 }]}>
+      style={({ pressed }) => [styles.mgmtTile, wide ? { width: 104 } : { flexBasis: '47%', flexGrow: 1 }, { backgroundColor: c.surface, borderColor: c.line }, pressed && { opacity: 0.75 }]}>
       <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={icon} size={19} color={c.primary} />
       </View>
@@ -138,7 +166,7 @@ function MgmtTile({ icon, label, onPress }: { icon: any; label: string; onPress:
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: 6 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
-  mgmtTile: { width: 104, borderWidth: 1, borderRadius: 16, paddingVertical: 13, alignItems: 'center', gap: 8 },
+  mgmtTile: { borderWidth: 1, borderRadius: 16, paddingVertical: 13, alignItems: 'center', gap: 8 },
   row: { paddingVertical: 13, paddingHorizontal: 16, gap: 9 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

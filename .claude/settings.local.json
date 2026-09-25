@@ -122,7 +122,8 @@
       "PowerShell($dest = \"$env:USERPROFILE\\\\Downloads\\\\trackwise-1.1.0.apk\"; Invoke-WebRequest -Uri \"https://expo.dev/artifacts/eas/WpprogDC-ik1p4tsql3ahX7Nrn4uB0dLUCd9TcZ3L7w.apk\" -OutFile $dest; if \\(Test-Path $dest\\) { $mb = [math]::Round\\(\\(Get-Item $dest\\).Length/1MB,1\\); Write-Output \"Baixado: $dest \\($mb MB\\)\" } else { Write-Output \"Falha no download\" })",
       "mcp__visualize__read_me",
       "mcp__visualize__show_widget",
-      "Bash(npx --yes eas-cli update --branch preview --environment preview --message \"frota: atalhos em faixa horizontal\" --non-interactive)"
+      "Bash(npx --yes eas-cli update --branch preview --environment preview --message \"frota: atalhos em faixa horizontal\" --non-interactive)",
+      "Bash(npx --yes eas-cli update --branch preview --environment preview --message \"frota: alternador faixa/grade\" --non-interactive)"
     ]
   }
 }
