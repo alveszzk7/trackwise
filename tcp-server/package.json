@@ -1,0 +1,14 @@
+{
+  "name": "trackwise-tcp-server",
+  "description": "Servidor TCP (protocolo GT06/Hinova) que recebe as posições do HE-214W e grava no Trackwise",
+  "version": "1.0.0",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node gt06.test.js"
+  },
+  "private": true
+}
