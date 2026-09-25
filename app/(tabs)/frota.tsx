@@ -56,6 +56,19 @@ export default function Frota() {
           </View>
         </View>
 
+        {/* Avaliação de motoristas (só admin/gestor têm acesso a esta aba) */}
+        <Pressable
+          onPress={() => router.push('/avaliacao' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Avaliação de motoristas"
+          accessibilityHint="Abre a nota e o ranking dos motoristas"
+          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg }, pressed && { opacity: 0.75 }]}
+        >
+          <Ionicons name="ribbon" size={17} color={c.primary} />
+          <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Avaliação de motoristas</Text>
+          <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
+        </Pressable>
+
         {!ready ? (
           <View style={{ marginHorizontal: spacing.lg, marginTop: 14 }}><SkeletonList rows={5} /></View>
         ) : list.length === 0 ? (
@@ -112,6 +125,7 @@ export default function Frota() {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: 6 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
+  evalBtn: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 14, marginTop: 12 },
   row: { paddingVertical: 13, paddingHorizontal: 16, gap: 9 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
