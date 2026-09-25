@@ -139,6 +139,28 @@ mutation SetVehicleDevice($id: UUID!, $deviceId: String) @auth(level: USER) {
   )
 }
 
+# Ingestão de posição vinda do rastreador de HARDWARE, via webhook da
+# plataforma (repassado pelo Cloudflare Worker). Casa a posição ao veículo
+# pelo IMEI (deviceId).
+#
+# @auth(level: PUBLIC): sem plano Blaze não há Cloud Function para autenticar
+# como admin, então esta operação é chamada com a API key pública. O segredo do
+# webhook (INGEST_TOKEN) é conferido no Worker, mas quem souber o IMEI e a API
+# key poderia, em tese, forjar uma posição. Risco baixo para 1 caminhão; ao
+# migrar para Blaze, troca-se por ingestão autenticada por conta de serviço.
+mutation IngestByDevice(
+  $imei: String!
+  $lat: Float!
+  $lng: Float!
+  $speedKmh: Float
+  $at: Timestamp!
+) @auth(level: PUBLIC) {
+  vehicle_updateMany(
+    where: { deviceId: { eq: $imei } }
+    data: { lastLat: $lat, lastLng: $lng, lastSpeedKmh: $speedKmh, lastSeenAt: $at }
+  )
+}
+
 # Atualiza a última posição do veículo (modo motorista: GPS do celular).
 # updateMany + filtro de dono: ninguém move o pino do veículo de outro usuário.
 mutation UpdateVehiclePosition(

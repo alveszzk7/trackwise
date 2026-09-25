@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { Card, SectionHeader, ScreenHeader, EmptyState } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
-import { dbEnabled, dbListVehicles, type DbVehicle } from '@/services/db';
+import { dbEnabled, dbListVehicles, dbSetVehicleDevice, type DbVehicle } from '@/services/db';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
 
 /** ISO -> "há X s / min". */
@@ -26,15 +26,37 @@ export default function Rastrear() {
   const { status, last, sent, start, stop } = useLocationTracking();
   const tracking = status === 'tracking';
 
+  // Vínculo do rastreador de hardware (IMEI) por veículo.
+  const [imei, setImei] = useState<Record<string, string>>({});
+  const [savingImei, setSavingImei] = useState<string | null>(null);
+
   useEffect(() => {
     if (!dbEnabled) { setVehicles([]); setLoading(false); return; }
     let alive = true;
     dbListVehicles()
-      .then((vs) => { if (alive) { setVehicles(vs); if (vs.length === 1) setPicked(vs[0].id); } })
+      .then((vs) => {
+        if (!alive) return;
+        setVehicles(vs);
+        if (vs.length === 1) setPicked(vs[0].id);
+        setImei(Object.fromEntries(vs.map((v) => [v.id, v.deviceId ?? ''])));
+      })
       .catch(() => { if (alive) setVehicles([]); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
+
+  const saveImei = useCallback(async (id: string) => {
+    setSavingImei(id);
+    try {
+      const val = (imei[id] ?? '').trim();
+      await dbSetVehicleDevice(id, val || null);
+      setVehicles((prev) => prev?.map((v) => (v.id === id ? { ...v, deviceId: val || null } : v)) ?? prev);
+    } catch {
+      /* offline: mantém o rascunho, usuário tenta de novo */
+    } finally {
+      setSavingImei(null);
+    }
+  }, [imei]);
 
   const toggle = useCallback(() => {
     if (tracking) { stop(); return; }
@@ -174,6 +196,52 @@ export default function Rastrear() {
                 </Text>
               </Card>
             ) : null}
+
+            {/* Rastreador de hardware: vincula o IMEI ao caminhão */}
+            <SectionHeader title="Rastreador de hardware (IMEI)" />
+            <Card style={{ marginHorizontal: spacing.lg, padding: 14, gap: 4 }}>
+              <Text style={{ fontSize: 12, color: c.muted, lineHeight: 18, marginBottom: 6 }}>
+                Se o caminhão tem um rastreador (ex.: HE-214W), coloque o IMEI dele aqui. É assim que a
+                posição enviada pela plataforma encontra o caminhão certo no mapa.
+              </Text>
+              {list.map((v, i) => (
+                <View key={v.id} style={[{ paddingTop: 12 }, i > 0 && { borderTopColor: c.line, borderTopWidth: 1, marginTop: 6 }]}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text, marginBottom: 6 }}>{v.plate}</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <TextInput
+                      value={imei[v.id] ?? ''}
+                      onChangeText={(t) => setImei((m) => ({ ...m, [v.id]: t }))}
+                      placeholder="IMEI do rastreador"
+                      placeholderTextColor={c.muted2}
+                      keyboardType="number-pad"
+                      accessibilityLabel={`IMEI do rastreador do ${v.plate}`}
+                      style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]}
+                    />
+                    <Pressable
+                      onPress={() => saveImei(v.id)}
+                      disabled={savingImei === v.id || (imei[v.id] ?? '') === (v.deviceId ?? '')}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Salvar IMEI do ${v.plate}`}
+                      style={({ pressed }) => [
+                        styles.saveBtn,
+                        { backgroundColor: c.primary },
+                        (savingImei === v.id || (imei[v.id] ?? '') === (v.deviceId ?? '')) && { opacity: 0.4 },
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      {savingImei === v.id ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12.5 }}>Salvar</Text>
+                      )}
+                    </Pressable>
+                  </View>
+                  {v.deviceId ? (
+                    <Text style={{ fontSize: 10.5, color: c.good, marginTop: 5 }}>✓ rastreador vinculado</Text>
+                  ) : null}
+                </View>
+              ))}
+            </Card>
           </>
         )}
       </ResponsiveScroll>
@@ -195,4 +263,6 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 14 },
   iconBtn: { width: 34, height: 34, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, height: 42, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, fontSize: 13.5 },
+  saveBtn: { height: 42, minWidth: 72, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });
