@@ -95,6 +95,36 @@ type Trip @table(name: "trip") {
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
+# ---------------------------------------------------------------------------
+# MANUTENÇÃO PREVENTIVA
+# Plano = a regra (troca de óleo a cada 10.000 km ou 6 meses, etc.).
+# Ordem = o registro do serviço feito (zera a contagem até o próximo).
+# O status (em dia / próximo / vencido) é calculado comparando a última ordem
+# com o hodômetro atual e a data de hoje.
+# ---------------------------------------------------------------------------
+type MaintenancePlan @table(name: "maintenance_plan") {
+  vehicle: Vehicle
+  type: String! # oleo | pneu | revisao | freio | filtro | correia | outro
+  label: String # descrição livre (opcional)
+  intervalKm: Float # a cada X km (nulo/0 = não usa km)
+  intervalDays: Int # a cada X dias (nulo/0 = não usa data)
+  active: Boolean
+  ownerUid: String @default(expr: "auth.uid")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type MaintenanceOrder @table(name: "maintenance_order") {
+  vehicle: Vehicle
+  type: String! # casa com o type do plano
+  date: Date!
+  odometerKm: Float # hodômetro no momento do serviço
+  cost: Float
+  provider: String # oficina/fornecedor
+  notes: String
+  ownerUid: String @default(expr: "auth.uid")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
 # Abastecimento: diesel é 30-40% do custo operacional. Sem isso não há
 # consumo real (km/l) nem detecção de desvio.
 type FuelEntry @table(name: "fuel_entry") {

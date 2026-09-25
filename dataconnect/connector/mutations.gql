@@ -130,6 +130,37 @@ mutation MarkPayablePaid($id: UUID!, $paidAt: Date!) @auth(level: USER) {
   )
 }
 
+mutation AddMaintenancePlan(
+  $vehicleId: UUID
+  $type: String!
+  $label: String
+  $intervalKm: Float
+  $intervalDays: Int
+) @auth(level: USER) {
+  maintenancePlan_insert(
+    data: { vehicleId: $vehicleId, type: $type, label: $label, intervalKm: $intervalKm, intervalDays: $intervalDays, active: true }
+  )
+}
+
+mutation AddMaintenanceOrder(
+  $vehicleId: UUID
+  $type: String!
+  $date: Date!
+  $odometerKm: Float
+  $cost: Float
+  $provider: String
+  $notes: String
+) @auth(level: USER) {
+  maintenanceOrder_insert(
+    data: { vehicleId: $vehicleId, type: $type, date: $date, odometerKm: $odometerKm, cost: $cost, provider: $provider, notes: $notes }
+  )
+}
+
+# Remove um plano de manutenção (filtro de dono: só apaga o seu).
+mutation DeleteMaintenancePlan($id: UUID!) @auth(level: USER) {
+  maintenancePlan_deleteMany(where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } })
+}
+
 # Vincula o IMEI do rastreador de hardware ao veículo (para o endpoint de
 # ingestão casar as posições). updateMany + filtro de dono.
 mutation SetVehicleDevice($id: UUID!, $deviceId: String) @auth(level: USER) {

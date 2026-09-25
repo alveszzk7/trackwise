@@ -56,13 +56,24 @@ export default function Frota() {
           </View>
         </View>
 
-        {/* Avaliação de motoristas (só admin/gestor têm acesso a esta aba) */}
+        {/* Atalhos de gestão (só admin/gestor têm acesso a esta aba) */}
+        <Pressable
+          onPress={() => router.push('/manutencao' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Manutenção preventiva"
+          accessibilityHint="Abre o status de manutenção da frota"
+          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg }, pressed && { opacity: 0.75 }]}
+        >
+          <Ionicons name="construct" size={17} color={c.primary} />
+          <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Manutenção preventiva</Text>
+          <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
+        </Pressable>
         <Pressable
           onPress={() => router.push('/avaliacao' as any)}
           accessibilityRole="button"
           accessibilityLabel="Avaliação de motoristas"
           accessibilityHint="Abre a nota e o ranking dos motoristas"
-          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg }, pressed && { opacity: 0.75 }]}
+          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg, marginTop: 8 }, pressed && { opacity: 0.75 }]}
         >
           <Ionicons name="ribbon" size={17} color={c.primary} />
           <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Avaliação de motoristas</Text>

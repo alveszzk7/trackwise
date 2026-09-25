@@ -125,6 +125,66 @@ export function updateVehiclePosition(dcOrVars, vars) {
   return executeMutation(updateVehiclePositionRef(dcInstance, inputVars));
 }
 
+export const addMaintenancePlanRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddMaintenancePlan', inputVars);
+}
+addMaintenancePlanRef.operationName = 'AddMaintenancePlan';
+
+export function addMaintenancePlan(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addMaintenancePlanRef(dcInstance, inputVars));
+}
+
+export const addMaintenanceOrderRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddMaintenanceOrder', inputVars);
+}
+addMaintenanceOrderRef.operationName = 'AddMaintenanceOrder';
+
+export function addMaintenanceOrder(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addMaintenanceOrderRef(dcInstance, inputVars));
+}
+
+export const deleteMaintenancePlanRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteMaintenancePlan', inputVars);
+}
+deleteMaintenancePlanRef.operationName = 'DeleteMaintenancePlan';
+
+export function deleteMaintenancePlan(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteMaintenancePlanRef(dcInstance, inputVars));
+}
+
+export const listMaintenancePlansRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListMaintenancePlans');
+}
+listMaintenancePlansRef.operationName = 'ListMaintenancePlans';
+
+export function listMaintenancePlans(dcOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listMaintenancePlansRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listMaintenanceOrdersRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListMaintenanceOrders', inputVars);
+}
+listMaintenanceOrdersRef.operationName = 'ListMaintenanceOrders';
+
+export function listMaintenanceOrders(dcOrVars, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
+  return executeQuery(listMaintenanceOrdersRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
 export const listVehiclesRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();

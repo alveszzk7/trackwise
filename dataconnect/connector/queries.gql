@@ -111,6 +111,35 @@ query ListTelemetryAlerts($limit: Int) @auth(level: USER) {
   }
 }
 
+query ListMaintenancePlans @auth(level: USER) {
+  maintenancePlans(where: { ownerUid: { eq_expr: "auth.uid" } }) {
+    id
+    type
+    label
+    intervalKm
+    intervalDays
+    active
+    vehicle { id plate }
+  }
+}
+
+query ListMaintenanceOrders($limit: Int) @auth(level: USER) {
+  maintenanceOrders(
+    where: { ownerUid: { eq_expr: "auth.uid" } }
+    orderBy: { date: DESC }
+    limit: $limit
+  ) {
+    id
+    type
+    date
+    odometerKm
+    cost
+    provider
+    notes
+    vehicle { id plate }
+  }
+}
+
 # Contas a pagar/receber em aberto e pagas, ordenadas pelo vencimento.
 query ListPayables($limit: Int) @auth(level: USER) {
   payables(

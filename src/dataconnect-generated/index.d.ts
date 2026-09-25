@@ -105,6 +105,69 @@ export interface AddVehicleVariables {
   odometerKm?: number | null;
 }
 
+export interface AddMaintenancePlanData {
+  maintenancePlan_insert: MaintenancePlan_Key;
+}
+export interface AddMaintenancePlanVariables {
+  vehicleId?: UUIDString | null;
+  type: string;
+  label?: string | null;
+  intervalKm?: number | null;
+  intervalDays?: number | null;
+}
+export interface AddMaintenanceOrderData {
+  maintenanceOrder_insert: MaintenanceOrder_Key;
+}
+export interface AddMaintenanceOrderVariables {
+  vehicleId?: UUIDString | null;
+  type: string;
+  date: DateString;
+  odometerKm?: number | null;
+  cost?: number | null;
+  provider?: string | null;
+  notes?: string | null;
+}
+export interface DeleteMaintenancePlanData {
+  maintenancePlan_deleteMany: number;
+}
+export interface DeleteMaintenancePlanVariables {
+  id: UUIDString;
+}
+export interface MaintenancePlan_Key {
+  id: UUIDString;
+  __typename?: 'MaintenancePlan_Key';
+}
+export interface MaintenanceOrder_Key {
+  id: UUIDString;
+  __typename?: 'MaintenanceOrder_Key';
+}
+export interface ListMaintenancePlansData {
+  maintenancePlans: ({
+    id: UUIDString;
+    type: string;
+    label?: string | null;
+    intervalKm?: number | null;
+    intervalDays?: number | null;
+    active?: boolean | null;
+    vehicle?: { id: UUIDString; plate: string };
+  } & MaintenancePlan_Key)[];
+}
+export interface ListMaintenanceOrdersData {
+  maintenanceOrders: ({
+    id: UUIDString;
+    type: string;
+    date: DateString;
+    odometerKm?: number | null;
+    cost?: number | null;
+    provider?: string | null;
+    notes?: string | null;
+    vehicle?: { id: UUIDString; plate: string };
+  } & MaintenanceOrder_Key)[];
+}
+export interface ListMaintenanceOrdersVariables {
+  limit?: number | null;
+}
+
 export interface Driver_Key {
   id: UUIDString;
   __typename?: 'Driver_Key';
@@ -423,6 +486,51 @@ export const updateVehiclePositionRef: UpdateVehiclePositionRef;
 
 export function updateVehiclePosition(vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
 export function updateVehiclePosition(dc: DataConnect, vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
+
+interface AddMaintenancePlanRef {
+  (vars: AddMaintenancePlanVariables): MutationRef<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+  (dc: DataConnect, vars: AddMaintenancePlanVariables): MutationRef<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+  operationName: string;
+}
+export const addMaintenancePlanRef: AddMaintenancePlanRef;
+export function addMaintenancePlan(vars: AddMaintenancePlanVariables): MutationPromise<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+export function addMaintenancePlan(dc: DataConnect, vars: AddMaintenancePlanVariables): MutationPromise<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+
+interface AddMaintenanceOrderRef {
+  (vars: AddMaintenanceOrderVariables): MutationRef<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+  (dc: DataConnect, vars: AddMaintenanceOrderVariables): MutationRef<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+  operationName: string;
+}
+export const addMaintenanceOrderRef: AddMaintenanceOrderRef;
+export function addMaintenanceOrder(vars: AddMaintenanceOrderVariables): MutationPromise<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+export function addMaintenanceOrder(dc: DataConnect, vars: AddMaintenanceOrderVariables): MutationPromise<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+
+interface DeleteMaintenancePlanRef {
+  (vars: DeleteMaintenancePlanVariables): MutationRef<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+  (dc: DataConnect, vars: DeleteMaintenancePlanVariables): MutationRef<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+  operationName: string;
+}
+export const deleteMaintenancePlanRef: DeleteMaintenancePlanRef;
+export function deleteMaintenancePlan(vars: DeleteMaintenancePlanVariables): MutationPromise<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+export function deleteMaintenancePlan(dc: DataConnect, vars: DeleteMaintenancePlanVariables): MutationPromise<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+
+interface ListMaintenancePlansRef {
+  (): QueryRef<ListMaintenancePlansData, undefined>;
+  (dc: DataConnect): QueryRef<ListMaintenancePlansData, undefined>;
+  operationName: string;
+}
+export const listMaintenancePlansRef: ListMaintenancePlansRef;
+export function listMaintenancePlans(options?: ExecuteQueryOptions): QueryPromise<ListMaintenancePlansData, undefined>;
+export function listMaintenancePlans(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListMaintenancePlansData, undefined>;
+
+interface ListMaintenanceOrdersRef {
+  (vars?: ListMaintenanceOrdersVariables): QueryRef<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
+  (dc: DataConnect, vars?: ListMaintenanceOrdersVariables): QueryRef<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
+  operationName: string;
+}
+export const listMaintenanceOrdersRef: ListMaintenanceOrdersRef;
+export function listMaintenanceOrders(vars?: ListMaintenanceOrdersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
+export function listMaintenanceOrders(dc: DataConnect, vars?: ListMaintenanceOrdersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
 
 interface ListVehiclesRef {
   /* Allow users to create refs without passing in DataConnect */

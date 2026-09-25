@@ -13,6 +13,11 @@ import {
   markPayablePaid,
   setVehicleDevice,
   updateVehiclePosition,
+  listMaintenancePlans,
+  listMaintenanceOrders,
+  addMaintenancePlan,
+  addMaintenanceOrder,
+  deleteMaintenancePlan,
   addFinanceEntry,
   addTelemetryAlert,
   addVehicle,
@@ -32,6 +37,10 @@ import {
   type AddVehicleVariables,
   type AddTripVariables,
   type AddFuelEntryVariables,
+  type ListMaintenancePlansData,
+  type ListMaintenanceOrdersData,
+  type AddMaintenancePlanVariables,
+  type AddMaintenanceOrderVariables,
 } from '@firebasegen/default-connector';
 
 /** true quando o Firebase/Data Connect está configurado e disponível. */
@@ -165,6 +174,39 @@ export async function dbListPayables(limit = 100): Promise<DbPayable[]> {
 export async function dbAddPayable(vars: AddPayableVariables) {
   const res = await addPayable(vars);
   return res.data.payable_insert;
+}
+
+export type DbMaintenancePlan = ListMaintenancePlansData['maintenancePlans'][number];
+export type DbMaintenanceOrder = ListMaintenanceOrdersData['maintenanceOrders'][number];
+
+/** Lista os planos de manutenção (regras a cada X km / X dias). */
+export async function dbListMaintenancePlans(): Promise<DbMaintenancePlan[]> {
+  const res = await listMaintenancePlans();
+  return res.data.maintenancePlans;
+}
+
+/** Lista as ordens de serviço (manutenções realizadas), mais recentes primeiro. */
+export async function dbListMaintenanceOrders(limit = 100): Promise<DbMaintenanceOrder[]> {
+  const res = await listMaintenanceOrders({ limit });
+  return res.data.maintenanceOrders;
+}
+
+/** Cria um plano de manutenção. */
+export async function dbAddMaintenancePlan(vars: AddMaintenancePlanVariables) {
+  const res = await addMaintenancePlan(vars);
+  return res.data.maintenancePlan_insert;
+}
+
+/** Registra uma ordem de serviço (manutenção feita). */
+export async function dbAddMaintenanceOrder(vars: AddMaintenanceOrderVariables) {
+  const res = await addMaintenanceOrder(vars);
+  return res.data.maintenanceOrder_insert;
+}
+
+/** Remove um plano de manutenção (só o do próprio usuário). */
+export async function dbDeleteMaintenancePlan(id: string) {
+  const res = await deleteMaintenancePlan({ id });
+  return res.data.maintenancePlan_deleteMany;
 }
 
 /** Dá baixa na conta (quitada). O servidor só atualiza se a conta for sua. */
