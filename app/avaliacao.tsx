@@ -8,6 +8,8 @@ import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { useAuth } from '@/context/AuthContext';
 import { dbEnabled, dbListTrips, type DbTrip } from '@/services/db';
 import { rankDrivers, type DriverEvaluation, type Grade } from '@/services/driverScore';
+import { aiEnabled } from '@/services/aiConfig';
+import { generateDriverInsight, type DriverInsight } from '@/services/ai';
 
 const GRADE: Record<Grade, { label: string; tone: 'good' | 'warn' | 'bad' }> = {
   excelente: { label: 'Excelente', tone: 'good' },
@@ -25,6 +27,17 @@ export default function Avaliacao() {
   const [trips, setTrips] = useState<DbTrip[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [insights, setInsights] = useState<Record<string, DriverInsight | 'loading' | 'error'>>({});
+
+  const askAi = useCallback(async (d: DriverEvaluation) => {
+    setInsights((m) => ({ ...m, [d.driver]: 'loading' }));
+    try {
+      const out = await generateDriverInsight(d);
+      setInsights((m) => ({ ...m, [d.driver]: out }));
+    } catch {
+      setInsights((m) => ({ ...m, [d.driver]: 'error' }));
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (!dbEnabled) { setTrips([]); setLoading(false); setRefreshing(false); return; }
@@ -148,13 +161,48 @@ export default function Avaliacao() {
                       ))}
                     </View>
                   )}
+
+                  {/* Avaliação por IA (Gemini) — só quando o servidor de IA estiver ligado */}
+                  {aiEnabled && (
+                    <View style={{ marginTop: 12, borderTopColor: c.line, borderTopWidth: 1, paddingTop: 12 }}>
+                      {(() => {
+                        const ins = insights[d.driver];
+                        if (ins === 'loading') return <ActivityIndicator color={c.primary} />;
+                        if (ins && ins !== 'error') {
+                          return (
+                            <View style={{ gap: 8 }}>
+                              <Text style={{ fontSize: 12.5, color: c.text, lineHeight: 18 }}>{ins.resumo}</Text>
+                              {ins.dicas.map((dica, k) => (
+                                <View key={k} style={{ flexDirection: 'row', gap: 7 }}>
+                                  <Ionicons name="bulb" size={13} color={c.primary} style={{ marginTop: 1 }} />
+                                  <Text style={{ fontSize: 12, color: c.muted, flex: 1, lineHeight: 17 }}>{dica}</Text>
+                                </View>
+                              ))}
+                            </View>
+                          );
+                        }
+                        return (
+                          <Pressable onPress={() => askAi(d)} accessibilityRole="button"
+                            accessibilityLabel={`Avaliar ${d.driver} com IA`}
+                            style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, borderRadius: 10, backgroundColor: c.primarySoft }, pressed && { opacity: 0.8 }]}>
+                            <Ionicons name="sparkles" size={15} color={c.primary} />
+                            <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 12.5 }}>
+                              {ins === 'error' ? 'Tentar de novo' : 'Avaliar com IA'}
+                            </Text>
+                          </Pressable>
+                        );
+                      })()}
+                    </View>
+                  )}
                 </Card>
               );
             })}
 
-            <Text style={{ textAlign: 'center', color: c.muted2, fontSize: 11, marginHorizontal: spacing.lg, marginBottom: 24 }}>
-              Em breve: avaliação em texto e dicas de coaching por IA (Gemini), a partir destes mesmos números.
-            </Text>
+            {!aiEnabled && (
+              <Text style={{ textAlign: 'center', color: c.muted2, fontSize: 11, marginHorizontal: spacing.lg, marginBottom: 24 }}>
+                Avaliação em texto por IA (Gemini) fica disponível quando o servidor estiver no ar.
+              </Text>
+            )}
           </>
         )}
       </ResponsiveScroll>

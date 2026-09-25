@@ -3,6 +3,7 @@
 # Uso:  bash setup.sh [PORTA]   (porta padrão: 5023)
 set -e
 PORT="${1:-5023}"
+AI_PORT="${2:-8080}"
 
 echo ">> Instalando Node 20..."
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
@@ -11,8 +12,9 @@ sudo apt-get install -y nodejs
 echo ">> Instalando pm2 (mantém o servidor sempre ligado)..."
 sudo npm i -g pm2
 
-echo ">> Liberando a porta $PORT no firewall do sistema (imagens Oracle bloqueiam por padrão)..."
+echo ">> Liberando as portas $PORT (rastreador) e $AI_PORT (IA) no firewall do sistema..."
 sudo iptables -I INPUT 5 -p tcp --dport "$PORT" -j ACCEPT || true
+sudo iptables -I INPUT 5 -p tcp --dport "$AI_PORT" -j ACCEPT || true
 if ! command -v netfilter-persistent >/dev/null 2>&1; then
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent || true
 fi
@@ -30,5 +32,7 @@ echo
 echo ">> IP público desta VM (use no comando SERVER do rastreador):"
 curl -s ifconfig.me || true
 echo
-echo ">> Pronto! Porta TCP: $PORT"
-echo ">> IMPORTANTE: libere a mesma porta também na 'Security List' da rede (VCN) no painel da Oracle."
+echo ">> Pronto! Porta TCP (rastreador): $PORT | Porta HTTP (IA): $AI_PORT"
+echo ">> IMPORTANTE: libere as MESMAS portas também no firewall da nuvem (Security List / regras de rede do provedor)."
+echo ">> A IA (Gemini) já está engatilhada, mas DESLIGADA até você definir a chave."
+echo "   Para ligar depois, siga o tcp-server/IA-GEMINI.md (chave grátis + como reiniciar)."

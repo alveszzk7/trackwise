@@ -15,8 +15,10 @@
  */
 const net = require('net');
 const { parse, buildResponse } = require('./gt06');
+const { startAiServer } = require('./ai');
 
 const PORT = Number(process.env.PORT) || 5023;
+const AI_PORT = Number(process.env.AI_PORT) || 8080;
 const DC_URL =
   'https://firebasedataconnect.googleapis.com/v1/projects/trackwise-49814/locations/southamerica-east1/services/trackwise/connectors/default:executeMutation';
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyD15hdLBKAxlnfG4hV2K5NpUBcH9w3xC5E';
@@ -80,3 +82,6 @@ const server = net.createServer((socket) => {
 });
 
 server.listen(PORT, () => log(`Trackwise TCP (GT06) escutando na porta ${PORT}`));
+
+// Endpoint HTTP de IA (avaliação por texto/Gemini) no mesmo processo.
+startAiServer(AI_PORT);
