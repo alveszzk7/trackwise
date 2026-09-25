@@ -56,9 +56,15 @@ export default function Home() {
               {(isDriver ? 'Boa viagem, ' : 'Olá, ') + user.name.split(' ')[0]}
             </Text>
           </View>
-          <Pressable style={[styles.bell, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => router.push('/notificacoes' as any)}>
+          <Pressable style={[styles.bell, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => router.push('/notificacoes' as any)}
+            accessibilityRole="button"
+            accessibilityLabel={alerts.total > 0 ? `Notificações, ${alerts.total} pendência${alerts.total > 1 ? 's' : ''}` : 'Notificações'}>
             <Ionicons name="notifications-outline" size={20} color={c.text} />
-            {unreadCount > 0 ? <View style={[styles.dot, { backgroundColor: c.amber, borderColor: c.surface }]} /> : null}
+            {alerts.total > 0 ? (
+              <View style={[styles.dot, { backgroundColor: c.bad, borderColor: c.surface }]} />
+            ) : unreadCount > 0 ? (
+              <View style={[styles.dot, { backgroundColor: c.amber, borderColor: c.surface }]} />
+            ) : null}
           </Pressable>
         </View>
 
