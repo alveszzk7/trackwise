@@ -2,7 +2,7 @@
   "expo": {
     "name": "Trackwise",
     "slug": "trackwise",
-    "version": "1.0.5",
+    "version": "1.1.0",
     "orientation": "portrait",
     "scheme": "trackwise",
     "userInterfaceStyle": "automatic",
@@ -55,6 +55,14 @@
         "expo-notifications",
         {
           "color": "#3355FF"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem.",
+          "locationWhenInUsePermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem.",
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       "@react-native-google-signin/google-signin"

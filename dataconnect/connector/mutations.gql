@@ -130,6 +130,21 @@ mutation MarkPayablePaid($id: UUID!, $paidAt: Date!) @auth(level: USER) {
   )
 }
 
+# Atualiza a última posição do veículo (modo motorista: GPS do celular).
+# updateMany + filtro de dono: ninguém move o pino do veículo de outro usuário.
+mutation UpdateVehiclePosition(
+  $id: UUID!
+  $lat: Float!
+  $lng: Float!
+  $speedKmh: Float
+  $at: Timestamp!
+) @auth(level: USER) {
+  vehicle_updateMany(
+    where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } }
+    data: { lastLat: $lat, lastLng: $lng, lastSpeedKmh: $speedKmh, lastSeenAt: $at }
+  )
+}
+
 # NOTA DE SEGURANÇA: a mutation "ClearAll" (apagava todas as tabelas) foi REMOVIDA.
 # Ela estava exposta com @auth(level: USER), ou seja, qualquer usuário autenticado
 # podia zerar o banco inteiro. Operações destrutivas em massa não devem viver no

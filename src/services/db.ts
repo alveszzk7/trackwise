@@ -2,6 +2,7 @@ import './firebase'; // garante a inicialização do app padrão do Firebase (se
 import { isFirebaseConfigured } from './firebase';
 import {
   listVehicles,
+  listVehiclePositions,
   listDrivers,
   listFinanceEntries,
   listTelemetryAlerts,
@@ -10,12 +11,14 @@ import {
   listPayables,
   addPayable,
   markPayablePaid,
+  updateVehiclePosition,
   addFinanceEntry,
   addTelemetryAlert,
   addVehicle,
   addTrip,
   addFuelEntry,
   type ListVehiclesData,
+  type ListVehiclePositionsData,
   type ListDriversData,
   type ListFinanceEntriesData,
   type ListTelemetryAlertsData,
@@ -34,6 +37,7 @@ import {
 export const dbEnabled = isFirebaseConfigured;
 
 export type DbVehicle = ListVehiclesData['vehicles'][number];
+export type DbVehiclePosition = ListVehiclePositionsData['vehicles'][number];
 export type DbDriver = ListDriversData['drivers'][number];
 export type DbFinanceEntry = ListFinanceEntriesData['financeEntries'][number];
 export type DbAlert = ListTelemetryAlertsData['telemetryAlerts'][number];
@@ -45,6 +49,28 @@ export type DbPayable = ListPayablesData['payables'][number];
 export async function dbListVehicles(): Promise<DbVehicle[]> {
   const res = await listVehicles();
   return res.data.vehicles;
+}
+
+/** Lista os veículos com a última posição conhecida (para o mapa da frota). */
+export async function dbListVehiclePositions(): Promise<DbVehiclePosition[]> {
+  const res = await listVehiclePositions();
+  return res.data.vehicles;
+}
+
+/**
+ * Atualiza a última posição do veículo (modo motorista: GPS do celular).
+ * O servidor só grava se o veículo for do próprio usuário (filtro por dono).
+ * Devolve quantas linhas foram afetadas (0 = veículo não é seu / não existe).
+ */
+export async function dbUpdateVehiclePosition(
+  id: string,
+  lat: number,
+  lng: number,
+  speedKmh?: number | null,
+  at: string = new Date().toISOString(),
+): Promise<number> {
+  const res = await updateVehiclePosition({ id, lat, lng, speedKmh: speedKmh ?? null, at });
+  return res.data.vehicle_updateMany;
 }
 
 /** Lista os motoristas (ordenados por nota). */

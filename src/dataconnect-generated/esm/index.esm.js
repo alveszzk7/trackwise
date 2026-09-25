@@ -101,6 +101,18 @@ export function markPayablePaid(dcOrVars, vars) {
   return executeMutation(markPayablePaidRef(dcInstance, inputVars));
 }
 
+export const updateVehiclePositionRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateVehiclePosition', inputVars);
+}
+updateVehiclePositionRef.operationName = 'UpdateVehiclePosition';
+
+export function updateVehiclePosition(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateVehiclePositionRef(dcInstance, inputVars));
+}
+
 export const listVehiclesRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
@@ -109,9 +121,22 @@ export const listVehiclesRef = (dc) => {
 listVehiclesRef.operationName = 'ListVehicles';
 
 export function listVehicles(dcOrOptions, options) {
-  
+
   const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
   return executeQuery(listVehiclesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listVehiclePositionsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListVehiclePositions');
+}
+listVehiclePositionsRef.operationName = 'ListVehiclePositions';
+
+export function listVehiclePositions(dcOrOptions, options) {
+
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listVehiclePositionsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 
 export const listDriversRef = (dc) => {

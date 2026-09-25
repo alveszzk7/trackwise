@@ -240,6 +240,19 @@ export interface ListVehiclesData {
   } & Vehicle_Key)[];
 }
 
+export interface ListVehiclePositionsData {
+  vehicles: ({
+    id: UUIDString;
+    plate: string;
+    model: string;
+    status: string;
+    lastLat?: number | null;
+    lastLng?: number | null;
+    lastSpeedKmh?: number | null;
+    lastSeenAt?: TimestampString | null;
+  } & Vehicle_Key)[];
+}
+
 export interface MarkPayablePaidData {
   payable_updateMany: number;
 }
@@ -247,6 +260,18 @@ export interface MarkPayablePaidData {
 export interface MarkPayablePaidVariables {
   id: UUIDString;
   paidAt: DateString;
+}
+
+export interface UpdateVehiclePositionData {
+  vehicle_updateMany: number;
+}
+
+export interface UpdateVehiclePositionVariables {
+  id: UUIDString;
+  lat: number;
+  lng: number;
+  speedKmh?: number | null;
+  at: TimestampString;
 }
 
 export interface Payable_Key {
@@ -365,6 +390,18 @@ export const markPayablePaidRef: MarkPayablePaidRef;
 export function markPayablePaid(vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
 export function markPayablePaid(dc: DataConnect, vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
 
+interface UpdateVehiclePositionRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateVehiclePositionVariables): MutationRef<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpdateVehiclePositionVariables): MutationRef<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
+  operationName: string;
+}
+export const updateVehiclePositionRef: UpdateVehiclePositionRef;
+
+export function updateVehiclePosition(vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
+export function updateVehiclePosition(dc: DataConnect, vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
+
 interface ListVehiclesRef {
   /* Allow users to create refs without passing in DataConnect */
   (): QueryRef<ListVehiclesData, undefined>;
@@ -376,6 +413,18 @@ export const listVehiclesRef: ListVehiclesRef;
 
 export function listVehicles(options?: ExecuteQueryOptions): QueryPromise<ListVehiclesData, undefined>;
 export function listVehicles(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListVehiclesData, undefined>;
+
+interface ListVehiclePositionsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<ListVehiclePositionsData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): QueryRef<ListVehiclePositionsData, undefined>;
+  operationName: string;
+}
+export const listVehiclePositionsRef: ListVehiclePositionsRef;
+
+export function listVehiclePositions(options?: ExecuteQueryOptions): QueryPromise<ListVehiclePositionsData, undefined>;
+export function listVehiclePositions(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListVehiclePositionsData, undefined>;
 
 interface ListDriversRef {
   /* Allow users to create refs without passing in DataConnect */

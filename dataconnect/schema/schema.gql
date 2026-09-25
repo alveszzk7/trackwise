@@ -16,6 +16,12 @@ type Vehicle @table {
   year: String
   status: String! # on | off | mn
   odometerKm: Float
+  # Última posição conhecida (preenchida pelo "modo motorista" — GPS do celular —
+  # ou, no futuro, por um rastreador via endpoint de ingestão). O mapa lê daqui.
+  lastLat: Float
+  lastLng: Float
+  lastSpeedKmh: Float
+  lastSeenAt: Timestamp
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }

@@ -46,6 +46,7 @@ function RootNavigator() {
         <Stack.Screen name="notificacoes" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="viagens" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="contas" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="rastrear" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <OfflineBanner />
     </>

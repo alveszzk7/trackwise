@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { dbUpdateVehiclePosition } from '@/services/db';
+
+/**
+ * "Modo motorista": com o app aberto na viagem, envia o GPS do celular para o
+ * banco a cada MIN_PUSH_MS. O mapa da frota (FleetMap) lê essa posição.
+ *
+ * É rastreamento em PRIMEIRO PLANO (app aberto) — de propósito: não exige
+ * permissão de localização em segundo plano nem serviço em background, o que
+ * mantém a bateria e a privacidade sob controle. Para rastrear com o app
+ * fechado seria preciso um rastreador de hardware (ver opções 2/3 no README).
+ *
+ * expo-location é importado dinamicamente para não pesar no bundle das telas
+ * que não rastreiam.
+ */
+export type TrackStatus = 'idle' | 'requesting' | 'tracking' | 'denied' | 'error';
+export type Fix = { lat: number; lng: number; speedKmh: number | null; at: string };
+
+const MIN_PUSH_MS = 15000; // grava no banco no máximo a cada 15 s
+
+export function useLocationTracking() {
+  const [status, setStatus] = useState<TrackStatus>('idle');
+  const [last, setLast] = useState<Fix | null>(null);
+  const [sent, setSent] = useState(0);
+
+  const subRef = useRef<{ remove: () => void } | null>(null);
+  const lastPushRef = useRef(0);
+  const vehicleRef = useRef<string | null>(null);
+
+  const stop = useCallback(() => {
+    subRef.current?.remove();
+    subRef.current = null;
+    vehicleRef.current = null;
+    setStatus('idle');
+  }, []);
+
+  const start = useCallback(async (vehicleId: string) => {
+    // já rastreando: troca o veículo alvo sem recriar a assinatura
+    if (subRef.current) {
+      vehicleRef.current = vehicleId;
+      return;
+    }
+    try {
+      setStatus('requesting');
+      const Location = await import('expo-location');
+      const { status: perm } = await Location.requestForegroundPermissionsAsync();
+      if (perm !== 'granted') {
+        setStatus('denied');
+        return;
+      }
+
+      vehicleRef.current = vehicleId;
+      lastPushRef.current = 0;
+      setSent(0);
+
+      const sub = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.Balanced, timeInterval: 10000, distanceInterval: 50 },
+        (loc) => {
+          const raw = loc.coords.speed;
+          const speedKmh = raw != null && raw >= 0 ? raw * 3.6 : null;
+          const fix: Fix = {
+            lat: loc.coords.latitude,
+            lng: loc.coords.longitude,
+            speedKmh,
+            at: new Date(loc.timestamp || Date.now()).toISOString(),
+          };
+          setLast(fix);
+
+          const now = Date.now();
+          if (now - lastPushRef.current < MIN_PUSH_MS) return;
+          lastPushRef.current = now;
+
+          const vid = vehicleRef.current;
+          if (!vid) return;
+          dbUpdateVehiclePosition(vid, fix.lat, fix.lng, fix.speedKmh, fix.at)
+            .then((n) => { if (n > 0) setSent((s) => s + 1); })
+            .catch(() => { /* offline: segue rastreando, tenta no próximo ponto */ });
+        },
+      );
+      subRef.current = sub;
+      setStatus('tracking');
+    } catch {
+      setStatus('error');
+    }
+  }, []);
+
+  // Encerra a assinatura de GPS se a tela for desmontada.
+  useEffect(() => () => { subRef.current?.remove(); subRef.current = null; }, []);
+
+  return { status, last, sent, start, stop };
+}

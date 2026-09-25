@@ -112,6 +112,19 @@ export default function M2M() {
           )}
         </Card>
 
+        {/* Modo motorista: rastrear pelo celular, sem hardware */}
+        <Pressable
+          onPress={() => router.push('/rastrear' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Rastrear pelo celular"
+          accessibilityHint="Abre o modo motorista para compartilhar a posição do caminhão"
+          style={({ pressed }) => [styles.trackBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg }, pressed && { opacity: 0.75 }]}
+        >
+          <Ionicons name="navigate" size={16} color={c.primary} />
+          <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Rastrear pelo celular</Text>
+          <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
+        </Pressable>
+
         {/* KPIs com tendência */}
         <View style={styles.grid}>
           <KpiCard label="Dispositivos online" value={m2m.online} trend={m2m.trends.online.label} trendUp={m2m.trends.online.up} icon={<Badge bg={c.goodSoft} fg={c.good} name="wifi" />} />
@@ -199,6 +212,7 @@ const styles = StyleSheet.create({
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20 },
   mapChip: { position: 'absolute', left: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(6,18,40,.72)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
   mapUpdated: { position: 'absolute', right: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(6,18,40,.6)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20 },
+  trackBtn: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 14, marginTop: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: spacing.lg, paddingTop: 14 },
   alert: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 13, paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },

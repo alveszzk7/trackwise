@@ -14,6 +14,22 @@ query ListVehicles @auth(level: USER) {
   }
 }
 
+# Veículos com a última posição conhecida (para o mapa da frota).
+# Filtragem do que tem coordenada é feita no cliente para não quebrar caso o
+# operador de isNull mude entre versões do Data Connect.
+query ListVehiclePositions @auth(level: USER) {
+  vehicles(where: { ownerUid: { eq_expr: "auth.uid" } }) {
+    id
+    plate
+    model
+    status
+    lastLat
+    lastLng
+    lastSpeedKmh
+    lastSeenAt
+  }
+}
+
 query ListDrivers @auth(level: USER) {
   drivers(where: { ownerUid: { eq_expr: "auth.uid" } }, orderBy: { score: DESC }) {
     id

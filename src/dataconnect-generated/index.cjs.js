@@ -119,6 +119,20 @@ exports.markPayablePaid = function markPayablePaid(dcOrVars, vars) {
 }
 ;
 
+const updateVehiclePositionRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateVehiclePosition', inputVars);
+}
+updateVehiclePositionRef.operationName = 'UpdateVehiclePosition';
+exports.updateVehiclePositionRef = updateVehiclePositionRef;
+
+exports.updateVehiclePosition = function updateVehiclePosition(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateVehiclePositionRef(dcInstance, inputVars));
+}
+;
+
 const listVehiclesRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
@@ -128,9 +142,24 @@ listVehiclesRef.operationName = 'ListVehicles';
 exports.listVehiclesRef = listVehiclesRef;
 
 exports.listVehicles = function listVehicles(dcOrOptions, options) {
-  
+
   const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
   return executeQuery(listVehiclesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listVehiclePositionsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListVehiclePositions');
+}
+listVehiclePositionsRef.operationName = 'ListVehiclePositions';
+exports.listVehiclePositionsRef = listVehiclePositionsRef;
+
+exports.listVehiclePositions = function listVehiclePositions(dcOrOptions, options) {
+
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listVehiclePositionsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
