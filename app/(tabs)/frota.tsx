@@ -57,39 +57,11 @@ export default function Frota() {
         </View>
 
         {/* Atalhos de gestão (só admin/gestor têm acesso a esta aba) */}
-        <Pressable
-          onPress={() => router.push('/manutencao' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Manutenção preventiva"
-          accessibilityHint="Abre o status de manutenção da frota"
-          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg }, pressed && { opacity: 0.75 }]}
-        >
-          <Ionicons name="construct" size={17} color={c.primary} />
-          <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Manutenção preventiva</Text>
-          <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
-        </Pressable>
-        <Pressable
-          onPress={() => router.push('/avaliacao' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Avaliação de motoristas"
-          accessibilityHint="Abre a nota e o ranking dos motoristas"
-          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg, marginTop: 8 }, pressed && { opacity: 0.75 }]}
-        >
-          <Ionicons name="ribbon" size={17} color={c.primary} />
-          <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Avaliação de motoristas</Text>
-          <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
-        </Pressable>
-        <Pressable
-          onPress={() => router.push('/documentos' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Documentos e vencimentos"
-          accessibilityHint="Abre os documentos da frota com aviso de vencimento"
-          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg, marginTop: 8 }, pressed && { opacity: 0.75 }]}
-        >
-          <Ionicons name="document-text" size={17} color={c.primary} />
-          <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Documentos e vencimentos</Text>
-          <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: spacing.lg, marginTop: 10 }}>
+          <MgmtTile icon="construct" label="Manutenção" onPress={() => router.push('/manutencao' as any)} />
+          <MgmtTile icon="ribbon" label="Avaliação" onPress={() => router.push('/avaliacao' as any)} />
+          <MgmtTile icon="document-text" label="Documentos" onPress={() => router.push('/documentos' as any)} />
+        </View>
 
         {!ready ? (
           <View style={{ marginHorizontal: spacing.lg, marginTop: 14 }}><SkeletonList rows={5} /></View>
@@ -144,10 +116,23 @@ export default function Frota() {
   );
 }
 
+function MgmtTile({ icon, label, onPress }: { icon: any; label: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => [styles.mgmtTile, { backgroundColor: c.surface, borderColor: c.line }, pressed && { opacity: 0.75 }]}>
+      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={19} color={c.primary} />
+      </View>
+      <Text style={{ fontSize: 11, fontFamily: font.bodyBold, color: c.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: 6 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
-  evalBtn: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 14, marginTop: 12 },
+  mgmtTile: { flex: 1, borderWidth: 1, borderRadius: 16, paddingVertical: 14, alignItems: 'center', gap: 8 },
   row: { paddingVertical: 13, paddingHorizontal: 16, gap: 9 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
