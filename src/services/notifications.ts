@@ -48,11 +48,15 @@ export async function notifyLocal(title: string, body: string): Promise<void> {
   }
 }
 
-/** Agenda uma notificação para uma data futura. Datas no passado são ignoradas. */
-export async function scheduleAt(title: string, body: string, date: Date, data?: Record<string, unknown>): Promise<void> {
+/**
+ * Agenda uma notificação para uma data futura. Datas no passado são ignoradas.
+ * `identifier` (opcional) permite cancelar depois só este grupo (ver cancelByPrefix).
+ */
+export async function scheduleAt(title: string, body: string, date: Date, data?: Record<string, unknown>, identifier?: string): Promise<void> {
   if (!(date instanceof Date) || Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) return;
   try {
     await Notifications.scheduleNotificationAsync({
+      ...(identifier ? { identifier } : {}),
       content: { title, body, data },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
     });
@@ -61,10 +65,28 @@ export async function scheduleAt(title: string, body: string, date: Date, data?:
   }
 }
 
-/** Limpa os agendamentos (usado antes de reagendar os lembretes de vencimento). */
+/** Limpa TODOS os agendamentos. */
 export async function cancelAllScheduled(): Promise<void> {
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Cancela só os agendamentos cujo identifier começa com `prefix`. Assim os
+ * lembretes de contas ("due:") e de documentos ("doc:") não apagam uns aos
+ * outros ao reagendar.
+ */
+export async function cancelByPrefix(prefix: string): Promise<void> {
+  try {
+    const all = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      all
+        .filter((n) => (n.identifier || '').startsWith(prefix))
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+    );
   } catch {
     /* ignore */
   }

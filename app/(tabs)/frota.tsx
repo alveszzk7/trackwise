@@ -79,6 +79,17 @@ export default function Frota() {
           <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Avaliação de motoristas</Text>
           <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
         </Pressable>
+        <Pressable
+          onPress={() => router.push('/documentos' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Documentos e vencimentos"
+          accessibilityHint="Abre os documentos da frota com aviso de vencimento"
+          style={({ pressed }) => [styles.evalBtn, { backgroundColor: c.primarySoft, marginHorizontal: spacing.lg, marginTop: 8 }, pressed && { opacity: 0.75 }]}
+        >
+          <Ionicons name="document-text" size={17} color={c.primary} />
+          <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Documentos e vencimentos</Text>
+          <Ionicons name="chevron-forward" size={15} color={c.primary} style={{ marginLeft: 'auto' }} />
+        </Pressable>
 
         {!ready ? (
           <View style={{ marginHorizontal: spacing.lg, marginTop: 14 }}><SkeletonList rows={5} /></View>

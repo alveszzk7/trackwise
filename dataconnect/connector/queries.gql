@@ -111,6 +111,21 @@ query ListTelemetryAlerts($limit: Int) @auth(level: USER) {
   }
 }
 
+query ListDocuments @auth(level: USER) {
+  documents(where: { ownerUid: { eq_expr: "auth.uid" } }, orderBy: { dueDate: ASC }) {
+    id
+    scope
+    type
+    label
+    number
+    dueDate
+    issueDate
+    notes
+    vehicle { plate }
+    driver { name }
+  }
+}
+
 query ListMaintenancePlans @auth(level: USER) {
   maintenancePlans(where: { ownerUid: { eq_expr: "auth.uid" } }) {
     id

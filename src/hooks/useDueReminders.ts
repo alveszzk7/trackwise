@@ -49,7 +49,7 @@ export function useDueReminders(list: ReminderItem[], leadDays: number, enabled 
     (async () => {
       try {
         const notif = await import('@/services/notifications');
-        await notif.cancelAllScheduled();
+        await notif.cancelByPrefix('due:'); // só os lembretes de contas
         if (cancelled) return;
 
         const today = new Date().toISOString().slice(0, 10);
@@ -68,6 +68,7 @@ export function useDueReminders(list: ReminderItem[], leadDays: number, enabled 
             `${p.description} · ${brl(p.amount)} · vence ${fmt(p.dueDate)}`,
             quando,
             { payableId: p.id },
+            `due:${p.id}`,
           );
           if (cancelled) return;
         }

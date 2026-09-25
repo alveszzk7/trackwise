@@ -18,6 +18,9 @@ import {
   addMaintenancePlan,
   addMaintenanceOrder,
   deleteMaintenancePlan,
+  listDocuments,
+  addDocument,
+  deleteDocument,
   addFinanceEntry,
   addTelemetryAlert,
   addVehicle,
@@ -41,6 +44,8 @@ import {
   type ListMaintenanceOrdersData,
   type AddMaintenancePlanVariables,
   type AddMaintenanceOrderVariables,
+  type ListDocumentsData,
+  type AddDocumentVariables,
 } from '@firebasegen/default-connector';
 
 /** true quando o Firebase/Data Connect está configurado e disponível. */
@@ -207,6 +212,26 @@ export async function dbAddMaintenanceOrder(vars: AddMaintenanceOrderVariables) 
 export async function dbDeleteMaintenancePlan(id: string) {
   const res = await deleteMaintenancePlan({ id });
   return res.data.maintenancePlan_deleteMany;
+}
+
+export type DbDocument = ListDocumentsData['documents'][number];
+
+/** Lista os documentos com vencimento, dos mais próximos de vencer em diante. */
+export async function dbListDocuments(): Promise<DbDocument[]> {
+  const res = await listDocuments();
+  return res.data.documents;
+}
+
+/** Cadastra um documento com vencimento. */
+export async function dbAddDocument(vars: AddDocumentVariables) {
+  const res = await addDocument(vars);
+  return res.data.document_insert;
+}
+
+/** Remove um documento (só o do próprio usuário). */
+export async function dbDeleteDocument(id: string) {
+  const res = await deleteDocument({ id });
+  return res.data.document_deleteMany;
 }
 
 /** Dá baixa na conta (quitada). O servidor só atualiza se a conta for sua. */

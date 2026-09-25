@@ -105,6 +105,43 @@ export interface AddVehicleVariables {
   odometerKm?: number | null;
 }
 
+export interface AddDocumentData {
+  document_insert: Document_Key;
+}
+export interface AddDocumentVariables {
+  scope: string;
+  type: string;
+  label?: string | null;
+  number?: string | null;
+  dueDate: DateString;
+  vehicleId?: UUIDString | null;
+  driverId?: UUIDString | null;
+}
+export interface DeleteDocumentData {
+  document_deleteMany: number;
+}
+export interface DeleteDocumentVariables {
+  id: UUIDString;
+}
+export interface Document_Key {
+  id: UUIDString;
+  __typename?: 'Document_Key';
+}
+export interface ListDocumentsData {
+  documents: ({
+    id: UUIDString;
+    scope: string;
+    type: string;
+    label?: string | null;
+    number?: string | null;
+    dueDate: DateString;
+    issueDate?: DateString | null;
+    notes?: string | null;
+    vehicle?: { plate: string };
+    driver?: { name: string };
+  } & Document_Key)[];
+}
+
 export interface AddMaintenancePlanData {
   maintenancePlan_insert: MaintenancePlan_Key;
 }
@@ -486,6 +523,33 @@ export const updateVehiclePositionRef: UpdateVehiclePositionRef;
 
 export function updateVehiclePosition(vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
 export function updateVehiclePosition(dc: DataConnect, vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
+
+interface AddDocumentRef {
+  (vars: AddDocumentVariables): MutationRef<AddDocumentData, AddDocumentVariables>;
+  (dc: DataConnect, vars: AddDocumentVariables): MutationRef<AddDocumentData, AddDocumentVariables>;
+  operationName: string;
+}
+export const addDocumentRef: AddDocumentRef;
+export function addDocument(vars: AddDocumentVariables): MutationPromise<AddDocumentData, AddDocumentVariables>;
+export function addDocument(dc: DataConnect, vars: AddDocumentVariables): MutationPromise<AddDocumentData, AddDocumentVariables>;
+
+interface DeleteDocumentRef {
+  (vars: DeleteDocumentVariables): MutationRef<DeleteDocumentData, DeleteDocumentVariables>;
+  (dc: DataConnect, vars: DeleteDocumentVariables): MutationRef<DeleteDocumentData, DeleteDocumentVariables>;
+  operationName: string;
+}
+export const deleteDocumentRef: DeleteDocumentRef;
+export function deleteDocument(vars: DeleteDocumentVariables): MutationPromise<DeleteDocumentData, DeleteDocumentVariables>;
+export function deleteDocument(dc: DataConnect, vars: DeleteDocumentVariables): MutationPromise<DeleteDocumentData, DeleteDocumentVariables>;
+
+interface ListDocumentsRef {
+  (): QueryRef<ListDocumentsData, undefined>;
+  (dc: DataConnect): QueryRef<ListDocumentsData, undefined>;
+  operationName: string;
+}
+export const listDocumentsRef: ListDocumentsRef;
+export function listDocuments(options?: ExecuteQueryOptions): QueryPromise<ListDocumentsData, undefined>;
+export function listDocuments(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListDocumentsData, undefined>;
 
 interface AddMaintenancePlanRef {
   (vars: AddMaintenancePlanVariables): MutationRef<AddMaintenancePlanData, AddMaintenancePlanVariables>;

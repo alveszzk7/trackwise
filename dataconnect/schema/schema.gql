@@ -96,6 +96,24 @@ type Trip @table(name: "trip") {
 }
 
 # ---------------------------------------------------------------------------
+# DOCUMENTOS COM VENCIMENTO (CRLV, seguro, ANTT, CNH, tacógrafo, etc.).
+# Evita multa/apreensão avisando com antecedência. `scope` diz a quem pertence.
+# ---------------------------------------------------------------------------
+type Document @table(name: "document") {
+  scope: String! # veiculo | motorista | empresa
+  type: String! # crlv | seguro | antt | tacografo | extintor | cnh | mopp | toxicologico | outro
+  label: String
+  number: String
+  dueDate: Date!
+  issueDate: Date
+  vehicle: Vehicle
+  driver: Driver
+  notes: String
+  ownerUid: String @default(expr: "auth.uid")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# ---------------------------------------------------------------------------
 # MANUTENÇÃO PREVENTIVA
 # Plano = a regra (troca de óleo a cada 10.000 km ou 6 meses, etc.).
 # Ordem = o registro do serviço feito (zera a contagem até o próximo).

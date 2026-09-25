@@ -130,6 +130,24 @@ mutation MarkPayablePaid($id: UUID!, $paidAt: Date!) @auth(level: USER) {
   )
 }
 
+mutation AddDocument(
+  $scope: String!
+  $type: String!
+  $label: String
+  $number: String
+  $dueDate: Date!
+  $vehicleId: UUID
+  $driverId: UUID
+) @auth(level: USER) {
+  document_insert(
+    data: { scope: $scope, type: $type, label: $label, number: $number, dueDate: $dueDate, vehicleId: $vehicleId, driverId: $driverId }
+  )
+}
+
+mutation DeleteDocument($id: UUID!) @auth(level: USER) {
+  document_deleteMany(where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } })
+}
+
 mutation AddMaintenancePlan(
   $vehicleId: UUID
   $type: String!

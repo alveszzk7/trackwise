@@ -18,6 +18,7 @@ import { OfflineBanner } from '@/components/OfflineBanner';
 import { useOTAUpdates } from '@/hooks/useOTAUpdates';
 import { usePush } from '@/hooks/usePush';
 import { useDueRemindersBootstrap } from '@/hooks/useDueReminders';
+import { useDocRemindersBootstrap } from '@/hooks/useDocReminders';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -25,8 +26,9 @@ function RootNavigator() {
   const { c, isDark } = useTheme();
   useOTAUpdates();
   usePush();
-  // Reagenda os avisos de vencimento a cada abertura do app.
+  // Reagenda os avisos de vencimento (contas e documentos) a cada abertura.
   useDueRemindersBootstrap();
+  useDocRemindersBootstrap();
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -49,6 +51,7 @@ function RootNavigator() {
         <Stack.Screen name="rastrear" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="avaliacao" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="manutencao" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="documentos" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <OfflineBanner />
     </>
