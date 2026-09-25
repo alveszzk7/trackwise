@@ -57,7 +57,8 @@ export default function Frota() {
         </View>
 
         {/* Atalhos de gestão (só admin/gestor têm acesso a esta aba) */}
-        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: spacing.lg, marginTop: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: spacing.lg, marginTop: 10 }}>
+          <MgmtTile icon="cash" label="Rentabilidade" onPress={() => router.push('/rentabilidade' as any)} />
           <MgmtTile icon="construct" label="Manutenção" onPress={() => router.push('/manutencao' as any)} />
           <MgmtTile icon="ribbon" label="Avaliação" onPress={() => router.push('/avaliacao' as any)} />
           <MgmtTile icon="document-text" label="Documentos" onPress={() => router.push('/documentos' as any)} />
@@ -132,7 +133,7 @@ function MgmtTile({ icon, label, onPress }: { icon: any; label: string; onPress:
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: 6 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
-  mgmtTile: { flex: 1, borderWidth: 1, borderRadius: 16, paddingVertical: 14, alignItems: 'center', gap: 8 },
+  mgmtTile: { flexBasis: '47%', flexGrow: 1, borderWidth: 1, borderRadius: 16, paddingVertical: 14, alignItems: 'center', gap: 8 },
   row: { paddingVertical: 13, paddingHorizontal: 16, gap: 9 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
