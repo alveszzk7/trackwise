@@ -16,8 +16,11 @@ type Vehicle @table {
   year: String
   status: String! # on | off | mn
   odometerKm: Float
+  # Identificador do rastreador de hardware (IMEI do HE-214W). O endpoint de
+  # ingestão (webhook da plataforma) casa a posição recebida com este veículo.
+  deviceId: String
   # Última posição conhecida (preenchida pelo "modo motorista" — GPS do celular —
-  # ou, no futuro, por um rastreador via endpoint de ingestão). O mapa lê daqui.
+  # ou pelo rastreador de hardware via endpoint de ingestão). O mapa lê daqui.
   lastLat: Float
   lastLng: Float
   lastSpeedKmh: Float

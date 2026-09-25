@@ -130,6 +130,15 @@ mutation MarkPayablePaid($id: UUID!, $paidAt: Date!) @auth(level: USER) {
   )
 }
 
+# Vincula o IMEI do rastreador de hardware ao veículo (para o endpoint de
+# ingestão casar as posições). updateMany + filtro de dono.
+mutation SetVehicleDevice($id: UUID!, $deviceId: String) @auth(level: USER) {
+  vehicle_updateMany(
+    where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } }
+    data: { deviceId: $deviceId }
+  )
+}
+
 # Atualiza a última posição do veículo (modo motorista: GPS do celular).
 # updateMany + filtro de dono: ninguém move o pino do veículo de outro usuário.
 mutation UpdateVehiclePosition(

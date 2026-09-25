@@ -1,0 +1,17 @@
+{
+  "name": "trackwise-functions",
+  "description": "Endpoint de ingestão de posições do rastreador (webhook da plataforma) para o Trackwise",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.1.1"
+  },
+  "private": true
+}

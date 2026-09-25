@@ -101,6 +101,18 @@ export function markPayablePaid(dcOrVars, vars) {
   return executeMutation(markPayablePaidRef(dcInstance, inputVars));
 }
 
+export const setVehicleDeviceRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'SetVehicleDevice', inputVars);
+}
+setVehicleDeviceRef.operationName = 'SetVehicleDevice';
+
+export function setVehicleDevice(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(setVehicleDeviceRef(dcInstance, inputVars));
+}
+
 export const updateVehiclePositionRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();

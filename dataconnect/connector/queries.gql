@@ -11,6 +11,7 @@ query ListVehicles @auth(level: USER) {
     model
     status
     odometerKm
+    deviceId
   }
 }
 

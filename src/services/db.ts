@@ -11,6 +11,7 @@ import {
   listPayables,
   addPayable,
   markPayablePaid,
+  setVehicleDevice,
   updateVehiclePosition,
   addFinanceEntry,
   addTelemetryAlert,
@@ -49,6 +50,12 @@ export type DbPayable = ListPayablesData['payables'][number];
 export async function dbListVehicles(): Promise<DbVehicle[]> {
   const res = await listVehicles();
   return res.data.vehicles;
+}
+
+/** Vincula (ou limpa) o IMEI do rastreador de hardware a um veículo do usuário. */
+export async function dbSetVehicleDevice(id: string, deviceId: string | null): Promise<number> {
+  const res = await setVehicleDevice({ id, deviceId });
+  return res.data.vehicle_updateMany;
 }
 
 /** Lista os veículos com a última posição conhecida (para o mapa da frota). */

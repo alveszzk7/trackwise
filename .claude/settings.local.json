@@ -89,7 +89,22 @@
       "Bash(node -e \"console.log\\('expo-location:', require\\('./package.json'\\).dependencies['expo-location']\\)\")",
       "Bash(npx tsc *)",
       "Bash(echo \"=== TSC EXIT $? ===\")",
-      "Bash(npx jest *)"
+      "Bash(npx jest *)",
+      "Bash(git push *)",
+      "Bash(firebase --version)",
+      "Bash(firebase projects:list)",
+      "Bash(npx --yes firebase-tools --version)",
+      "Bash(npx --yes firebase-tools projects:list)",
+      "Bash(npx --yes firebase-tools deploy --only dataconnect --non-interactive --force)",
+      "Bash(npx --yes firebase-tools dataconnect:sql:migrate --force --non-interactive)",
+      "Bash(npx --yes eas-cli whoami)",
+      "Bash(npx --yes eas-cli build --platform android --profile preview --non-interactive --message \"modo motorista: rastreamento por GPS do celular \\(v1.1.0\\)\")",
+      "Bash(npx --yes eas-cli build:list --platform android --limit 3 --non-interactive --json)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{try{const b=JSON.parse\\(d\\);b.forEach\\(x=>console.log\\(x.status,'|',x.appVersion,'|',x.createdAt,'|',x.id,'|',x.artifacts&&x.artifacts.buildUrl||'\\(sem artefato ainda\\)'\\)\\)}catch\\(e\\){console.log\\('parse fail:',d.slice\\(0,300\\)\\)}}\\)\")",
+      "Bash(npx --yes eas-cli build:list --platform android --limit 1 --non-interactive --json)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{const b=JSON.parse\\(d\\);const x=b[0];console.log\\('status:',x.status\\);console.log\\('versao:',x.appVersion\\);console.log\\('apk:',x.artifacts&&x.artifacts.buildUrl\\)}\\)\")",
+      "Bash(node -e \"console.log\\(require\\('crypto'\\).randomBytes\\(24\\).toString\\('hex'\\)\\)\")",
+      "Bash(npx --yes firebase-tools deploy --only functions --non-interactive --force)"
     ]
   }
 }

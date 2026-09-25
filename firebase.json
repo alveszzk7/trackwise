@@ -1,5 +1,9 @@
 {
   "dataconnect": {
     "source": "dataconnect"
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22"
   }
 }

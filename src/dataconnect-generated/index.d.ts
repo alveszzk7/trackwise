@@ -237,7 +237,17 @@ export interface ListVehiclesData {
     model: string;
     status: string;
     odometerKm?: number | null;
+    deviceId?: string | null;
   } & Vehicle_Key)[];
+}
+
+export interface SetVehicleDeviceData {
+  vehicle_updateMany: number;
+}
+
+export interface SetVehicleDeviceVariables {
+  id: UUIDString;
+  deviceId?: string | null;
 }
 
 export interface ListVehiclePositionsData {
@@ -389,6 +399,18 @@ export const markPayablePaidRef: MarkPayablePaidRef;
 
 export function markPayablePaid(vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
 export function markPayablePaid(dc: DataConnect, vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
+
+interface SetVehicleDeviceRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: SetVehicleDeviceVariables): MutationRef<SetVehicleDeviceData, SetVehicleDeviceVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: SetVehicleDeviceVariables): MutationRef<SetVehicleDeviceData, SetVehicleDeviceVariables>;
+  operationName: string;
+}
+export const setVehicleDeviceRef: SetVehicleDeviceRef;
+
+export function setVehicleDevice(vars: SetVehicleDeviceVariables): MutationPromise<SetVehicleDeviceData, SetVehicleDeviceVariables>;
+export function setVehicleDevice(dc: DataConnect, vars: SetVehicleDeviceVariables): MutationPromise<SetVehicleDeviceData, SetVehicleDeviceVariables>;
 
 interface UpdateVehiclePositionRef {
   /* Allow users to create refs without passing in DataConnect */
