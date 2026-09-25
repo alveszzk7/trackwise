@@ -10,6 +10,7 @@ import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui'
 import { CashflowChart, CashPoint, Sparkline } from '@/components/Charts';
 import { forecastCashflow, brl } from '@/services/projections';
 import { useFleetCosts } from '@/hooks/useFleetCosts';
+import { useAlerts } from '@/hooks/useAlerts';
 import { TruckIcon } from '@/components/TruckIcon';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
@@ -34,6 +35,9 @@ export default function Home() {
     const proj: CashPoint[] = f.labels.map((label, i) => ({ label, inc: f.inc[i], exp: f.exp[i], projected: true }));
     return [...base, ...proj];
   }, [range]);
+
+  const isDriverRole = user?.role === 'operador';
+  const alerts = useAlerts({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
 
   if (!user) return null;
   const isDriver = user.role === 'operador';
@@ -62,6 +66,8 @@ export default function Home() {
           <DriverHome onOpen={setSheet} />
         ) : (
           <>
+            <AlertsCard a={alerts} canFinance={can('finance')} canFleet={can('fleet')} />
+
             {can('finance') && (
               <View style={{ paddingHorizontal: spacing.lg }}>
                 <Hero>
@@ -245,6 +251,51 @@ function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
 }
 
 // ---- pequenos componentes -------------------------------------------------
+/** Central de alertas: contas, manutenção e documentos que precisam de atenção. */
+function AlertsCard({ a, canFinance, canFleet }: { a: ReturnType<typeof useAlerts>; canFinance: boolean; canFleet: boolean }) {
+  const { c } = useTheme();
+  const router = useRouter();
+  if (a.loading) return null;
+
+  const rows = [
+    canFinance && { key: 'bills', icon: 'wallet-outline' as const, label: 'Contas', over: a.billsOverdue, soon: a.billsSoon, route: '/contas' },
+    canFleet && { key: 'maint', icon: 'construct-outline' as const, label: 'Manutenção', over: a.maintOverdue, soon: a.maintSoon, route: '/manutencao' },
+    canFleet && { key: 'docs', icon: 'document-text-outline' as const, label: 'Documentos', over: a.docsOverdue, soon: a.docsSoon, route: '/documentos' },
+  ].filter(Boolean) as { key: string; icon: any; label: string; over: number; soon: number; route: string }[];
+  if (rows.length === 0) return null;
+
+  const allClear = a.total === 0;
+  return (
+    <View style={{ paddingHorizontal: spacing.lg, marginTop: 8 }}>
+      <Card style={{ paddingVertical: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 4 }}>
+          <Ionicons name={allClear ? 'checkmark-circle' : 'alert-circle'} size={16} color={allClear ? c.good : c.bad} />
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 12.5, color: c.text }}>{allClear ? 'Tudo em dia' : 'Precisa de atenção'}</Text>
+        </View>
+        {rows.map((r, i) => {
+          const pill = r.over > 0
+            ? { t: `${r.over} vencida${r.over > 1 ? 's' : ''}`, fg: c.bad, bg: c.badSoft }
+            : r.soon > 0
+            ? { t: `${r.soon} a vencer`, fg: '#C9860C', bg: c.amberSoft }
+            : { t: 'em dia', fg: c.good, bg: c.goodSoft };
+          return (
+            <Pressable key={r.key} onPress={() => router.push(r.route as any)} accessibilityRole="button"
+              accessibilityLabel={`${r.label}: ${pill.t}`}
+              style={({ pressed }) => [styles.row, { paddingVertical: 11 }, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }, pressed && { opacity: 0.7 }]}>
+              <Ionicons name={r.icon} size={18} color={c.muted} />
+              <Text style={{ flex: 1, fontSize: 13, color: c.text, fontFamily: font.bodyBold }}>{r.label}</Text>
+              <View style={{ backgroundColor: pill.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 }}>
+                <Text style={{ color: pill.fg, fontSize: 10.5, fontFamily: font.bodyBold }}>{pill.t}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={15} color={c.muted2} />
+            </Pressable>
+          );
+        })}
+      </Card>
+    </View>
+  );
+}
+
 function MiniStat({ label, value, light }: { label: string; value: string; light?: boolean }) {
   const { c } = useTheme();
   return (
