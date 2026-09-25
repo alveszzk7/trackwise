@@ -60,7 +60,9 @@ Quando um fator estiver "sem dados", não avalie esse ponto; no máximo diga que
 Devolva um "resumo" (2 a 3 frases) e 2 a 4 "dicas" curtas e acionáveis de coaching.`;
 
 async function callGemini(prompt) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+  // Chave no header (x-goog-api-key): jeito recomendado e compatível com o
+  // formato antigo (AIza...) e o novo (AQ...).
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
   const body = {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ parts: [{ text: prompt }] }],
@@ -77,7 +79,11 @@ async function callGemini(prompt) {
       },
     },
   };
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+    body: JSON.stringify(body),
+  });
   if (!r.ok) throw new Error(`gemini ${r.status}: ${await r.text()}`);
   const data = await r.json();
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
