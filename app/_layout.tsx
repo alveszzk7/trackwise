@@ -53,6 +53,7 @@ function RootNavigator() {
         <Stack.Screen name="manutencao" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="documentos" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="rentabilidade" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="importar-cte" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <OfflineBanner />
     </>

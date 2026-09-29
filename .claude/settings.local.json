@@ -128,7 +128,8 @@
       "PowerShell(Stop-Process -Force -ErrorAction SilentlyContinue)",
       "PowerShell(Start-Process -FilePath \"C:\\\\Program Files\\\\Mozilla Firefox\\\\uninstall\\\\helper.exe\" -ArgumentList \"/S\" -Wait)",
       "PowerShell(Start-Process -FilePath \"C:\\\\Program Files \\(x86\\)\\\\Mozilla Maintenance Service\\\\uninstall.exe\" -ArgumentList \"/S\" -Wait)",
-      "mcp__03c46b3a-4a53-4dd3-a37a-29cc321f12f9__whoami"
+      "mcp__03c46b3a-4a53-4dd3-a37a-29cc321f12f9__whoami",
+      "Bash(npx --yes eas-cli update --branch preview --environment preview --message \"notificacoes reais, PDF de conformidade, home real e importar CT-e\" --non-interactive)"
     ]
   }
 }

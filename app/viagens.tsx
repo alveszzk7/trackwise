@@ -59,15 +59,26 @@ export default function Viagens() {
           title="Viagens"
           subtitle="Quanto cada frete realmente deu"
           right={
-            <Pressable
-              onPress={() => router.back()}
-              accessibilityRole="button"
-              accessibilityLabel="Voltar"
-              hitSlop={8}
-              style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}
-            >
-              <Ionicons name="close" size={18} color={c.text} />
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable
+                onPress={() => router.push('/importar-cte' as any)}
+                accessibilityRole="button"
+                accessibilityLabel="Importar CT-e"
+                hitSlop={8}
+                style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}
+              >
+                <Ionicons name="cloud-upload-outline" size={17} color={c.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.back()}
+                accessibilityRole="button"
+                accessibilityLabel="Voltar"
+                hitSlop={8}
+                style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}
+              >
+                <Ionicons name="close" size={18} color={c.text} />
+              </Pressable>
+            </View>
           }
         />
 

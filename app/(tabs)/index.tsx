@@ -158,6 +158,7 @@ export default function Home() {
               {can('finance') && <Qa icon="remove" bg={c.badSoft} fg={c.bad} label="Despesa" onPress={() => setSheet('despesa')} />}
               {can('fleet') && <Qa icon="map-outline" bg={c.primarySoft} fg={c.primary} label="Viagem" onPress={() => setSheet('viagem')} />}
               {can('fleet') && <Qa icon="water-outline" bg={c.amberSoft} fg="#C9860C" label="Abastecer" onPress={() => setSheet('abastecimento')} />}
+              {can('fleet') && <Qa icon="cloud-upload-outline" bg={c.primarySoft} fg={c.primary} label="CT-e" onPress={() => router.push('/importar-cte' as any)} />}
             </View>
 
             {/* M2M ao vivo */}
