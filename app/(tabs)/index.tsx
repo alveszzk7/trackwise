@@ -11,6 +11,7 @@ import { CashflowChart, CashPoint, Sparkline } from '@/components/Charts';
 import { forecastCashflow, brl } from '@/services/projections';
 import { useFleetCosts } from '@/hooks/useFleetCosts';
 import { useAlerts } from '@/hooks/useAlerts';
+import { useHomeStats } from '@/hooks/useHomeStats';
 import { TruckIcon } from '@/components/TruckIcon';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
@@ -38,6 +39,11 @@ export default function Home() {
 
   const isDriverRole = user?.role === 'operador';
   const alerts = useAlerts({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
+  const stats = useHomeStats({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
+  const kmFmt = (n: number) => `${Math.round(n).toLocaleString('pt-BR')} km`;
+  const costlyRows = stats.costly.length > 0
+    ? stats.costly.map((v) => ({ key: v.plate, plate: v.plate, model: v.model, sub: `${brl(v.costPerKm)}/km · ${Math.round(v.km)} km`, right: brl(v.totalCost), id: undefined as string | undefined }))
+    : vehicles.slice(0, 3).map((v) => ({ key: v.id, plate: v.plate, model: v.model, sub: `${v.costPerKm}/km · ${v.kmMonth} km`, right: v.totalCost, id: v.id as string | undefined }));
 
   if (!user) return null;
   const isDriver = user.role === 'operador';
@@ -100,20 +106,20 @@ export default function Home() {
             <View style={styles.grid}>
               {can('finance') && (
                 <>
-                  <KpiCard label="Entradas (pagas)" value={financeKpis.revenue} trend="Jul + Ago" trendUp
+                  <KpiCard label="Entradas (pagas)" value={stats.hasFinance ? brl(stats.revenue) : financeKpis.revenue} trend="Jul + Ago" trendUp
                     icon={<Badge bg={c.goodSoft} fg={c.good} name="trending-up" />}
                     spark={<Sparkline values={financeCashflow['6'].inc} color={c.good} width={52} height={22} />} />
-                  <KpiCard label="Saídas (pagas)" value={financeKpis.expense} trend="Jul + Ago"
+                  <KpiCard label="Saídas (pagas)" value={stats.hasFinance ? brl(stats.expense) : financeKpis.expense} trend="Jul + Ago"
                     icon={<Badge bg={c.badSoft} fg={c.bad} name="trending-down" />}
                     spark={<Sparkline values={financeCashflow['6'].exp} color={c.bad} width={52} height={22} />} />
                 </>
               )}
               {can('fleet') && (
                 <>
-                  <KpiCard label="Rodados no mês" value={kpis.kmMonth} trend="▲ 24 viagens" trendUp
+                  <KpiCard label="Rodados no mês" value={stats.hasFleet && stats.kmMonth > 0 ? kmFmt(stats.kmMonth) : kpis.kmMonth} trend="▲ 24 viagens" trendUp
                     icon={<Badge bg={c.primarySoft} fg={c.primary} name="speedometer" />}
                     spark={<Sparkline values={operational.kmPerDay.values} color={c.primary} width={52} height={22} />} />
-                  <KpiCard label="Veículos ativos" value={kpis.vehiclesActive}
+                  <KpiCard label="Veículos ativos" value={stats.hasFleet ? String(stats.vehiclesActive) : kpis.vehiclesActive}
                     icon={
                       <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.amberSoft, alignItems: 'center', justifyContent: 'center' }}>
                         <TruckIcon size={20} color="#C9860C" />
@@ -184,18 +190,19 @@ export default function Home() {
             {/* Top veículos */}
             {can('fleet') && (
               <>
-                <SectionHeader title="Veículos mais custosos" action="Frota" onAction={() => router.push('/(tabs)/frota')} />
+                <SectionHeader title="Veículos mais custosos" action={stats.costly.length > 0 ? 'Rentabilidade' : 'Frota'} onAction={() => router.push((stats.costly.length > 0 ? '/rentabilidade' : '/(tabs)/frota') as any)} />
                 <Card style={{ marginHorizontal: spacing.lg }}>
-                  {vehicles.slice(0, 3).map((v, i) => (
-                    <Pressable key={v.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push(`/veiculo/${v.id}`)}>
+                  {costlyRows.map((v, i) => (
+                    <Pressable key={v.key} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}
+                      onPress={() => router.push((v.id ? `/veiculo/${v.id}` : '/rentabilidade') as any)}>
                       <View style={[styles.rank, { backgroundColor: c.surface2 }]}>
                         <Text style={{ fontFamily: font.display, color: c.muted }}>{i + 1}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }}>{v.plate} · {v.model}</Text>
-                        <Text style={{ fontSize: 11, color: c.muted }}>{v.costPerKm}/km · {v.kmMonth} km</Text>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }}>{v.plate}{v.model ? ` · ${v.model}` : ''}</Text>
+                        <Text style={{ fontSize: 11, color: c.muted }}>{v.sub}</Text>
                       </View>
-                      <Text style={{ fontFamily: font.display, color: c.text }}>{v.totalCost}</Text>
+                      <Text style={{ fontFamily: font.display, color: c.text }}>{v.right}</Text>
                     </Pressable>
                   ))}
                 </Card>

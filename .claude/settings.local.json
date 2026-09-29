@@ -123,7 +123,12 @@
       "mcp__visualize__read_me",
       "mcp__visualize__show_widget",
       "Bash(npx --yes eas-cli update --branch preview --environment preview --message \"frota: atalhos em faixa horizontal\" --non-interactive)",
-      "Bash(npx --yes eas-cli update --branch preview --environment preview --message \"frota: alternador faixa/grade\" --non-interactive)"
+      "Bash(npx --yes eas-cli update --branch preview --environment preview --message \"frota: alternador faixa/grade\" --non-interactive)",
+      "PowerShell(Get-Process firefox -ErrorAction SilentlyContinue)",
+      "PowerShell(Stop-Process -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(Start-Process -FilePath \"C:\\\\Program Files\\\\Mozilla Firefox\\\\uninstall\\\\helper.exe\" -ArgumentList \"/S\" -Wait)",
+      "PowerShell(Start-Process -FilePath \"C:\\\\Program Files \\(x86\\)\\\\Mozilla Maintenance Service\\\\uninstall.exe\" -ArgumentList \"/S\" -Wait)",
+      "mcp__03c46b3a-4a53-4dd3-a37a-29cc321f12f9__whoami"
     ]
   }
 }

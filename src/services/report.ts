@@ -6,10 +6,11 @@ import { drivers, ratingOf, ratingLabel, fleetScore } from '@/data/drivers';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const nf = (v: number) => v.toLocaleString('pt-BR');
-const today = () => new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+export const reportDate = () => new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+const today = reportDate;
 
 /** Estilos compartilhados pelos relatórios (mantém identidade visual do PDF). */
-const REPORT_CSS = `
+export const REPORT_CSS = `
     * { box-sizing:border-box; }
     body { font-family:-apple-system,Roboto,'Segoe UI',sans-serif; color:#0B1E3F; margin:0; padding:32px; }
     .head { display:flex; align-items:center; gap:14px; border-bottom:3px solid #3355FF; padding-bottom:16px; }
@@ -36,7 +37,7 @@ const REPORT_CSS = `
     .foot { margin-top:28px; color:#9aa6bf; font-size:10px; text-align:center; }`;
 
 /** Gera o PDF a partir do HTML e abre o compartilhamento nativo. */
-async function shareHtml(html: string, dialogTitle: string): Promise<void> {
+export async function shareHtml(html: string, dialogTitle: string): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle, UTI: 'com.adobe.pdf' });

@@ -13,6 +13,7 @@ import {
 import {
   rankDocuments, documentsSummary, docLabel, scopeOf, DOC_TYPES, type DocLike, type DocStatus,
 } from '@/services/documents';
+import { exportComplianceReport } from '@/services/complianceReport';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -72,10 +73,17 @@ export default function Documentos() {
         <ScreenHeader
           eyebrow="FROTA" title="Documentos" subtitle="Vencimentos com aviso antecipado"
           right={
-            <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}
-              style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
-              <Ionicons name="close" size={18} color={c.text} />
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable onPress={() => exportComplianceReport().catch(() => Alert.alert('Erro', 'Não foi possível gerar o PDF.'))}
+                accessibilityRole="button" accessibilityLabel="Exportar PDF" hitSlop={8}
+                style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
+                <Ionicons name="document-text-outline" size={17} color={c.text} />
+              </Pressable>
+              <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}
+                style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
+                <Ionicons name="close" size={18} color={c.text} />
+              </Pressable>
+            </View>
           }
         />
 

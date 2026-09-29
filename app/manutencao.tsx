@@ -14,6 +14,7 @@ import {
 import {
   fleetMaintenance, maintenanceLabel, MAINT_TYPES, type PlanLike, type OrderLike, type MaintStatus,
 } from '@/services/maintenance';
+import { exportComplianceReport } from '@/services/complianceReport';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const STATUS: Record<MaintStatus, { label: string; tone: 'good' | 'warn' | 'bad' | 'mute' }> = {
@@ -82,10 +83,17 @@ export default function Manutencao() {
         <ScreenHeader
           eyebrow="FROTA" title="Manutenção" subtitle="Preventiva por km e por data"
           right={
-            <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}
-              style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
-              <Ionicons name="close" size={18} color={c.text} />
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable onPress={() => exportComplianceReport().catch(() => Alert.alert('Erro', 'Não foi possível gerar o PDF.'))}
+                accessibilityRole="button" accessibilityLabel="Exportar PDF" hitSlop={8}
+                style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
+                <Ionicons name="document-text-outline" size={17} color={c.text} />
+              </Pressable>
+              <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}
+                style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
+                <Ionicons name="close" size={18} color={c.text} />
+              </Pressable>
+            </View>
           }
         />
 
