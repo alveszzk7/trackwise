@@ -8,14 +8,15 @@ import {
   signOut as firebaseSignOut,
 } from 'firebase/auth';
 import { firebaseAuth } from '@/services/firebase';
+import { canAccess, ROLE_SECTIONS, type Role, type Section } from '@/services/permissions';
+
+export type { Role, Section };
 
 /**
  * Controle de acesso (RBAC) — perfis definidos no documento do projeto:
  * Administrador, Gestor de Frota, Financeiro e Operador/Motorista.
  * Cada perfil libera um conjunto de módulos (tabs) e seções da home.
  */
-export type Role = 'admin' | 'gestor' | 'financeiro' | 'operador';
-export type Section = 'finance' | 'fleet';
 export type TabKey = 'home' | 'operacao' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'usuarios' | 'perfil';
 
 export type User = {
@@ -30,7 +31,7 @@ type RoleConfig = {
   name: string;
   short: string;
   tabs: TabKey[];
-  sections: Section[]; // seções visíveis na home; [] = todas
+  sections: Section[]; // seções de dados liberadas (finance/fleet); [] = nenhuma
   home: TabKey;
 };
 
@@ -40,28 +41,28 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
     short: 'Administrador · acesso total',
     // Perfil fica acessível pelo avatar no topo (para caber as abas na barra).
     tabs: ['home', 'operacao', 'frota', 'm2m', 'financeiro', 'usuarios'],
-    sections: ['finance', 'fleet'],
+    sections: ROLE_SECTIONS.admin,
     home: 'home',
   },
   gestor: {
     name: 'Gestor de Frota',
     short: 'Gestor de Frota',
     tabs: ['home', 'operacao', 'frota', 'm2m', 'perfil'],
-    sections: ['fleet'],
+    sections: ROLE_SECTIONS.gestor,
     home: 'home',
   },
   financeiro: {
     name: 'Financeiro',
     short: 'Financeiro',
     tabs: ['home', 'financeiro', 'perfil'],
-    sections: ['finance'],
+    sections: ROLE_SECTIONS.financeiro,
     home: 'home',
   },
   operador: {
     name: 'Operador / Motorista',
     short: 'Operador / Motorista',
     tabs: ['motorista', 'perfil'],
-    sections: [],
+    sections: ROLE_SECTIONS.operador,
     home: 'motorista',
   },
 };
@@ -129,11 +130,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       ready,
       config: user ? ROLE_CONFIG[user.role] : null,
-      can: (section) => {
-        if (!user) return false;
-        const secs = ROLE_CONFIG[user.role].sections;
-        return secs.length === 0 || secs.includes(section);
-      },
+      // Só libera a seção listada explicitamente no perfil. (Antes, lista vazia
+      // significava "tudo" — e o perfil Motorista, que tem [], passava em
+      // finance/fleet e via contas e documentos nas notificações.)
+      can: (section) => canAccess(user?.role, section),
       // Demo (fallback): entra como admin sem OAuth real.
       signInWithGoogle: async () => persist(DEMO_USERS.admin),
       // Login Google REAL: troca o id_token do Google por sessão do Firebase.

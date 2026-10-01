@@ -7,6 +7,7 @@ import { Card, SectionHeader, ScreenHeader, EmptyState } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { dbEnabled, dbListVehicles, dbSetVehicleDevice, type DbVehicle } from '@/services/db';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
+import { useAuth } from '@/context/AuthContext';
 
 /** ISO -> "há X s / min". */
 function ago(iso: string): string {
@@ -19,6 +20,9 @@ function ago(iso: string): string {
 export default function Rastrear() {
   const { c } = useTheme();
   const router = useRouter();
+  const { user } = useAuth();
+  // Vincular IMEI de rastreador é tarefa de gestão — o motorista só rastreia.
+  const canManage = user?.role === 'admin' || user?.role === 'gestor';
   const [vehicles, setVehicles] = useState<DbVehicle[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
@@ -197,7 +201,8 @@ export default function Rastrear() {
               </Card>
             ) : null}
 
-            {/* Rastreador de hardware: vincula o IMEI ao caminhão */}
+            {/* Rastreador de hardware: vincula o IMEI ao caminhão (só gestão) */}
+            {canManage && (<>
             <SectionHeader title="Rastreador de hardware (IMEI)" />
             <Card style={{ marginHorizontal: spacing.lg, padding: 14, gap: 4 }}>
               <Text style={{ fontSize: 12, color: c.muted, lineHeight: 18, marginBottom: 6 }}>
@@ -242,6 +247,7 @@ export default function Rastrear() {
                 </View>
               ))}
             </Card>
+            </>)}
           </>
         )}
       </ResponsiveScroll>

@@ -3,6 +3,9 @@ import { dbListVehicles, dbListMaintenancePlans, dbListMaintenanceOrders, dbList
 import { fleetMaintenance, maintenanceLabel, type PlanLike, type OrderLike } from './maintenance';
 import { rankDocuments, docLabel } from './documents';
 
+/** Escapa texto digitado pelo usuário antes de entrar no HTML do PDF. */
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
+
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const fmt = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return m ? `${String(d).padStart(2, '0')}/${MONTHS[m - 1]}/${y}` : iso; };
 
@@ -39,7 +42,7 @@ export async function exportComplianceReport(): Promise<void> {
           m.kmRemaining != null ? (m.kmRemaining >= 0 ? `faltam ${Math.round(m.kmRemaining)} km` : `${Math.abs(Math.round(m.kmRemaining))} km além`) : null,
           m.daysRemaining != null ? (m.daysRemaining >= 0 ? `${m.daysRemaining} dias` : `${Math.abs(m.daysRemaining)} dias atrás`) : null,
         ].filter(Boolean).join(' · ');
-        return `<tr><td><strong>${m.plan.vehiclePlate ?? 'Frota'}</strong></td><td>${maintenanceLabel(m.plan.type, m.plan.label)}</td><td>${mTag(m.status)}</td><td class="r">${det || '—'}</td></tr>`;
+        return `<tr><td><strong>${esc(m.plan.vehiclePlate ?? 'Frota')}</strong></td><td>${esc(maintenanceLabel(m.plan.type, m.plan.label))}</td><td>${mTag(m.status)}</td><td class="r">${det || '—'}</td></tr>`;
       }).join('')
     : '<tr><td colspan="4" style="color:#9aa6bf">Nenhum plano de manutenção cadastrado.</td></tr>';
 
@@ -48,7 +51,7 @@ export async function exportComplianceReport(): Promise<void> {
     ? docRows.map((d) => {
         const alvo = d.vehiclePlate || d.driverName || 'Empresa';
         const quando = d.daysRemaining < 0 ? `venceu há ${Math.abs(d.daysRemaining)} dias` : d.daysRemaining === 0 ? 'vence hoje' : `em ${d.daysRemaining} dias`;
-        return `<tr><td><strong>${docLabel(d.type, d.label)}</strong></td><td>${alvo}</td><td>${dTag(d.status)}</td><td class="r">${fmt(d.dueDate)} · ${quando}</td></tr>`;
+        return `<tr><td><strong>${esc(docLabel(d.type, d.label))}</strong></td><td>${esc(alvo)}</td><td>${dTag(d.status)}</td><td class="r">${fmt(d.dueDate)} · ${quando}</td></tr>`;
       }).join('')
     : '<tr><td colspan="4" style="color:#9aa6bf">Nenhum documento cadastrado.</td></tr>';
 

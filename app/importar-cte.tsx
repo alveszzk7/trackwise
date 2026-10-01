@@ -46,6 +46,8 @@ export default function ImportarCte() {
 
   const createTrip = async () => {
     if (!origin.trim() || !destination.trim()) { Alert.alert('Faltam dados', 'Origem e destino são obrigatórios.'); return; }
+    // Frete zerado distorce margem e rentabilidade — exige um valor real.
+    if (num(freight) <= 0) { Alert.alert('Valor do frete', 'Informe o valor do frete (maior que zero).'); return; }
     setSaving(true);
     try {
       const vehicleId = plate.trim() ? await dbFindVehicleIdByPlate(plate.trim()) : undefined;

@@ -106,17 +106,18 @@ export default function Home() {
             <View style={styles.grid}>
               {can('finance') && (
                 <>
-                  <KpiCard label="Entradas (pagas)" value={stats.hasFinance ? brl(stats.revenue) : financeKpis.revenue} trend="Jul + Ago" trendUp
+                  <KpiCard label="Entradas (pagas)" value={stats.hasFinance ? brl(stats.revenue) : financeKpis.revenue} trend={stats.hasFinance ? undefined : 'Jul + Ago'} trendUp
                     icon={<Badge bg={c.goodSoft} fg={c.good} name="trending-up" />}
                     spark={<Sparkline values={financeCashflow['6'].inc} color={c.good} width={52} height={22} />} />
-                  <KpiCard label="Saídas (pagas)" value={stats.hasFinance ? brl(stats.expense) : financeKpis.expense} trend="Jul + Ago"
+                  <KpiCard label="Saídas (pagas)" value={stats.hasFinance ? brl(stats.expense) : financeKpis.expense} trend={stats.hasFinance ? undefined : 'Jul + Ago'}
                     icon={<Badge bg={c.badSoft} fg={c.bad} name="trending-down" />}
                     spark={<Sparkline values={financeCashflow['6'].exp} color={c.bad} width={52} height={22} />} />
                 </>
               )}
               {can('fleet') && (
                 <>
-                  <KpiCard label="Rodados no mês" value={stats.hasFleet && stats.kmMonth > 0 ? kmFmt(stats.kmMonth) : kpis.kmMonth} trend="▲ 24 viagens" trendUp
+                  <KpiCard label="Rodados no mês" value={stats.hasFleet && stats.kmMonth > 0 ? kmFmt(stats.kmMonth) : kpis.kmMonth}
+                    trend={stats.hasFleet && stats.kmMonth > 0 ? `${stats.tripsMonth} viage${stats.tripsMonth === 1 ? 'm' : 'ns'}` : '▲ 24 viagens'} trendUp
                     icon={<Badge bg={c.primarySoft} fg={c.primary} name="speedometer" />}
                     spark={<Sparkline values={operational.kmPerDay.values} color={c.primary} width={52} height={22} />} />
                   <KpiCard label="Veículos ativos" value={stats.hasFleet ? String(stats.vehiclesActive) : kpis.vehiclesActive}
@@ -220,6 +221,7 @@ export default function Home() {
 
 function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
   const { c } = useTheme();
+  const router = useRouter();
   return (
     <>
       <View style={[styles.offbanner, { backgroundColor: c.amberSoft }]}>
@@ -238,6 +240,7 @@ function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
       </View>
 
       <BigButton icon="play" bg={c.goodSoft} fg={c.good} title="Iniciar viagem" desc="Registra hodômetro de saída" onPress={() => onOpen('viagem')} />
+      <BigButton icon="navigate" bg={c.primarySoft} fg={c.primary} title="Rastrear pelo celular" desc="Compartilha sua posição no mapa da frota" onPress={() => router.push('/rastrear' as any)} />
       <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />
       <BigButton icon="receipt-outline" bg={c.amberSoft} fg="#C9860C" title="Lançar despesa" desc="Combustível, pedágio, manutenção" onPress={() => onOpen('despesa')} />
 

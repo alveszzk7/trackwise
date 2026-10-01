@@ -8,6 +8,7 @@ cd /d "%~dp0.."
 set "MSG=%EAS_MSG%"
 if "%MSG%"=="" set "MSG=auto update"
 echo [%date% %time%] publicando: %MSG% > "%~dp0eas-last.log"
-call npx eas-cli update --branch preview --environment preview --message "%MSG%" --non-interactive >> "%~dp0eas-last.log" 2>&1
+rem --yes: sem ele o npx pergunta "Ok to proceed?" e o processo em 2o plano trava.
+call npx --yes eas-cli update --branch preview --environment preview --message "%MSG%" --non-interactive >> "%~dp0eas-last.log" 2>&1
 echo [%date% %time%] fim (exit %ERRORLEVEL%) >> "%~dp0eas-last.log"
 endlocal

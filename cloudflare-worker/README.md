@@ -18,13 +18,17 @@ HE-214W ─4G→ plataforma ─webhook(POST)→ [Worker] ─→ Data Connect ─
    npx wrangler login          # abre o navegador pra você autorizar
    ```
 
-3. **Define a chave secreta** do webhook (a mesma que o Worker exige):
+3. **Define a chave secreta** do webhook. Gere uma nova (nunca commite a chave):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+   ```
+   e cadastre no Worker:
    ```bash
    npx wrangler secret put INGEST_TOKEN
    ```
    Quando pedir o valor, cole:
    ```
-   b320c2e1b80869b562c95afb9884d2d8f1fe0ecfcd22813d
+   SEU_TOKEN
    ```
 
 4. **Publica**:
@@ -37,7 +41,7 @@ HE-214W ─4G→ plataforma ─webhook(POST)→ [Worker] ─→ Data Connect ─
 ## URL do webhook (o que colar na plataforma do rastreador)
 
 ```
-https://trackwise-ingest.SEU-USUARIO.workers.dev/?token=b320c2e1b80869b562c95afb9884d2d8f1fe0ecfcd22813d
+https://trackwise-ingest.SEU-USUARIO.workers.dev/?token=SEU_TOKEN
 ```
 Método: **POST**. Cole essa URL no campo de webhook/integração do painel da
 plataforma do HE-214W.
@@ -53,7 +57,7 @@ que a gente finaliza o parser (se algum campo vier com nome diferente).
 
 Teste manual (simula a plataforma):
 ```bash
-curl -X POST "https://trackwise-ingest.SEU-USUARIO.workers.dev/?token=b320c2e1b80869b562c95afb9884d2d8f1fe0ecfcd22813d" \
+curl -X POST "https://trackwise-ingest.SEU-USUARIO.workers.dev/?token=SEU_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"imei":"SEU_IMEI","lat":-23.55,"lng":-46.63,"speed":42}'
 ```

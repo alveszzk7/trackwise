@@ -37,3 +37,6 @@ gradle-clean.txt
 g.txt
 raw.gz
 gradle-log*.txt
+
+# configurações locais do Claude Code (por máquina)
+.claude/settings.local.json

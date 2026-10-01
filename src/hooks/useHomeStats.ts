@@ -11,11 +11,12 @@ export type HomeStats = {
   expense: number;
   hasFleet: boolean;
   kmMonth: number;
+  tripsMonth: number;
   vehiclesActive: number;
   costly: CostlyVehicle[];
 };
 
-const EMPTY: HomeStats = { loading: true, hasFinance: false, revenue: 0, expense: 0, hasFleet: false, kmMonth: 0, vehiclesActive: 0, costly: [] };
+const EMPTY: HomeStats = { loading: true, hasFinance: false, revenue: 0, expense: 0, hasFleet: false, kmMonth: 0, tripsMonth: 0, vehiclesActive: 0, costly: [] };
 
 /** Agregados reais para a home (com flags para o app cair no mock quando vazio). */
 export function useHomeStats({ finance, fleet }: { finance: boolean; fleet: boolean }): HomeStats {
@@ -40,8 +41,11 @@ export function useHomeStats({ finance, fleet }: { finance: boolean; fleet: bool
         }
         if (fleet) {
           const [trips, vehicles] = await Promise.all([dbListTrips(300).catch(() => []), dbListVehicles().catch(() => [])]);
-          next.vehiclesActive = vehicles.length;
-          next.kmMonth = trips.filter((t) => (t.date ?? '').startsWith(ym)).reduce((s, t) => s + (t.distanceKm ?? 0), 0);
+          // "Ativos" = rodando (status on), não a frota inteira.
+          next.vehiclesActive = vehicles.filter((v) => v.status === 'on').length;
+          const monthTrips = trips.filter((t) => (t.date ?? '').startsWith(ym));
+          next.tripsMonth = monthTrips.length;
+          next.kmMonth = monthTrips.reduce((s, t) => s + (t.distanceKm ?? 0), 0);
           const pt: ProfitTrip[] = trips.map((t) => ({
             vehiclePlate: t.vehicle?.plate ?? null, distanceKm: t.distanceKm, freightValue: t.freightValue,
             tollCost: t.tollCost, otherCost: t.otherCost, fuelEntries_on_trip: t.fuelEntries_on_trip,
