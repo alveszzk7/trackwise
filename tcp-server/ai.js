@@ -1,25 +1,35 @@
 'use strict';
 /**
- * Endpoint HTTP de IA — gera a AVALIAÇÃO EM TEXTO e as dicas de coaching do
- * motorista a partir das métricas que o app calcula (a nota continua sendo
- * conta; a IA só descreve os números, não os inventa).
+ * Endpoints HTTP de IA (porta separada, padrão 8080, mesmo processo do TCP):
  *
- * Roda no mesmo processo do servidor TCP (porta separada, padrão 8080).
+ *   POST /ai/driver     avaliação em texto + dicas de coaching de um motorista,
+ *                       a partir das métricas do app (a nota segue por regras;
+ *                       a IA só descreve os números, não os inventa).
+ *   POST /ai/assistant  assistente do dia a dia para o motorista (jornada,
+ *                       descanso, checklist, economia de diesel, documentos).
+ *
+ * Provedor: Grok (xAI) ou Gemini (Google). Escolha com AI_PROVIDER; se não
+ * definir, usa Grok quando XAI_API_KEY existir, senão Gemini.
  *
  * Segurança:
- *  - a chave do Gemini fica AQUI no servidor (env GEMINI_API_KEY), nunca no app;
+ *  - as chaves ficam AQUI no servidor (.env), nunca no app;
  *  - o app manda o ID token do Firebase do usuário logado; validamos pelo
- *    endpoint público do Firebase (accounts:lookup). Sem segredo no aplicativo.
+ *    endpoint público do Firebase (accounts:lookup) antes de gastar a IA.
  */
 const http = require('http');
 
+const XAI_API_KEY = process.env.XAI_API_KEY || '';
+const GROK_MODEL = process.env.GROK_MODEL || 'grok-4';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+const PROVIDER = (process.env.AI_PROVIDER || (XAI_API_KEY ? 'grok' : 'gemini')).toLowerCase();
 const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyD15hdLBKAxlnfG4hV2K5NpUBcH9w3xC5E';
-// Opcional: só estes e-mails podem gerar IA (deixe vazio para qualquer usuário logado).
+// Opcional: só estes e-mails podem usar a IA (vazio = qualquer usuário logado).
 const ALLOWED = (process.env.AI_ALLOWED_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 const log = (...a) => console.log(new Date().toISOString(), '[ai]', ...a);
+const configured = () => (PROVIDER === 'grok' ? !!XAI_API_KEY : !!GEMINI_API_KEY);
+const modelName = () => (PROVIDER === 'grok' ? GROK_MODEL : GEMINI_MODEL);
 
 /** Valida o ID token do Firebase e devolve o e-mail (ou null). */
 async function verifyIdToken(idToken) {
@@ -38,7 +48,47 @@ async function verifyIdToken(idToken) {
   }
 }
 
-function buildPrompt(ev) {
+/**
+ * Chama o provedor escolhido. `messages` = [{ role: 'user'|'assistant', content }].
+ * Com `json: true`, pede a resposta como objeto JSON.
+ */
+async function callLLM(system, messages, { json = false, maxTokens = 700 } = {}) {
+  if (PROVIDER === 'grok') {
+    // API do xAI é compatível com o formato de chat da OpenAI.
+    const r = await fetch('https://api.x.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${XAI_API_KEY}` },
+      body: JSON.stringify({
+        model: GROK_MODEL,
+        temperature: 0.4,
+        max_tokens: maxTokens,
+        messages: [{ role: 'system', content: system }, ...messages],
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
+      }),
+    });
+    if (!r.ok) throw new Error(`grok ${r.status}: ${await r.text()}`);
+    const data = await r.json();
+    return data.choices?.[0]?.message?.content || '';
+  }
+
+  // Gemini: chave no header (aceita o formato antigo AIza... e o novo AQ...).
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+      generationConfig: { temperature: 0.4, maxOutputTokens: maxTokens, ...(json ? { responseMimeType: 'application/json' } : {}) },
+    }),
+  });
+  if (!r.ok) throw new Error(`gemini ${r.status}: ${await r.text()}`);
+  const data = await r.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+}
+
+// ---- /ai/driver: avaliação do motorista -------------------------------------
+
+function buildDriverPrompt(ev) {
   const fatores = (ev.factors || [])
     .map((f) => `- ${f.label}: ${f.available ? `${Math.round(f.score)}/100 (${f.detail})` : 'sem dados (' + f.detail + ')'}`)
     .join('\n');
@@ -51,55 +101,52 @@ Fatores:
 ${fatores}
 
 Destaques:
-${flags}`;
+${flags}
+
+Responda SOMENTE com um JSON no formato {"resumo": "...", "dicas": ["...", "..."]}.`;
 }
 
-const SYSTEM = `Você é um analista de frota. Escreva em português do Brasil, de forma objetiva e profissional, para um GESTOR DE FROTA.
+const DRIVER_SYSTEM = `Você é um analista de frota. Escreva em português do Brasil, de forma objetiva e profissional, para um GESTOR DE FROTA.
 Baseie-se EXCLUSIVAMENTE nos números fornecidos — não invente dados nem números que não estão ali.
 Quando um fator estiver "sem dados", não avalie esse ponto; no máximo diga que ainda falta a telemetria.
 Devolva um "resumo" (2 a 3 frases) e 2 a 4 "dicas" curtas e acionáveis de coaching.`;
 
-async function callGemini(prompt) {
-  // Chave no header (x-goog-api-key): jeito recomendado e compatível com o
-  // formato antigo (AIza...) e o novo (AQ...).
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-  const body = {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.4,
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: 'object',
-        properties: {
-          resumo: { type: 'string' },
-          dicas: { type: 'array', items: { type: 'string' } },
-        },
-        required: ['resumo', 'dicas'],
-      },
-    },
-  };
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) throw new Error(`gemini ${r.status}: ${await r.text()}`);
-  const data = await r.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  const parsed = JSON.parse(text);
-  return { resumo: String(parsed.resumo || ''), dicas: Array.isArray(parsed.dicas) ? parsed.dicas.map(String) : [] };
+function parseJson(text) {
+  const m = String(text).match(/\{[\s\S]*\}/);
+  return JSON.parse(m ? m[0] : text);
 }
 
+// ---- /ai/assistant: ajuda do dia a dia para o motorista ----------------------
+
+const ASSISTANT_SYSTEM = `Você é o assistente do Trackwise para motoristas de caminhão no Brasil.
+Responda em português simples, curto e prático (no máximo 6 frases ou uma lista curta), como um colega experiente de estrada.
+Ajude com: jornada e descanso do motorista (Lei 13.103/2015), checklist do veículo antes de sair, direção econômica e consumo de diesel,
+documentos obrigatórios (CNH, CRLV, ANTT/RNTRC, MOPP, exame toxicológico), carga e descarga, segurança e o que fazer em pane ou acidente.
+Regras:
+- Você NÃO tem dados em tempo real (trânsito, clima, preço do diesel, bloqueios). Diga isso e oriente onde consultar, sem inventar.
+- Em leis e prazos, dê a regra geral e recomende confirmar com a empresa ou o órgão responsável.
+- Em emergência com risco à vida, mande ligar 193 (bombeiros), 192 (SAMU) ou 191 (PRF) antes de qualquer outra coisa.
+- Nunca incentive descumprir descanso, excesso de velocidade ou dirigir cansado.`;
+
+/** Mantém só as últimas mensagens e limita o tamanho (controla custo e abuso). */
+function sanitizeMessages(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(-10)
+    .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }));
+}
+
+// ---- servidor -----------------------------------------------------------------
+
 function send(res, status, obj) {
-  const payload = JSON.stringify(obj);
   res.writeHead(status, {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
   });
-  res.end(payload);
+  res.end(JSON.stringify(obj));
 }
 
 function readJson(req) {
@@ -110,32 +157,55 @@ function readJson(req) {
   });
 }
 
+async function authorize(body) {
+  const email = await verifyIdToken(body && body.idToken);
+  if (!email) return { error: [401, 'não autenticado'] };
+  if (ALLOWED.length && !ALLOWED.includes(email)) return { error: [403, 'sem permissão'] };
+  return { email };
+}
+
 function startAiServer(port) {
   const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') return send(res, 204, {});
-    if (req.method === 'GET') return send(res, 200, { ok: true, ai: !!GEMINI_API_KEY, model: GEMINI_MODEL });
-    if (req.method !== 'POST' || !req.url.startsWith('/ai/driver')) return send(res, 404, { error: 'not found' });
-
-    if (!GEMINI_API_KEY) return send(res, 503, { error: 'IA não configurada (defina GEMINI_API_KEY)' });
+    if (req.method === 'GET') return send(res, 200, { ok: true, ai: configured(), provider: PROVIDER, model: modelName() });
+    if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
+    if (!configured()) return send(res, 503, { error: `IA não configurada (defina ${PROVIDER === 'grok' ? 'XAI_API_KEY' : 'GEMINI_API_KEY'})` });
 
     const body = await readJson(req);
-    if (!body || !body.evaluation) return send(res, 400, { error: 'envie { idToken, evaluation }' });
-
-    const email = await verifyIdToken(body.idToken);
-    if (!email) return send(res, 401, { error: 'não autenticado' });
-    if (ALLOWED.length && !ALLOWED.includes(email)) return send(res, 403, { error: 'sem permissão' });
+    if (!body) return send(res, 400, { error: 'JSON inválido' });
+    const auth = await authorize(body);
+    if (auth.error) return send(res, auth.error[0], { error: auth.error[1] });
 
     try {
-      const out = await callGemini(buildPrompt(body.evaluation));
-      log('gerado para', body.evaluation.driver, 'por', email);
-      send(res, 200, out);
+      if (req.url.startsWith('/ai/driver')) {
+        if (!body.evaluation) return send(res, 400, { error: 'envie { idToken, evaluation }' });
+        const text = await callLLM(DRIVER_SYSTEM, [{ role: 'user', content: buildDriverPrompt(body.evaluation) }], { json: true });
+        const parsed = parseJson(text);
+        log('avaliação gerada para', body.evaluation.driver, 'por', auth.email);
+        return send(res, 200, {
+          resumo: String(parsed.resumo || ''),
+          dicas: Array.isArray(parsed.dicas) ? parsed.dicas.map(String) : [],
+        });
+      }
+
+      if (req.url.startsWith('/ai/assistant')) {
+        const messages = sanitizeMessages(body.messages);
+        if (!messages.length || messages[messages.length - 1].role !== 'user') {
+          return send(res, 400, { error: 'envie { idToken, messages: [{ role: "user", content }] }' });
+        }
+        const reply = await callLLM(ASSISTANT_SYSTEM, messages, { maxTokens: 500 });
+        log('assistente respondeu', auth.email);
+        return send(res, 200, { reply: String(reply).trim() });
+      }
+
+      return send(res, 404, { error: 'not found' });
     } catch (e) {
-      log('erro gemini:', e && e.message);
-      send(res, 502, { error: 'falha ao gerar avaliação' });
+      log(`erro ${PROVIDER}:`, e && e.message);
+      return send(res, 502, { error: 'falha ao gerar resposta' });
     }
   });
-  server.listen(port, () => log(`IA (Gemini ${GEMINI_MODEL}) escutando na porta ${port}${GEMINI_API_KEY ? '' : ' — SEM chave ainda'}`));
+  server.listen(port, () => log(`IA (${PROVIDER} · ${modelName()}) escutando na porta ${port}${configured() ? '' : ' — SEM chave ainda'}`));
   return server;
 }
 
-module.exports = { startAiServer, buildPrompt, verifyIdToken };
+module.exports = { startAiServer, buildDriverPrompt, sanitizeMessages, verifyIdToken };

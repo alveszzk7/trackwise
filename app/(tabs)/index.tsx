@@ -160,6 +160,7 @@ export default function Home() {
               {can('fleet') && <Qa icon="map-outline" bg={c.primarySoft} fg={c.primary} label="Viagem" onPress={() => setSheet('viagem')} />}
               {can('fleet') && <Qa icon="water-outline" bg={c.amberSoft} fg="#C9860C" label="Abastecer" onPress={() => setSheet('abastecimento')} />}
               {can('fleet') && <Qa icon="cloud-upload-outline" bg={c.primarySoft} fg={c.primary} label="CT-e" onPress={() => router.push('/importar-cte' as any)} />}
+              {can('fleet') && <Qa icon="chatbubbles-outline" bg={c.goodSoft} fg={c.good} label="Assistente" onPress={() => router.push('/assistente' as any)} />}
             </View>
 
             {/* M2M ao vivo */}
@@ -241,6 +242,7 @@ function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
 
       <BigButton icon="play" bg={c.goodSoft} fg={c.good} title="Iniciar viagem" desc="Registra hodômetro de saída" onPress={() => onOpen('viagem')} />
       <BigButton icon="navigate" bg={c.primarySoft} fg={c.primary} title="Rastrear pelo celular" desc="Compartilha sua posição no mapa da frota" onPress={() => router.push('/rastrear' as any)} />
+      <BigButton icon="chatbubbles-outline" bg={c.goodSoft} fg={c.good} title="Assistente da estrada" desc="Jornada, descanso, checklist, diesel e documentos" onPress={() => router.push('/assistente' as any)} />
       <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />
       <BigButton icon="receipt-outline" bg={c.amberSoft} fg="#C9860C" title="Lançar despesa" desc="Combustível, pedágio, manutenção" onPress={() => onOpen('despesa')} />
 
