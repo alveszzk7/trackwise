@@ -17,7 +17,7 @@ export type { Role, Section };
  * Administrador, Gestor de Frota, Financeiro e Operador/Motorista.
  * Cada perfil libera um conjunto de módulos (tabs) e seções da home.
  */
-export type TabKey = 'home' | 'operacao' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'usuarios' | 'perfil';
+export type TabKey = 'home' | 'operacao' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'ia' | 'usuarios' | 'perfil';
 
 export type User = {
   role: Role;
@@ -40,14 +40,14 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
     name: 'Administrador',
     short: 'Administrador · acesso total',
     // Perfil fica acessível pelo avatar no topo (para caber as abas na barra).
-    tabs: ['home', 'operacao', 'frota', 'm2m', 'financeiro', 'usuarios'],
+    tabs: ['home', 'operacao', 'frota', 'm2m', 'financeiro', 'ia', 'usuarios'],
     sections: ROLE_SECTIONS.admin,
     home: 'home',
   },
   gestor: {
     name: 'Gestor de Frota',
     short: 'Gestor de Frota',
-    tabs: ['home', 'operacao', 'frota', 'm2m', 'perfil'],
+    tabs: ['home', 'operacao', 'frota', 'm2m', 'ia', 'perfil'],
     sections: ROLE_SECTIONS.gestor,
     home: 'home',
   },
@@ -61,7 +61,7 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
   operador: {
     name: 'Operador / Motorista',
     short: 'Operador / Motorista',
-    tabs: ['motorista', 'perfil'],
+    tabs: ['motorista', 'ia', 'perfil'],
     sections: ROLE_SECTIONS.operador,
     home: 'motorista',
   },

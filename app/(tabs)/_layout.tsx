@@ -77,6 +77,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="ia"
+        options={{
+          title: 'IA',
+          href: has('ia') ? undefined : null,
+          tabBarIcon: ({ color, size }) => <Ionicons name="sparkles" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="usuarios"
         options={{
           title: 'Equipe',
