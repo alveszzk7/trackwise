@@ -76,6 +76,7 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
 const ROLE_BY_EMAIL: Record<string, Role> = {
   'vinicius.souza@trackwise.app': 'admin',
   'intelegenciac@gmail.com': 'admin',
+  'kauealves584@gmail.com': 'admin',
 };
 const roleFor = (email: string): Role => ROLE_BY_EMAIL[email.trim().toLowerCase()] ?? 'gestor';
 
@@ -114,7 +115,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((v) => {
-        if (v) setUser(JSON.parse(v));
+        if (!v) return;
+        const saved: User = JSON.parse(v);
+        // Se o e-mail está na lista de perfis, aplica o perfil atual da lista
+        // (assim uma promoção vale sem sair e entrar de novo). Demais contas
+        // mantêm o perfil salvo — preserva os logins de demonstração.
+        const listed = ROLE_BY_EMAIL[(saved.email || '').trim().toLowerCase()];
+        setUser(listed && listed !== saved.role ? { ...saved, role: listed } : saved);
       })
       .finally(() => setReady(true));
   }, []);
