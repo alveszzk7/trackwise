@@ -19,7 +19,7 @@
 const http = require('http');
 
 const XAI_API_KEY = process.env.XAI_API_KEY || '';
-const GROK_MODEL = process.env.GROK_MODEL || 'grok-4';
+const GROK_MODEL = process.env.GROK_MODEL || 'grok-4.20-0309-non-reasoning';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 const PROVIDER = (process.env.AI_PROVIDER || (XAI_API_KEY ? 'grok' : 'gemini')).toLowerCase();

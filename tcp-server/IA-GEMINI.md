@@ -24,8 +24,8 @@ AI_PORT=8080
 # Use UMA das duas:
 XAI_API_KEY=COLE_A_CHAVE_DO_GROK_AQUI
 # GEMINI_API_KEY=COLE_A_CHAVE_DO_GEMINI_AQUI
-# opcional: modelo do Grok (padrão grok-4) — confira os nomes em console.x.ai
-# GROK_MODEL=grok-4
+# opcional: modelo do Grok (padrão grok-4.20-0309-non-reasoning) — confira em console.x.ai
+# GROK_MODEL=grok-4.20-0309-non-reasoning
 # opcional: restringe quem pode usar a IA (senão, qualquer usuário logado)
 # AI_ALLOWED_EMAILS=intelegenciac@gmail.com
 EOF
@@ -36,7 +36,7 @@ pm2 save
 ```
 > `--env-file` funciona no Node 20+. O `.env` **não** vai para o git (está no
 > `.gitignore`). Confirme no log: `pm2 logs trackwise-tcp` deve mostrar
-> `IA (grok · grok-4) escutando na porta 8080` **sem** o aviso "SEM chave ainda".
+> `IA (grok · grok-4.20-0309-non-reasoning) escutando na porta 8080` **sem** o aviso "SEM chave ainda".
 
 ## 3. Abrir a porta 8080 na nuvem
 Libere a porta **8080/TCP** também no firewall do provedor (Security List /
