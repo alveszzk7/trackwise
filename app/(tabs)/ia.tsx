@@ -10,8 +10,8 @@ import { AssistantChat } from '@/components/AssistantChat';
 export default function IaTab() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
-  const canEvaluate = user?.role === 'admin' || user?.role === 'gestor';
+  const { user, canDo } = useAuth();
+  const canEvaluate = canDo('analytics.drivers');
 
   const top = canEvaluate ? (
     <Pressable

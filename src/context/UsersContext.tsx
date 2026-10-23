@@ -1,58 +1,113 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { TeamMember, seedTeam } from '@/data/users';
-import { Role } from './AuthContext';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { TeamMember, initialsFrom } from '@/data/users';
+import { useAuth, type Role } from './AuthContext';
+import { dbEnabled, dbListMembers, dbUpsertMember, type DbMember } from '@/services/db';
+import { isRole } from '@/services/permissions';
 
+/**
+ * Equipe da empresa — agora NO BANCO (tabela Member). É ela que decide quem
+ * pode entrar e com qual cargo. Só o administrador lê e altera (o servidor
+ * recusa os demais). Não existe exclusão: "remover" desativa o acesso, para
+ * manter o histórico de quem lançou cada registro.
+ */
 type UsersValue = {
   members: TeamMember[];
   ready: boolean;
+  error: string | null;
+  reload: () => Promise<void>;
   countByRole: (role: Role) => number;
-  addMember: (m: Omit<TeamMember, 'id'>) => TeamMember;
-  updateMember: (id: string, patch: Partial<TeamMember>) => void;
-  removeMember: (id: string) => void;
-  toggleStatus: (id: string) => void;
+  /** Devolve null se deu certo, ou a mensagem de erro. */
+  addMember: (m: Omit<TeamMember, 'id'>) => Promise<string | null>;
+  updateMember: (id: string, patch: Partial<TeamMember>) => Promise<string | null>;
+  removeMember: (id: string) => Promise<string | null>;
+  toggleStatus: (id: string) => Promise<string | null>;
 };
 
 const UsersCtx = createContext<UsersValue | null>(null);
-const STORAGE_KEY = '@trackwise/team';
+
+const toTeam = (m: DbMember): TeamMember => {
+  const name = m.name || m.email.split('@')[0];
+  return {
+    id: m.email, // a chave do membro na empresa é o e-mail
+    name,
+    email: m.email,
+    role: isRole(m.role) ? m.role : 'operador',
+    status: m.active ? 'ativo' : 'inativo',
+    initials: initialsFrom(name),
+  };
+};
+
+const friendly = (e: unknown) => {
+  const msg = String((e as any)?.message ?? '');
+  if (/administrador/i.test(msg)) return 'Só o administrador pode alterar a equipe.';
+  if (/vars\.email|own|próprio/i.test(msg) || /PERMISSION_DENIED|unauthorized/i.test(msg)) {
+    return 'Você não pode alterar o seu próprio cadastro. Peça a outro administrador.';
+  }
+  return 'Não foi possível salvar agora. Verifique a internet e tente de novo.';
+};
 
 export function UsersProvider({ children }: { children: React.ReactNode }) {
-  const [members, setMembers] = useState<TeamMember[]>(seedTeam);
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [members, setMembers] = useState<TeamMember[]>([]);
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((v) => {
-        if (v) setMembers(JSON.parse(v));
-      })
-      .finally(() => setReady(true));
-  }, []);
+  const reload = useCallback(async () => {
+    if (!dbEnabled || !isAdmin) { setMembers([]); setReady(true); return; }
+    try {
+      setMembers((await dbListMembers()).map(toTeam));
+      setError(null);
+    } catch {
+      setError('Não foi possível carregar a equipe.');
+    } finally {
+      setReady(true);
+    }
+  }, [isAdmin]);
 
-  const persist = (next: TeamMember[]) => {
-    setMembers(next);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-  };
+  useEffect(() => { reload(); }, [reload, user?.companyId]);
+
+  const save = useCallback(async (m: { email: string; name: string; role: Role; active: boolean }) => {
+    if (m.email.trim().toLowerCase() === user?.email) {
+      return 'Você não pode alterar o seu próprio cadastro. Peça a outro administrador.';
+    }
+    try {
+      await dbUpsertMember(m);
+      await reload();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }, [reload, user?.email]);
+
+  const find = useCallback((id: string) => members.find((x) => x.id === id), [members]);
 
   const value = useMemo<UsersValue>(
     () => ({
       members,
       ready,
+      error,
+      reload,
       countByRole: (role) => members.filter((m) => m.role === role).length,
-      addMember: (m) => {
-        const created: TeamMember = { ...m, id: `u${Date.now()}` };
-        persist([created, ...members]);
-        return created;
+      addMember: (m) => save({ email: m.email, name: m.name, role: m.role, active: m.status !== 'inativo' }),
+      updateMember: async (id, patch) => {
+        const cur = find(id);
+        if (!cur) return 'Usuário não encontrado.';
+        const next = { ...cur, ...patch };
+        return save({ email: cur.email, name: next.name, role: next.role, active: next.status !== 'inativo' });
       },
-      updateMember: (id, patch) => persist(members.map((m) => (m.id === id ? { ...m, ...patch } : m))),
-      removeMember: (id) => persist(members.filter((m) => m.id !== id)),
-      toggleStatus: (id) =>
-        persist(
-          members.map((m) =>
-            m.id === id ? { ...m, status: m.status === 'ativo' ? 'inativo' : 'ativo' } : m,
-          ),
-        ),
+      removeMember: async (id) => {
+        const cur = find(id);
+        if (!cur) return 'Usuário não encontrado.';
+        return save({ email: cur.email, name: cur.name, role: cur.role, active: false });
+      },
+      toggleStatus: async (id) => {
+        const cur = find(id);
+        if (!cur) return 'Usuário não encontrado.';
+        return save({ email: cur.email, name: cur.name, role: cur.role, active: cur.status === 'inativo' });
+      },
     }),
-    [members, ready],
+    [members, ready, error, reload, save, find],
   );
 
   return <UsersCtx.Provider value={value}>{children}</UsersCtx.Provider>;

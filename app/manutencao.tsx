@@ -29,8 +29,10 @@ type FormMode = null | 'order' | 'plan';
 export default function Manutencao() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
-  const allowed = user?.role === 'admin' || user?.role === 'gestor';
+  const { user, canDo } = useAuth();
+  const allowed = canDo('fleet.view');
+  const canEdit = canDo('fleet.edit');
+  const canDelete = canDo('fleet.delete');
 
   const [vehicles, setVehicles] = useState<DbVehicle[]>([]);
   const [plans, setPlans] = useState<DbMaintenancePlan[]>([]);
@@ -84,11 +86,13 @@ export default function Manutencao() {
           eyebrow="FROTA" title="Manutenção" subtitle="Preventiva por km e por data"
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
+              {canDo('reports.fleet') && (
               <Pressable onPress={() => exportComplianceReport().catch(() => Alert.alert('Erro', 'Não foi possível gerar o PDF.'))}
                 accessibilityRole="button" accessibilityLabel="Exportar PDF" hitSlop={8}
                 style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
                 <Ionicons name="document-text-outline" size={17} color={c.text} />
               </Pressable>
+              )}
               <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}
                 style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
                 <Ionicons name="close" size={18} color={c.text} />
@@ -117,8 +121,8 @@ export default function Manutencao() {
               </Card>
             </View>
 
-            {/* Ações */}
-            <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: spacing.lg, marginTop: 12 }}>
+            {/* Ações (só quem pode editar a frota) */}
+            {canEdit && <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: spacing.lg, marginTop: 12 }}>
               <Pressable onPress={() => setMode('order')} style={({ pressed }) => [styles.cta, { backgroundColor: c.primary }, pressed && { opacity: 0.85 }]}>
                 <Ionicons name="build" size={16} color="#fff" />
                 <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 13 }}>Registrar serviço</Text>
@@ -127,7 +131,7 @@ export default function Manutencao() {
                 <Ionicons name="add" size={16} color={c.primary} />
                 <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>Novo plano</Text>
               </Pressable>
-            </View>
+            </View>}
 
             {/* Status por plano */}
             <SectionHeader title="Situação da frota" />
@@ -176,9 +180,11 @@ export default function Manutencao() {
                           {p.vehicle?.plate ?? 'Frota'} · {[p.intervalKm ? `${p.intervalKm} km` : null, p.intervalDays ? `${p.intervalDays} dias` : null].filter(Boolean).join(' ou ') || 'sem intervalo'}
                         </Text>
                       </View>
-                      <Pressable onPress={() => removePlan(p)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remover plano ${maintenanceLabel(p.type, p.label)}`}>
-                        <Ionicons name="trash-outline" size={18} color={c.muted2} />
-                      </Pressable>
+                      {canDelete && (
+                        <Pressable onPress={() => removePlan(p)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remover plano ${maintenanceLabel(p.type, p.label)}`}>
+                          <Ionicons name="trash-outline" size={18} color={c.muted2} />
+                        </Pressable>
+                      )}
                     </View>
                   ))}
                 </Card>

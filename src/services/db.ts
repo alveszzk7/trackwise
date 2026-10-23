@@ -1,6 +1,10 @@
 import './firebase'; // garante a inicialização do app padrão do Firebase (se configurado)
 import { isFirebaseConfigured } from './firebase';
 import {
+  myMemberships,
+  listMembers,
+  upsertMember,
+  claimFoundingCompany,
   listVehicles,
   listVehiclePositions,
   listDrivers,
@@ -26,6 +30,8 @@ import {
   addVehicle,
   addTrip,
   addFuelEntry,
+  type MyMembershipsData,
+  type ListMembersData,
   type ListVehiclesData,
   type ListVehiclePositionsData,
   type ListDriversData,
@@ -51,6 +57,60 @@ import {
 /** true quando o Firebase/Data Connect está configurado e disponível. */
 export const dbEnabled = isFirebaseConfigured;
 
+// ---------------------------------------------------------------------------
+// Empresa ativa. O AuthContext define ao entrar (a partir do cadastro de membro)
+// e limpa ao sair. Toda chamada abaixo envia esse id; o SERVIDOR confere se o
+// usuário logado é membro ativo dela com o cargo certo — mandar outro id não dá
+// acesso a nada.
+// ---------------------------------------------------------------------------
+let currentCompanyId: string | null = null;
+
+export function setDbCompany(id: string | null) {
+  currentCompanyId = id;
+}
+
+function company(): string {
+  if (!currentCompanyId) throw new Error('Sem empresa ativa (faça login)');
+  return currentCompanyId;
+}
+
+type NoCompany<T> = Omit<T, 'companyId'>;
+
+// ---- membros / equipe -------------------------------------------------------
+
+export type DbMembership = MyMembershipsData['members'][number];
+export type DbMember = ListMembersData['members'][number];
+
+/** Empresas em que o usuário logado é membro (descobre o cargo no login). */
+export async function dbMyMemberships(): Promise<DbMembership[]> {
+  const res = await myMemberships();
+  return res.data.members;
+}
+
+/** Cria a empresa do dono e migra os dados dele (roda uma vez; idempotente). */
+export async function dbClaimFoundingCompany() {
+  await claimFoundingCompany();
+}
+
+/** Lista a equipe da empresa (só admin). */
+export async function dbListMembers(): Promise<DbMember[]> {
+  const res = await listMembers({ companyId: company() });
+  return res.data.members;
+}
+
+/** Convida ou atualiza um membro (só admin; não vale para o próprio cadastro). */
+export async function dbUpsertMember(m: { email: string; name?: string | null; role: string; active: boolean }) {
+  await upsertMember({
+    companyId: company(),
+    email: m.email.trim().toLowerCase(),
+    name: m.name ?? null,
+    role: m.role,
+    active: m.active,
+  });
+}
+
+// ---- tipos das listas -------------------------------------------------------
+
 export type DbVehicle = ListVehiclesData['vehicles'][number];
 export type DbVehiclePosition = ListVehiclePositionsData['vehicles'][number];
 export type DbDriver = ListDriversData['drivers'][number];
@@ -59,30 +119,30 @@ export type DbAlert = ListTelemetryAlertsData['telemetryAlerts'][number];
 export type DbTrip = ListTripsData['trips'][number];
 export type DbFuelEntry = ListFuelEntriesData['fuelEntries'][number];
 export type DbPayable = ListPayablesData['payables'][number];
+export type DbMaintenancePlan = ListMaintenancePlansData['maintenancePlans'][number];
+export type DbMaintenanceOrder = ListMaintenanceOrdersData['maintenanceOrders'][number];
+export type DbDocument = ListDocumentsData['documents'][number];
 
-/** Lista os veículos do Data Connect. */
+// ---- frota ------------------------------------------------------------------
+
 export async function dbListVehicles(): Promise<DbVehicle[]> {
-  const res = await listVehicles();
+  const res = await listVehicles({ companyId: company() });
   return res.data.vehicles;
 }
 
-/** Vincula (ou limpa) o IMEI do rastreador de hardware a um veículo do usuário. */
+/** Vincula (ou limpa) o IMEI do rastreador de hardware a um veículo. */
 export async function dbSetVehicleDevice(id: string, deviceId: string | null): Promise<number> {
-  const res = await setVehicleDevice({ id, deviceId });
+  const res = await setVehicleDevice({ companyId: company(), id, deviceId });
   return res.data.vehicle_updateMany;
 }
 
-/** Lista os veículos com a última posição conhecida (para o mapa da frota). */
+/** Veículos com a última posição conhecida (mapa da frota). */
 export async function dbListVehiclePositions(): Promise<DbVehiclePosition[]> {
-  const res = await listVehiclePositions();
+  const res = await listVehiclePositions({ companyId: company() });
   return res.data.vehicles;
 }
 
-/**
- * Atualiza a última posição do veículo (modo motorista: GPS do celular).
- * O servidor só grava se o veículo for do próprio usuário (filtro por dono).
- * Devolve quantas linhas foram afetadas (0 = veículo não é seu / não existe).
- */
+/** Atualiza a última posição do veículo (modo motorista). 0 = veículo não é da empresa. */
 export async function dbUpdateVehiclePosition(
   id: string,
   lat: number,
@@ -90,50 +150,31 @@ export async function dbUpdateVehiclePosition(
   speedKmh?: number | null,
   at: string = new Date().toISOString(),
 ): Promise<number> {
-  const res = await updateVehiclePosition({ id, lat, lng, speedKmh: speedKmh ?? null, at });
+  const res = await updateVehiclePosition({ companyId: company(), id, lat, lng, speedKmh: speedKmh ?? null, at });
   return res.data.vehicle_updateMany;
 }
 
-/** Lista os motoristas (ordenados por nota). */
 export async function dbListDrivers(): Promise<DbDriver[]> {
-  const res = await listDrivers();
+  const res = await listDrivers({ companyId: company() });
   return res.data.drivers;
 }
 
-/** Lista os lançamentos financeiros mais recentes. */
-export async function dbListFinanceEntries(limit = 50): Promise<DbFinanceEntry[]> {
-  const res = await listFinanceEntries({ limit });
-  return res.data.financeEntries;
-}
-
-/** Lista os alertas de telemetria mais recentes. */
 export async function dbListTelemetryAlerts(limit = 20): Promise<DbAlert[]> {
-  const res = await listTelemetryAlerts({ limit });
+  const res = await listTelemetryAlerts({ companyId: company(), limit });
   return res.data.telemetryAlerts;
 }
 
-/** Insere um lançamento financeiro e devolve o id gerado. */
-export async function dbAddFinanceEntry(vars: AddFinanceEntryVariables) {
-  const res = await addFinanceEntry(vars);
-  return res.data.financeEntry_insert;
-}
-
-/** Insere um alerta de telemetria. */
-export async function dbAddTelemetryAlert(vars: AddTelemetryAlertVariables) {
-  const res = await addTelemetryAlert(vars);
+export async function dbAddTelemetryAlert(vars: NoCompany<AddTelemetryAlertVariables>) {
+  const res = await addTelemetryAlert({ ...vars, companyId: company() });
   return res.data.telemetryAlert_insert;
 }
 
-/** Cadastra um veículo na frota e devolve o id gerado. */
-export async function dbAddVehicle(vars: AddVehicleVariables) {
-  const res = await addVehicle(vars);
+export async function dbAddVehicle(vars: NoCompany<AddVehicleVariables>) {
+  const res = await addVehicle({ ...vars, companyId: company() });
   return res.data.vehicle_insert;
 }
 
-/**
- * Resolve uma placa digitada para o id do veículo no banco.
- * Devolve undefined se não encontrar (o registro ainda é salvo, só sem vínculo).
- */
+/** Resolve uma placa digitada para o id do veículo. undefined se não achar. */
 export async function dbFindVehicleIdByPlate(plate?: string | null): Promise<string | undefined> {
   const p = (plate ?? '').trim().toUpperCase();
   if (!p) return undefined;
@@ -145,97 +186,96 @@ export async function dbFindVehicleIdByPlate(plate?: string | null): Promise<str
   }
 }
 
-/** Lista as viagens (fretes) mais recentes, com os abastecimentos vinculados. */
+// ---- viagens e abastecimentos -----------------------------------------------
+
 export async function dbListTrips(limit = 50): Promise<DbTrip[]> {
-  const res = await listTrips({ limit });
+  const res = await listTrips({ companyId: company(), limit });
   return res.data.trips;
 }
 
-/** Lista os abastecimentos mais recentes. */
 export async function dbListFuelEntries(limit = 50): Promise<DbFuelEntry[]> {
-  const res = await listFuelEntries({ limit });
+  const res = await listFuelEntries({ companyId: company(), limit });
   return res.data.fuelEntries;
 }
 
-/** Registra uma viagem (frete) e devolve o id gerado. */
-export async function dbAddTrip(vars: AddTripVariables) {
-  const res = await addTrip(vars);
+export async function dbAddTrip(vars: NoCompany<AddTripVariables>) {
+  const res = await addTrip({ ...vars, companyId: company() });
   return res.data.trip_insert;
 }
 
-/** Registra um abastecimento e devolve o id gerado. */
-export async function dbAddFuelEntry(vars: AddFuelEntryVariables) {
-  const res = await addFuelEntry(vars);
+export async function dbAddFuelEntry(vars: NoCompany<AddFuelEntryVariables>) {
+  const res = await addFuelEntry({ ...vars, companyId: company() });
   return res.data.fuelEntry_insert;
 }
 
-/** Lista contas a pagar/receber, das mais próximas do vencimento em diante. */
+// ---- caixa e contas ---------------------------------------------------------
+
+export async function dbListFinanceEntries(limit = 50): Promise<DbFinanceEntry[]> {
+  const res = await listFinanceEntries({ companyId: company(), limit });
+  return res.data.financeEntries;
+}
+
+export async function dbAddFinanceEntry(vars: NoCompany<AddFinanceEntryVariables>) {
+  const res = await addFinanceEntry({ ...vars, companyId: company() });
+  return res.data.financeEntry_insert;
+}
+
 export async function dbListPayables(limit = 100): Promise<DbPayable[]> {
-  const res = await listPayables({ limit });
+  const res = await listPayables({ companyId: company(), limit });
   return res.data.payables;
 }
 
-/** Cria uma conta a pagar ou a receber. */
-export async function dbAddPayable(vars: AddPayableVariables) {
-  const res = await addPayable(vars);
+export async function dbAddPayable(vars: NoCompany<AddPayableVariables>) {
+  const res = await addPayable({ ...vars, companyId: company() });
   return res.data.payable_insert;
 }
 
-export type DbMaintenancePlan = ListMaintenancePlansData['maintenancePlans'][number];
-export type DbMaintenanceOrder = ListMaintenanceOrdersData['maintenanceOrders'][number];
+/** Dá baixa na conta. O servidor só atualiza se a conta for da empresa. */
+export async function dbMarkPayablePaid(id: string, paidAt: string) {
+  const res = await markPayablePaid({ companyId: company(), id, paidAt });
+  return res.data.payable_updateMany;
+}
 
-/** Lista os planos de manutenção (regras a cada X km / X dias). */
+// ---- manutenção -------------------------------------------------------------
+
 export async function dbListMaintenancePlans(): Promise<DbMaintenancePlan[]> {
-  const res = await listMaintenancePlans();
+  const res = await listMaintenancePlans({ companyId: company() });
   return res.data.maintenancePlans;
 }
 
-/** Lista as ordens de serviço (manutenções realizadas), mais recentes primeiro. */
 export async function dbListMaintenanceOrders(limit = 100): Promise<DbMaintenanceOrder[]> {
-  const res = await listMaintenanceOrders({ limit });
+  const res = await listMaintenanceOrders({ companyId: company(), limit });
   return res.data.maintenanceOrders;
 }
 
-/** Cria um plano de manutenção. */
-export async function dbAddMaintenancePlan(vars: AddMaintenancePlanVariables) {
-  const res = await addMaintenancePlan(vars);
+export async function dbAddMaintenancePlan(vars: NoCompany<AddMaintenancePlanVariables>) {
+  const res = await addMaintenancePlan({ ...vars, companyId: company() });
   return res.data.maintenancePlan_insert;
 }
 
-/** Registra uma ordem de serviço (manutenção feita). */
-export async function dbAddMaintenanceOrder(vars: AddMaintenanceOrderVariables) {
-  const res = await addMaintenanceOrder(vars);
+export async function dbAddMaintenanceOrder(vars: NoCompany<AddMaintenanceOrderVariables>) {
+  const res = await addMaintenanceOrder({ ...vars, companyId: company() });
   return res.data.maintenanceOrder_insert;
 }
 
-/** Remove um plano de manutenção (só o do próprio usuário). */
 export async function dbDeleteMaintenancePlan(id: string) {
-  const res = await deleteMaintenancePlan({ id });
+  const res = await deleteMaintenancePlan({ companyId: company(), id });
   return res.data.maintenancePlan_deleteMany;
 }
 
-export type DbDocument = ListDocumentsData['documents'][number];
+// ---- documentos -------------------------------------------------------------
 
-/** Lista os documentos com vencimento, dos mais próximos de vencer em diante. */
 export async function dbListDocuments(): Promise<DbDocument[]> {
-  const res = await listDocuments();
+  const res = await listDocuments({ companyId: company() });
   return res.data.documents;
 }
 
-/** Cadastra um documento com vencimento. */
-export async function dbAddDocument(vars: AddDocumentVariables) {
-  const res = await addDocument(vars);
+export async function dbAddDocument(vars: NoCompany<AddDocumentVariables>) {
+  const res = await addDocument({ ...vars, companyId: company() });
   return res.data.document_insert;
 }
 
-/** Remove um documento (só o do próprio usuário). */
 export async function dbDeleteDocument(id: string) {
-  const res = await deleteDocument({ id });
+  const res = await deleteDocument({ companyId: company(), id });
   return res.data.document_deleteMany;
-}
-
-/** Dá baixa na conta (quitada). O servidor só atualiza se a conta for sua. */
-export async function dbMarkPayablePaid(id: string, paidAt: string) {
-  const res = await markPayablePaid({ id, paidAt });
-  return res.data.payable_updateMany;
 }

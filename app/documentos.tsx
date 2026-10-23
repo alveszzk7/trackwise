@@ -28,8 +28,10 @@ const STATUS: Record<DocStatus, { label: string; tone: 'good' | 'warn' | 'bad' }
 export default function Documentos() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
-  const allowed = user?.role === 'admin' || user?.role === 'gestor';
+  const { user, canDo } = useAuth();
+  const allowed = canDo('fleet.view');
+  const canEdit = canDo('fleet.edit');
+  const canDelete = canDo('fleet.delete');
 
   const [vehicles, setVehicles] = useState<DbVehicle[]>([]);
   const [drivers, setDrivers] = useState<DbDriver[]>([]);
@@ -74,11 +76,13 @@ export default function Documentos() {
           eyebrow="FROTA" title="Documentos" subtitle="Vencimentos com aviso antecipado"
           right={
             <View style={{ flexDirection: 'row', gap: 8 }}>
+              {canDo('reports.fleet') && (
               <Pressable onPress={() => exportComplianceReport().catch(() => Alert.alert('Erro', 'Não foi possível gerar o PDF.'))}
                 accessibilityRole="button" accessibilityLabel="Exportar PDF" hitSlop={8}
                 style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
                 <Ionicons name="document-text-outline" size={17} color={c.text} />
               </Pressable>
+              )}
               <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}
                 style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
                 <Ionicons name="close" size={18} color={c.text} />
@@ -106,12 +110,14 @@ export default function Documentos() {
               </Card>
             </View>
 
-            <View style={{ paddingHorizontal: spacing.lg, marginTop: 12 }}>
-              <Pressable onPress={() => setShowForm(true)} style={({ pressed }) => [styles.cta, { backgroundColor: c.primary }, pressed && { opacity: 0.85 }]}>
-                <Ionicons name="document-attach" size={16} color="#fff" />
-                <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 13 }}>Adicionar documento</Text>
-              </Pressable>
-            </View>
+            {canEdit && (
+              <View style={{ paddingHorizontal: spacing.lg, marginTop: 12 }}>
+                <Pressable onPress={() => setShowForm(true)} style={({ pressed }) => [styles.cta, { backgroundColor: c.primary }, pressed && { opacity: 0.85 }]}>
+                  <Ionicons name="document-attach" size={16} color="#fff" />
+                  <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 13 }}>Adicionar documento</Text>
+                </Pressable>
+              </View>
+            )}
 
             <SectionHeader title="Vencimentos" />
             {ranking.length === 0 ? (
@@ -134,9 +140,11 @@ export default function Documentos() {
                       <View style={{ backgroundColor: toneSoft(st.tone), paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 }}>
                         <Text style={{ color: tone(st.tone), fontFamily: font.bodyBold, fontSize: 10 }}>{st.label}</Text>
                       </View>
-                      <Pressable onPress={() => remove(docs.find((x) => x.id === d.id)!)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remover documento">
-                        <Ionicons name="trash-outline" size={17} color={c.muted2} />
-                      </Pressable>
+                      {canDelete && (
+                        <Pressable onPress={() => remove(docs.find((x) => x.id === d.id)!)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remover documento">
+                          <Ionicons name="trash-outline" size={17} color={c.muted2} />
+                        </Pressable>
+                      )}
                     </View>
                   </Card>
                 );

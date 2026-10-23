@@ -7,6 +7,34 @@ const connectorConfig = {
 };
 exports.connectorConfig = connectorConfig;
 
+const claimFoundingCompanyRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'ClaimFoundingCompany');
+}
+claimFoundingCompanyRef.operationName = 'ClaimFoundingCompany';
+exports.claimFoundingCompanyRef = claimFoundingCompanyRef;
+
+exports.claimFoundingCompany = function claimFoundingCompany(dc) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dc, undefined);
+  return executeMutation(claimFoundingCompanyRef(dcInstance, inputVars));
+}
+;
+
+const upsertMemberRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpsertMember', inputVars);
+}
+upsertMemberRef.operationName = 'UpsertMember';
+exports.upsertMemberRef = upsertMemberRef;
+
+exports.upsertMember = function upsertMember(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(upsertMemberRef(dcInstance, inputVars));
+}
+;
+
 const addFinanceEntryRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
@@ -18,76 +46,6 @@ exports.addFinanceEntryRef = addFinanceEntryRef;
 exports.addFinanceEntry = function addFinanceEntry(dcOrVars, vars) {
   const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
   return executeMutation(addFinanceEntryRef(dcInstance, inputVars));
-}
-;
-
-const addTelemetryAlertRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
-  dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'AddTelemetryAlert', inputVars);
-}
-addTelemetryAlertRef.operationName = 'AddTelemetryAlert';
-exports.addTelemetryAlertRef = addTelemetryAlertRef;
-
-exports.addTelemetryAlert = function addTelemetryAlert(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(addTelemetryAlertRef(dcInstance, inputVars));
-}
-;
-
-const addVehicleRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
-  dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'AddVehicle', inputVars);
-}
-addVehicleRef.operationName = 'AddVehicle';
-exports.addVehicleRef = addVehicleRef;
-
-exports.addVehicle = function addVehicle(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(addVehicleRef(dcInstance, inputVars));
-}
-;
-
-const addDriverRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
-  dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'AddDriver', inputVars);
-}
-addDriverRef.operationName = 'AddDriver';
-exports.addDriverRef = addDriverRef;
-
-exports.addDriver = function addDriver(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(addDriverRef(dcInstance, inputVars));
-}
-;
-
-const addTripRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
-  dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'AddTrip', inputVars);
-}
-addTripRef.operationName = 'AddTrip';
-exports.addTripRef = addTripRef;
-
-exports.addTrip = function addTrip(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(addTripRef(dcInstance, inputVars));
-}
-;
-
-const addFuelEntryRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
-  dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'AddFuelEntry', inputVars);
-}
-addFuelEntryRef.operationName = 'AddFuelEntry';
-exports.addFuelEntryRef = addFuelEntryRef;
-
-exports.addFuelEntry = function addFuelEntry(dcOrVars, vars) {
-  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(addFuelEntryRef(dcInstance, inputVars));
 }
 ;
 
@@ -119,31 +77,45 @@ exports.markPayablePaid = function markPayablePaid(dcOrVars, vars) {
 }
 ;
 
-const setVehicleDeviceRef = (dcOrVars, vars) => {
+const addVehicleRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'SetVehicleDevice', inputVars);
+  return mutationRef(dcInstance, 'AddVehicle', inputVars);
 }
-setVehicleDeviceRef.operationName = 'SetVehicleDevice';
-exports.setVehicleDeviceRef = setVehicleDeviceRef;
+addVehicleRef.operationName = 'AddVehicle';
+exports.addVehicleRef = addVehicleRef;
 
-exports.setVehicleDevice = function setVehicleDevice(dcOrVars, vars) {
+exports.addVehicle = function addVehicle(dcOrVars, vars) {
   const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(setVehicleDeviceRef(dcInstance, inputVars));
+  return executeMutation(addVehicleRef(dcInstance, inputVars));
 }
 ;
 
-const updateVehiclePositionRef = (dcOrVars, vars) => {
+const addDriverRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
-  return mutationRef(dcInstance, 'UpdateVehiclePosition', inputVars);
+  return mutationRef(dcInstance, 'AddDriver', inputVars);
 }
-updateVehiclePositionRef.operationName = 'UpdateVehiclePosition';
-exports.updateVehiclePositionRef = updateVehiclePositionRef;
+addDriverRef.operationName = 'AddDriver';
+exports.addDriverRef = addDriverRef;
 
-exports.updateVehiclePosition = function updateVehiclePosition(dcOrVars, vars) {
+exports.addDriver = function addDriver(dcOrVars, vars) {
   const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
-  return executeMutation(updateVehiclePositionRef(dcInstance, inputVars));
+  return executeMutation(addDriverRef(dcInstance, inputVars));
+}
+;
+
+const addTelemetryAlertRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddTelemetryAlert', inputVars);
+}
+addTelemetryAlertRef.operationName = 'AddTelemetryAlert';
+exports.addTelemetryAlertRef = addTelemetryAlertRef;
+
+exports.addTelemetryAlert = function addTelemetryAlert(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addTelemetryAlertRef(dcInstance, inputVars));
 }
 ;
 
@@ -172,20 +144,6 @@ exports.deleteDocumentRef = deleteDocumentRef;
 exports.deleteDocument = function deleteDocument(dcOrVars, vars) {
   const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
   return executeMutation(deleteDocumentRef(dcInstance, inputVars));
-}
-;
-
-const listDocumentsRef = (dc) => {
-  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
-  dcInstance._useGeneratedSdk();
-  return queryRef(dcInstance, 'ListDocuments');
-}
-listDocumentsRef.operationName = 'ListDocuments';
-exports.listDocumentsRef = listDocumentsRef;
-
-exports.listDocuments = function listDocuments(dcOrOptions, options) {
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
-  return executeQuery(listDocumentsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
@@ -231,81 +189,153 @@ exports.deleteMaintenancePlan = function deleteMaintenancePlan(dcOrVars, vars) {
 }
 ;
 
-const listMaintenancePlansRef = (dc) => {
+const setVehicleDeviceRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'SetVehicleDevice', inputVars);
+}
+setVehicleDeviceRef.operationName = 'SetVehicleDevice';
+exports.setVehicleDeviceRef = setVehicleDeviceRef;
+
+exports.setVehicleDevice = function setVehicleDevice(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(setVehicleDeviceRef(dcInstance, inputVars));
+}
+;
+
+const addTripRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddTrip', inputVars);
+}
+addTripRef.operationName = 'AddTrip';
+exports.addTripRef = addTripRef;
+
+exports.addTrip = function addTrip(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addTripRef(dcInstance, inputVars));
+}
+;
+
+const addFuelEntryRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddFuelEntry', inputVars);
+}
+addFuelEntryRef.operationName = 'AddFuelEntry';
+exports.addFuelEntryRef = addFuelEntryRef;
+
+exports.addFuelEntry = function addFuelEntry(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addFuelEntryRef(dcInstance, inputVars));
+}
+;
+
+const updateVehiclePositionRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateVehiclePosition', inputVars);
+}
+updateVehiclePositionRef.operationName = 'UpdateVehiclePosition';
+exports.updateVehiclePositionRef = updateVehiclePositionRef;
+
+exports.updateVehiclePosition = function updateVehiclePosition(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateVehiclePositionRef(dcInstance, inputVars));
+}
+;
+
+const ingestByDeviceRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'IngestByDevice', inputVars);
+}
+ingestByDeviceRef.operationName = 'IngestByDevice';
+exports.ingestByDeviceRef = ingestByDeviceRef;
+
+exports.ingestByDevice = function ingestByDevice(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(ingestByDeviceRef(dcInstance, inputVars));
+}
+;
+
+const myMembershipsRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
-  return queryRef(dcInstance, 'ListMaintenancePlans');
+  return queryRef(dcInstance, 'MyMemberships');
 }
-listMaintenancePlansRef.operationName = 'ListMaintenancePlans';
-exports.listMaintenancePlansRef = listMaintenancePlansRef;
+myMembershipsRef.operationName = 'MyMemberships';
+exports.myMembershipsRef = myMembershipsRef;
 
-exports.listMaintenancePlans = function listMaintenancePlans(dcOrOptions, options) {
+exports.myMemberships = function myMemberships(dcOrOptions, options) {
+  
   const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
-  return executeQuery(listMaintenancePlansRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+  return executeQuery(myMembershipsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
-const listMaintenanceOrdersRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+const listMembersRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
-  return queryRef(dcInstance, 'ListMaintenanceOrders', inputVars);
+  return queryRef(dcInstance, 'ListMembers', inputVars);
 }
-listMaintenanceOrdersRef.operationName = 'ListMaintenanceOrders';
-exports.listMaintenanceOrdersRef = listMaintenanceOrdersRef;
+listMembersRef.operationName = 'ListMembers';
+exports.listMembersRef = listMembersRef;
 
-exports.listMaintenanceOrders = function listMaintenanceOrders(dcOrVars, varsOrOptions, options) {
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
-  return executeQuery(listMaintenanceOrdersRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+exports.listMembers = function listMembers(dcOrVars, varsOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
+  return executeQuery(listMembersRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
-const listVehiclesRef = (dc) => {
-  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+const listVehiclesRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
-  return queryRef(dcInstance, 'ListVehicles');
+  return queryRef(dcInstance, 'ListVehicles', inputVars);
 }
 listVehiclesRef.operationName = 'ListVehicles';
 exports.listVehiclesRef = listVehiclesRef;
 
-exports.listVehicles = function listVehicles(dcOrOptions, options) {
-
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+exports.listVehicles = function listVehicles(dcOrVars, varsOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listVehiclesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
-const listVehiclePositionsRef = (dc) => {
-  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+const listVehiclePositionsRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
-  return queryRef(dcInstance, 'ListVehiclePositions');
+  return queryRef(dcInstance, 'ListVehiclePositions', inputVars);
 }
 listVehiclePositionsRef.operationName = 'ListVehiclePositions';
 exports.listVehiclePositionsRef = listVehiclePositionsRef;
 
-exports.listVehiclePositions = function listVehiclePositions(dcOrOptions, options) {
-
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+exports.listVehiclePositions = function listVehiclePositions(dcOrVars, varsOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listVehiclePositionsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
-const listDriversRef = (dc) => {
-  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+const listDriversRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
-  return queryRef(dcInstance, 'ListDrivers');
+  return queryRef(dcInstance, 'ListDrivers', inputVars);
 }
 listDriversRef.operationName = 'ListDrivers';
 exports.listDriversRef = listDriversRef;
 
-exports.listDrivers = function listDrivers(dcOrOptions, options) {
+exports.listDrivers = function listDrivers(dcOrVars, varsOrOptions, options) {
   
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listDriversRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
 const listFinanceEntriesRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
   return queryRef(dcInstance, 'ListFinanceEntries', inputVars);
 }
@@ -314,13 +344,13 @@ exports.listFinanceEntriesRef = listFinanceEntriesRef;
 
 exports.listFinanceEntries = function listFinanceEntries(dcOrVars, varsOrOptions, options) {
   
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listFinanceEntriesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
 const listTripsRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
   return queryRef(dcInstance, 'ListTrips', inputVars);
 }
@@ -329,13 +359,13 @@ exports.listTripsRef = listTripsRef;
 
 exports.listTrips = function listTrips(dcOrVars, varsOrOptions, options) {
   
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listTripsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
 const listFuelEntriesRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
   return queryRef(dcInstance, 'ListFuelEntries', inputVars);
 }
@@ -344,13 +374,13 @@ exports.listFuelEntriesRef = listFuelEntriesRef;
 
 exports.listFuelEntries = function listFuelEntries(dcOrVars, varsOrOptions, options) {
   
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listFuelEntriesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
 const listTelemetryAlertsRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
   return queryRef(dcInstance, 'ListTelemetryAlerts', inputVars);
 }
@@ -359,13 +389,58 @@ exports.listTelemetryAlertsRef = listTelemetryAlertsRef;
 
 exports.listTelemetryAlerts = function listTelemetryAlerts(dcOrVars, varsOrOptions, options) {
   
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listTelemetryAlertsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 
+const listDocumentsRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListDocuments', inputVars);
+}
+listDocumentsRef.operationName = 'ListDocuments';
+exports.listDocumentsRef = listDocumentsRef;
+
+exports.listDocuments = function listDocuments(dcOrVars, varsOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
+  return executeQuery(listDocumentsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listMaintenancePlansRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListMaintenancePlans', inputVars);
+}
+listMaintenancePlansRef.operationName = 'ListMaintenancePlans';
+exports.listMaintenancePlansRef = listMaintenancePlansRef;
+
+exports.listMaintenancePlans = function listMaintenancePlans(dcOrVars, varsOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
+  return executeQuery(listMaintenancePlansRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listMaintenanceOrdersRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListMaintenanceOrders', inputVars);
+}
+listMaintenanceOrdersRef.operationName = 'ListMaintenanceOrders';
+exports.listMaintenanceOrdersRef = listMaintenanceOrdersRef;
+
+exports.listMaintenanceOrders = function listMaintenanceOrders(dcOrVars, varsOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
+  return executeQuery(listMaintenanceOrdersRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
 const listPayablesRef = (dcOrVars, vars) => {
-  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
   return queryRef(dcInstance, 'ListPayables', inputVars);
 }
@@ -374,7 +449,7 @@ exports.listPayablesRef = listPayablesRef;
 
 exports.listPayables = function listPayables(dcOrVars, varsOrOptions, options) {
   
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, false);
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listPayablesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;

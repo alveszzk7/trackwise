@@ -10,11 +10,27 @@ export type DateString = string;
 
 
 
+export interface AddDocumentData {
+  document_insert: Document_Key;
+}
+
+export interface AddDocumentVariables {
+  companyId: UUIDString;
+  scope: string;
+  type: string;
+  label?: string | null;
+  number?: string | null;
+  dueDate: DateString;
+  vehicleId?: UUIDString | null;
+  driverId?: UUIDString | null;
+}
+
 export interface AddDriverData {
   driver_insert: Driver_Key;
 }
 
 export interface AddDriverVariables {
+  companyId: UUIDString;
   name: string;
   initials?: string | null;
   score?: number | null;
@@ -26,6 +42,7 @@ export interface AddFinanceEntryData {
 }
 
 export interface AddFinanceEntryVariables {
+  companyId: UUIDString;
   kind: string;
   category: string;
   amount: number;
@@ -38,6 +55,7 @@ export interface AddFuelEntryData {
 }
 
 export interface AddFuelEntryVariables {
+  companyId: UUIDString;
   date: DateString;
   liters: number;
   pricePerLiter: number;
@@ -48,11 +66,40 @@ export interface AddFuelEntryVariables {
   tripId?: UUIDString | null;
 }
 
+export interface AddMaintenanceOrderData {
+  maintenanceOrder_insert: MaintenanceOrder_Key;
+}
+
+export interface AddMaintenanceOrderVariables {
+  companyId: UUIDString;
+  vehicleId?: UUIDString | null;
+  type: string;
+  date: DateString;
+  odometerKm?: number | null;
+  cost?: number | null;
+  provider?: string | null;
+  notes?: string | null;
+}
+
+export interface AddMaintenancePlanData {
+  maintenancePlan_insert: MaintenancePlan_Key;
+}
+
+export interface AddMaintenancePlanVariables {
+  companyId: UUIDString;
+  vehicleId?: UUIDString | null;
+  type: string;
+  label?: string | null;
+  intervalKm?: number | null;
+  intervalDays?: number | null;
+}
+
 export interface AddPayableData {
   payable_insert: Payable_Key;
 }
 
 export interface AddPayableVariables {
+  companyId: UUIDString;
   kind: string;
   description: string;
   counterparty?: string | null;
@@ -67,6 +114,7 @@ export interface AddTelemetryAlertData {
 }
 
 export interface AddTelemetryAlertVariables {
+  companyId: UUIDString;
   level: string;
   title: string;
   description?: string | null;
@@ -78,6 +126,7 @@ export interface AddTripData {
 }
 
 export interface AddTripVariables {
+  companyId: UUIDString;
   origin: string;
   destination: string;
   date: DateString;
@@ -98,6 +147,7 @@ export interface AddVehicleData {
 }
 
 export interface AddVehicleVariables {
+  companyId: UUIDString;
   plate: string;
   model: string;
   year?: string | null;
@@ -105,104 +155,47 @@ export interface AddVehicleVariables {
   odometerKm?: number | null;
 }
 
-export interface AddDocumentData {
-  document_insert: Document_Key;
+export interface ClaimFoundingCompanyData {
+  company_upsert: Company_Key;
+  member_upsert: Member_Key;
+  vehicle_updateMany: number;
+  driver_updateMany: number;
+  financeEntry_updateMany: number;
+  telemetryAlert_updateMany: number;
+  payable_updateMany: number;
+  trip_updateMany: number;
+  document_updateMany: number;
+  maintenancePlan_updateMany: number;
+  maintenanceOrder_updateMany: number;
+  fuelEntry_updateMany: number;
 }
-export interface AddDocumentVariables {
-  scope: string;
-  type: string;
-  label?: string | null;
-  number?: string | null;
-  dueDate: DateString;
-  vehicleId?: UUIDString | null;
-  driverId?: UUIDString | null;
+
+export interface Company_Key {
+  id: UUIDString;
+  __typename?: 'Company_Key';
 }
+
 export interface DeleteDocumentData {
   document_deleteMany: number;
 }
+
 export interface DeleteDocumentVariables {
+  companyId: UUIDString;
   id: UUIDString;
-}
-export interface Document_Key {
-  id: UUIDString;
-  __typename?: 'Document_Key';
-}
-export interface ListDocumentsData {
-  documents: ({
-    id: UUIDString;
-    scope: string;
-    type: string;
-    label?: string | null;
-    number?: string | null;
-    dueDate: DateString;
-    issueDate?: DateString | null;
-    notes?: string | null;
-    vehicle?: { plate: string };
-    driver?: { name: string };
-  } & Document_Key)[];
 }
 
-export interface AddMaintenancePlanData {
-  maintenancePlan_insert: MaintenancePlan_Key;
-}
-export interface AddMaintenancePlanVariables {
-  vehicleId?: UUIDString | null;
-  type: string;
-  label?: string | null;
-  intervalKm?: number | null;
-  intervalDays?: number | null;
-}
-export interface AddMaintenanceOrderData {
-  maintenanceOrder_insert: MaintenanceOrder_Key;
-}
-export interface AddMaintenanceOrderVariables {
-  vehicleId?: UUIDString | null;
-  type: string;
-  date: DateString;
-  odometerKm?: number | null;
-  cost?: number | null;
-  provider?: string | null;
-  notes?: string | null;
-}
 export interface DeleteMaintenancePlanData {
   maintenancePlan_deleteMany: number;
 }
+
 export interface DeleteMaintenancePlanVariables {
+  companyId: UUIDString;
   id: UUIDString;
 }
-export interface MaintenancePlan_Key {
+
+export interface Document_Key {
   id: UUIDString;
-  __typename?: 'MaintenancePlan_Key';
-}
-export interface MaintenanceOrder_Key {
-  id: UUIDString;
-  __typename?: 'MaintenanceOrder_Key';
-}
-export interface ListMaintenancePlansData {
-  maintenancePlans: ({
-    id: UUIDString;
-    type: string;
-    label?: string | null;
-    intervalKm?: number | null;
-    intervalDays?: number | null;
-    active?: boolean | null;
-    vehicle?: { id: UUIDString; plate: string };
-  } & MaintenancePlan_Key)[];
-}
-export interface ListMaintenanceOrdersData {
-  maintenanceOrders: ({
-    id: UUIDString;
-    type: string;
-    date: DateString;
-    odometerKm?: number | null;
-    cost?: number | null;
-    provider?: string | null;
-    notes?: string | null;
-    vehicle?: { id: UUIDString; plate: string };
-  } & MaintenanceOrder_Key)[];
-}
-export interface ListMaintenanceOrdersVariables {
-  limit?: number | null;
+  __typename?: 'Document_Key';
 }
 
 export interface Driver_Key {
@@ -220,6 +213,41 @@ export interface FuelEntry_Key {
   __typename?: 'FuelEntry_Key';
 }
 
+export interface IngestByDeviceData {
+  vehicle_updateMany: number;
+}
+
+export interface IngestByDeviceVariables {
+  imei: string;
+  lat: number;
+  lng: number;
+  speedKmh?: number | null;
+  at: TimestampString;
+}
+
+export interface ListDocumentsData {
+  documents: ({
+    id: UUIDString;
+    scope: string;
+    type: string;
+    label?: string | null;
+    number?: string | null;
+    dueDate: DateString;
+    issueDate?: DateString | null;
+    notes?: string | null;
+    vehicle?: {
+      plate: string;
+    };
+    driver?: {
+      name: string;
+    };
+  } & Document_Key)[];
+}
+
+export interface ListDocumentsVariables {
+  companyId: UUIDString;
+}
+
 export interface ListDriversData {
   drivers: ({
     id: UUIDString;
@@ -229,6 +257,10 @@ export interface ListDriversData {
       plate: string;
     };
   } & Driver_Key)[];
+}
+
+export interface ListDriversVariables {
+  companyId: UUIDString;
 }
 
 export interface ListFinanceEntriesData {
@@ -242,6 +274,7 @@ export interface ListFinanceEntriesData {
 }
 
 export interface ListFinanceEntriesVariables {
+  companyId: UUIDString;
   limit?: number | null;
 }
 
@@ -261,7 +294,62 @@ export interface ListFuelEntriesData {
 }
 
 export interface ListFuelEntriesVariables {
+  companyId: UUIDString;
   limit?: number | null;
+}
+
+export interface ListMaintenanceOrdersData {
+  maintenanceOrders: ({
+    id: UUIDString;
+    type: string;
+    date: DateString;
+    odometerKm?: number | null;
+    cost?: number | null;
+    provider?: string | null;
+    notes?: string | null;
+    vehicle?: {
+      id: UUIDString;
+      plate: string;
+    } & Vehicle_Key;
+  } & MaintenanceOrder_Key)[];
+}
+
+export interface ListMaintenanceOrdersVariables {
+  companyId: UUIDString;
+  limit?: number | null;
+}
+
+export interface ListMaintenancePlansData {
+  maintenancePlans: ({
+    id: UUIDString;
+    type: string;
+    label?: string | null;
+    intervalKm?: number | null;
+    intervalDays?: number | null;
+    active?: boolean | null;
+    vehicle?: {
+      id: UUIDString;
+      plate: string;
+    } & Vehicle_Key;
+  } & MaintenancePlan_Key)[];
+}
+
+export interface ListMaintenancePlansVariables {
+  companyId: UUIDString;
+}
+
+export interface ListMembersData {
+  members: ({
+    email: string;
+    name?: string | null;
+    role: string;
+    active: boolean;
+    createdAt: TimestampString;
+  })[];
+}
+
+export interface ListMembersVariables {
+  companyId: UUIDString;
 }
 
 export interface ListPayablesData {
@@ -281,6 +369,7 @@ export interface ListPayablesData {
 }
 
 export interface ListPayablesVariables {
+  companyId: UUIDString;
   limit?: number | null;
 }
 
@@ -298,6 +387,7 @@ export interface ListTelemetryAlertsData {
 }
 
 export interface ListTelemetryAlertsVariables {
+  companyId: UUIDString;
   limit?: number | null;
 }
 
@@ -327,27 +417,8 @@ export interface ListTripsData {
 }
 
 export interface ListTripsVariables {
+  companyId: UUIDString;
   limit?: number | null;
-}
-
-export interface ListVehiclesData {
-  vehicles: ({
-    id: UUIDString;
-    plate: string;
-    model: string;
-    status: string;
-    odometerKm?: number | null;
-    deviceId?: string | null;
-  } & Vehicle_Key)[];
-}
-
-export interface SetVehicleDeviceData {
-  vehicle_updateMany: number;
-}
-
-export interface SetVehicleDeviceVariables {
-  id: UUIDString;
-  deviceId?: string | null;
 }
 
 export interface ListVehiclePositionsData {
@@ -363,30 +434,76 @@ export interface ListVehiclePositionsData {
   } & Vehicle_Key)[];
 }
 
+export interface ListVehiclePositionsVariables {
+  companyId: UUIDString;
+}
+
+export interface ListVehiclesData {
+  vehicles: ({
+    id: UUIDString;
+    plate: string;
+    model: string;
+    status: string;
+    odometerKm?: number | null;
+    deviceId?: string | null;
+  } & Vehicle_Key)[];
+}
+
+export interface ListVehiclesVariables {
+  companyId: UUIDString;
+}
+
+export interface MaintenanceOrder_Key {
+  id: UUIDString;
+  __typename?: 'MaintenanceOrder_Key';
+}
+
+export interface MaintenancePlan_Key {
+  id: UUIDString;
+  __typename?: 'MaintenancePlan_Key';
+}
+
 export interface MarkPayablePaidData {
   payable_updateMany: number;
 }
 
 export interface MarkPayablePaidVariables {
+  companyId: UUIDString;
   id: UUIDString;
   paidAt: DateString;
 }
 
-export interface UpdateVehiclePositionData {
-  vehicle_updateMany: number;
+export interface Member_Key {
+  companyId: UUIDString;
+  email: string;
+  __typename?: 'Member_Key';
 }
 
-export interface UpdateVehiclePositionVariables {
-  id: UUIDString;
-  lat: number;
-  lng: number;
-  speedKmh?: number | null;
-  at: TimestampString;
+export interface MyMembershipsData {
+  members: ({
+    role: string;
+    active: boolean;
+    name?: string | null;
+    company: {
+      id: UUIDString;
+      name: string;
+    } & Company_Key;
+  })[];
 }
 
 export interface Payable_Key {
   id: UUIDString;
   __typename?: 'Payable_Key';
+}
+
+export interface SetVehicleDeviceData {
+  vehicle_updateMany: number;
+}
+
+export interface SetVehicleDeviceVariables {
+  companyId: UUIDString;
+  id: UUIDString;
+  deviceId?: string | null;
 }
 
 export interface TelemetryAlert_Key {
@@ -399,10 +516,59 @@ export interface Trip_Key {
   __typename?: 'Trip_Key';
 }
 
+export interface UpdateVehiclePositionData {
+  vehicle_updateMany: number;
+}
+
+export interface UpdateVehiclePositionVariables {
+  companyId: UUIDString;
+  id: UUIDString;
+  lat: number;
+  lng: number;
+  speedKmh?: number | null;
+  at: TimestampString;
+}
+
+export interface UpsertMemberData {
+  member_upsert: Member_Key;
+}
+
+export interface UpsertMemberVariables {
+  companyId: UUIDString;
+  email: string;
+  name?: string | null;
+  role: string;
+  active: boolean;
+}
+
 export interface Vehicle_Key {
   id: UUIDString;
   __typename?: 'Vehicle_Key';
 }
+
+interface ClaimFoundingCompanyRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): MutationRef<ClaimFoundingCompanyData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): MutationRef<ClaimFoundingCompanyData, undefined>;
+  operationName: string;
+}
+export const claimFoundingCompanyRef: ClaimFoundingCompanyRef;
+
+export function claimFoundingCompany(): MutationPromise<ClaimFoundingCompanyData, undefined>;
+export function claimFoundingCompany(dc: DataConnect): MutationPromise<ClaimFoundingCompanyData, undefined>;
+
+interface UpsertMemberRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpsertMemberVariables): MutationRef<UpsertMemberData, UpsertMemberVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpsertMemberVariables): MutationRef<UpsertMemberData, UpsertMemberVariables>;
+  operationName: string;
+}
+export const upsertMemberRef: UpsertMemberRef;
+
+export function upsertMember(vars: UpsertMemberVariables): MutationPromise<UpsertMemberData, UpsertMemberVariables>;
+export function upsertMember(dc: DataConnect, vars: UpsertMemberVariables): MutationPromise<UpsertMemberData, UpsertMemberVariables>;
 
 interface AddFinanceEntryRef {
   /* Allow users to create refs without passing in DataConnect */
@@ -415,66 +581,6 @@ export const addFinanceEntryRef: AddFinanceEntryRef;
 
 export function addFinanceEntry(vars: AddFinanceEntryVariables): MutationPromise<AddFinanceEntryData, AddFinanceEntryVariables>;
 export function addFinanceEntry(dc: DataConnect, vars: AddFinanceEntryVariables): MutationPromise<AddFinanceEntryData, AddFinanceEntryVariables>;
-
-interface AddTelemetryAlertRef {
-  /* Allow users to create refs without passing in DataConnect */
-  (vars: AddTelemetryAlertVariables): MutationRef<AddTelemetryAlertData, AddTelemetryAlertVariables>;
-  /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars: AddTelemetryAlertVariables): MutationRef<AddTelemetryAlertData, AddTelemetryAlertVariables>;
-  operationName: string;
-}
-export const addTelemetryAlertRef: AddTelemetryAlertRef;
-
-export function addTelemetryAlert(vars: AddTelemetryAlertVariables): MutationPromise<AddTelemetryAlertData, AddTelemetryAlertVariables>;
-export function addTelemetryAlert(dc: DataConnect, vars: AddTelemetryAlertVariables): MutationPromise<AddTelemetryAlertData, AddTelemetryAlertVariables>;
-
-interface AddVehicleRef {
-  /* Allow users to create refs without passing in DataConnect */
-  (vars: AddVehicleVariables): MutationRef<AddVehicleData, AddVehicleVariables>;
-  /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars: AddVehicleVariables): MutationRef<AddVehicleData, AddVehicleVariables>;
-  operationName: string;
-}
-export const addVehicleRef: AddVehicleRef;
-
-export function addVehicle(vars: AddVehicleVariables): MutationPromise<AddVehicleData, AddVehicleVariables>;
-export function addVehicle(dc: DataConnect, vars: AddVehicleVariables): MutationPromise<AddVehicleData, AddVehicleVariables>;
-
-interface AddDriverRef {
-  /* Allow users to create refs without passing in DataConnect */
-  (vars: AddDriverVariables): MutationRef<AddDriverData, AddDriverVariables>;
-  /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars: AddDriverVariables): MutationRef<AddDriverData, AddDriverVariables>;
-  operationName: string;
-}
-export const addDriverRef: AddDriverRef;
-
-export function addDriver(vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
-export function addDriver(dc: DataConnect, vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
-
-interface AddTripRef {
-  /* Allow users to create refs without passing in DataConnect */
-  (vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
-  /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
-  operationName: string;
-}
-export const addTripRef: AddTripRef;
-
-export function addTrip(vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
-export function addTrip(dc: DataConnect, vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
-
-interface AddFuelEntryRef {
-  /* Allow users to create refs without passing in DataConnect */
-  (vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
-  /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
-  operationName: string;
-}
-export const addFuelEntryRef: AddFuelEntryRef;
-
-export function addFuelEntry(vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
-export function addFuelEntry(dc: DataConnect, vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
 
 interface AddPayableRef {
   /* Allow users to create refs without passing in DataConnect */
@@ -500,6 +606,102 @@ export const markPayablePaidRef: MarkPayablePaidRef;
 export function markPayablePaid(vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
 export function markPayablePaid(dc: DataConnect, vars: MarkPayablePaidVariables): MutationPromise<MarkPayablePaidData, MarkPayablePaidVariables>;
 
+interface AddVehicleRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddVehicleVariables): MutationRef<AddVehicleData, AddVehicleVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddVehicleVariables): MutationRef<AddVehicleData, AddVehicleVariables>;
+  operationName: string;
+}
+export const addVehicleRef: AddVehicleRef;
+
+export function addVehicle(vars: AddVehicleVariables): MutationPromise<AddVehicleData, AddVehicleVariables>;
+export function addVehicle(dc: DataConnect, vars: AddVehicleVariables): MutationPromise<AddVehicleData, AddVehicleVariables>;
+
+interface AddDriverRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddDriverVariables): MutationRef<AddDriverData, AddDriverVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddDriverVariables): MutationRef<AddDriverData, AddDriverVariables>;
+  operationName: string;
+}
+export const addDriverRef: AddDriverRef;
+
+export function addDriver(vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
+export function addDriver(dc: DataConnect, vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
+
+interface AddTelemetryAlertRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddTelemetryAlertVariables): MutationRef<AddTelemetryAlertData, AddTelemetryAlertVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddTelemetryAlertVariables): MutationRef<AddTelemetryAlertData, AddTelemetryAlertVariables>;
+  operationName: string;
+}
+export const addTelemetryAlertRef: AddTelemetryAlertRef;
+
+export function addTelemetryAlert(vars: AddTelemetryAlertVariables): MutationPromise<AddTelemetryAlertData, AddTelemetryAlertVariables>;
+export function addTelemetryAlert(dc: DataConnect, vars: AddTelemetryAlertVariables): MutationPromise<AddTelemetryAlertData, AddTelemetryAlertVariables>;
+
+interface AddDocumentRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddDocumentVariables): MutationRef<AddDocumentData, AddDocumentVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddDocumentVariables): MutationRef<AddDocumentData, AddDocumentVariables>;
+  operationName: string;
+}
+export const addDocumentRef: AddDocumentRef;
+
+export function addDocument(vars: AddDocumentVariables): MutationPromise<AddDocumentData, AddDocumentVariables>;
+export function addDocument(dc: DataConnect, vars: AddDocumentVariables): MutationPromise<AddDocumentData, AddDocumentVariables>;
+
+interface DeleteDocumentRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteDocumentVariables): MutationRef<DeleteDocumentData, DeleteDocumentVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteDocumentVariables): MutationRef<DeleteDocumentData, DeleteDocumentVariables>;
+  operationName: string;
+}
+export const deleteDocumentRef: DeleteDocumentRef;
+
+export function deleteDocument(vars: DeleteDocumentVariables): MutationPromise<DeleteDocumentData, DeleteDocumentVariables>;
+export function deleteDocument(dc: DataConnect, vars: DeleteDocumentVariables): MutationPromise<DeleteDocumentData, DeleteDocumentVariables>;
+
+interface AddMaintenancePlanRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddMaintenancePlanVariables): MutationRef<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddMaintenancePlanVariables): MutationRef<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+  operationName: string;
+}
+export const addMaintenancePlanRef: AddMaintenancePlanRef;
+
+export function addMaintenancePlan(vars: AddMaintenancePlanVariables): MutationPromise<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+export function addMaintenancePlan(dc: DataConnect, vars: AddMaintenancePlanVariables): MutationPromise<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+
+interface AddMaintenanceOrderRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddMaintenanceOrderVariables): MutationRef<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddMaintenanceOrderVariables): MutationRef<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+  operationName: string;
+}
+export const addMaintenanceOrderRef: AddMaintenanceOrderRef;
+
+export function addMaintenanceOrder(vars: AddMaintenanceOrderVariables): MutationPromise<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+export function addMaintenanceOrder(dc: DataConnect, vars: AddMaintenanceOrderVariables): MutationPromise<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+
+interface DeleteMaintenancePlanRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteMaintenancePlanVariables): MutationRef<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteMaintenancePlanVariables): MutationRef<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+  operationName: string;
+}
+export const deleteMaintenancePlanRef: DeleteMaintenancePlanRef;
+
+export function deleteMaintenancePlan(vars: DeleteMaintenancePlanVariables): MutationPromise<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+export function deleteMaintenancePlan(dc: DataConnect, vars: DeleteMaintenancePlanVariables): MutationPromise<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
+
 interface SetVehicleDeviceRef {
   /* Allow users to create refs without passing in DataConnect */
   (vars: SetVehicleDeviceVariables): MutationRef<SetVehicleDeviceData, SetVehicleDeviceVariables>;
@@ -511,6 +713,30 @@ export const setVehicleDeviceRef: SetVehicleDeviceRef;
 
 export function setVehicleDevice(vars: SetVehicleDeviceVariables): MutationPromise<SetVehicleDeviceData, SetVehicleDeviceVariables>;
 export function setVehicleDevice(dc: DataConnect, vars: SetVehicleDeviceVariables): MutationPromise<SetVehicleDeviceData, SetVehicleDeviceVariables>;
+
+interface AddTripRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddTripVariables): MutationRef<AddTripData, AddTripVariables>;
+  operationName: string;
+}
+export const addTripRef: AddTripRef;
+
+export function addTrip(vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
+export function addTrip(dc: DataConnect, vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
+
+interface AddFuelEntryRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddFuelEntryVariables): MutationRef<AddFuelEntryData, AddFuelEntryVariables>;
+  operationName: string;
+}
+export const addFuelEntryRef: AddFuelEntryRef;
+
+export function addFuelEntry(vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
+export function addFuelEntry(dc: DataConnect, vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
 
 interface UpdateVehiclePositionRef {
   /* Allow users to create refs without passing in DataConnect */
@@ -524,171 +750,171 @@ export const updateVehiclePositionRef: UpdateVehiclePositionRef;
 export function updateVehiclePosition(vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
 export function updateVehiclePosition(dc: DataConnect, vars: UpdateVehiclePositionVariables): MutationPromise<UpdateVehiclePositionData, UpdateVehiclePositionVariables>;
 
-interface AddDocumentRef {
-  (vars: AddDocumentVariables): MutationRef<AddDocumentData, AddDocumentVariables>;
-  (dc: DataConnect, vars: AddDocumentVariables): MutationRef<AddDocumentData, AddDocumentVariables>;
+interface IngestByDeviceRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: IngestByDeviceVariables): MutationRef<IngestByDeviceData, IngestByDeviceVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: IngestByDeviceVariables): MutationRef<IngestByDeviceData, IngestByDeviceVariables>;
   operationName: string;
 }
-export const addDocumentRef: AddDocumentRef;
-export function addDocument(vars: AddDocumentVariables): MutationPromise<AddDocumentData, AddDocumentVariables>;
-export function addDocument(dc: DataConnect, vars: AddDocumentVariables): MutationPromise<AddDocumentData, AddDocumentVariables>;
+export const ingestByDeviceRef: IngestByDeviceRef;
 
-interface DeleteDocumentRef {
-  (vars: DeleteDocumentVariables): MutationRef<DeleteDocumentData, DeleteDocumentVariables>;
-  (dc: DataConnect, vars: DeleteDocumentVariables): MutationRef<DeleteDocumentData, DeleteDocumentVariables>;
-  operationName: string;
-}
-export const deleteDocumentRef: DeleteDocumentRef;
-export function deleteDocument(vars: DeleteDocumentVariables): MutationPromise<DeleteDocumentData, DeleteDocumentVariables>;
-export function deleteDocument(dc: DataConnect, vars: DeleteDocumentVariables): MutationPromise<DeleteDocumentData, DeleteDocumentVariables>;
+export function ingestByDevice(vars: IngestByDeviceVariables): MutationPromise<IngestByDeviceData, IngestByDeviceVariables>;
+export function ingestByDevice(dc: DataConnect, vars: IngestByDeviceVariables): MutationPromise<IngestByDeviceData, IngestByDeviceVariables>;
 
-interface ListDocumentsRef {
-  (): QueryRef<ListDocumentsData, undefined>;
-  (dc: DataConnect): QueryRef<ListDocumentsData, undefined>;
+interface MyMembershipsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<MyMembershipsData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): QueryRef<MyMembershipsData, undefined>;
   operationName: string;
 }
-export const listDocumentsRef: ListDocumentsRef;
-export function listDocuments(options?: ExecuteQueryOptions): QueryPromise<ListDocumentsData, undefined>;
-export function listDocuments(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListDocumentsData, undefined>;
+export const myMembershipsRef: MyMembershipsRef;
 
-interface AddMaintenancePlanRef {
-  (vars: AddMaintenancePlanVariables): MutationRef<AddMaintenancePlanData, AddMaintenancePlanVariables>;
-  (dc: DataConnect, vars: AddMaintenancePlanVariables): MutationRef<AddMaintenancePlanData, AddMaintenancePlanVariables>;
-  operationName: string;
-}
-export const addMaintenancePlanRef: AddMaintenancePlanRef;
-export function addMaintenancePlan(vars: AddMaintenancePlanVariables): MutationPromise<AddMaintenancePlanData, AddMaintenancePlanVariables>;
-export function addMaintenancePlan(dc: DataConnect, vars: AddMaintenancePlanVariables): MutationPromise<AddMaintenancePlanData, AddMaintenancePlanVariables>;
+export function myMemberships(options?: ExecuteQueryOptions): QueryPromise<MyMembershipsData, undefined>;
+export function myMemberships(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<MyMembershipsData, undefined>;
 
-interface AddMaintenanceOrderRef {
-  (vars: AddMaintenanceOrderVariables): MutationRef<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
-  (dc: DataConnect, vars: AddMaintenanceOrderVariables): MutationRef<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+interface ListMembersRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: ListMembersVariables): QueryRef<ListMembersData, ListMembersVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: ListMembersVariables): QueryRef<ListMembersData, ListMembersVariables>;
   operationName: string;
 }
-export const addMaintenanceOrderRef: AddMaintenanceOrderRef;
-export function addMaintenanceOrder(vars: AddMaintenanceOrderVariables): MutationPromise<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
-export function addMaintenanceOrder(dc: DataConnect, vars: AddMaintenanceOrderVariables): MutationPromise<AddMaintenanceOrderData, AddMaintenanceOrderVariables>;
+export const listMembersRef: ListMembersRef;
 
-interface DeleteMaintenancePlanRef {
-  (vars: DeleteMaintenancePlanVariables): MutationRef<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
-  (dc: DataConnect, vars: DeleteMaintenancePlanVariables): MutationRef<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
-  operationName: string;
-}
-export const deleteMaintenancePlanRef: DeleteMaintenancePlanRef;
-export function deleteMaintenancePlan(vars: DeleteMaintenancePlanVariables): MutationPromise<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
-export function deleteMaintenancePlan(dc: DataConnect, vars: DeleteMaintenancePlanVariables): MutationPromise<DeleteMaintenancePlanData, DeleteMaintenancePlanVariables>;
-
-interface ListMaintenancePlansRef {
-  (): QueryRef<ListMaintenancePlansData, undefined>;
-  (dc: DataConnect): QueryRef<ListMaintenancePlansData, undefined>;
-  operationName: string;
-}
-export const listMaintenancePlansRef: ListMaintenancePlansRef;
-export function listMaintenancePlans(options?: ExecuteQueryOptions): QueryPromise<ListMaintenancePlansData, undefined>;
-export function listMaintenancePlans(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListMaintenancePlansData, undefined>;
-
-interface ListMaintenanceOrdersRef {
-  (vars?: ListMaintenanceOrdersVariables): QueryRef<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
-  (dc: DataConnect, vars?: ListMaintenanceOrdersVariables): QueryRef<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
-  operationName: string;
-}
-export const listMaintenanceOrdersRef: ListMaintenanceOrdersRef;
-export function listMaintenanceOrders(vars?: ListMaintenanceOrdersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
-export function listMaintenanceOrders(dc: DataConnect, vars?: ListMaintenanceOrdersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
+export function listMembers(vars: ListMembersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMembersData, ListMembersVariables>;
+export function listMembers(dc: DataConnect, vars: ListMembersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMembersData, ListMembersVariables>;
 
 interface ListVehiclesRef {
   /* Allow users to create refs without passing in DataConnect */
-  (): QueryRef<ListVehiclesData, undefined>;
+  (vars: ListVehiclesVariables): QueryRef<ListVehiclesData, ListVehiclesVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect): QueryRef<ListVehiclesData, undefined>;
+  (dc: DataConnect, vars: ListVehiclesVariables): QueryRef<ListVehiclesData, ListVehiclesVariables>;
   operationName: string;
 }
 export const listVehiclesRef: ListVehiclesRef;
 
-export function listVehicles(options?: ExecuteQueryOptions): QueryPromise<ListVehiclesData, undefined>;
-export function listVehicles(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListVehiclesData, undefined>;
+export function listVehicles(vars: ListVehiclesVariables, options?: ExecuteQueryOptions): QueryPromise<ListVehiclesData, ListVehiclesVariables>;
+export function listVehicles(dc: DataConnect, vars: ListVehiclesVariables, options?: ExecuteQueryOptions): QueryPromise<ListVehiclesData, ListVehiclesVariables>;
 
 interface ListVehiclePositionsRef {
   /* Allow users to create refs without passing in DataConnect */
-  (): QueryRef<ListVehiclePositionsData, undefined>;
+  (vars: ListVehiclePositionsVariables): QueryRef<ListVehiclePositionsData, ListVehiclePositionsVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect): QueryRef<ListVehiclePositionsData, undefined>;
+  (dc: DataConnect, vars: ListVehiclePositionsVariables): QueryRef<ListVehiclePositionsData, ListVehiclePositionsVariables>;
   operationName: string;
 }
 export const listVehiclePositionsRef: ListVehiclePositionsRef;
 
-export function listVehiclePositions(options?: ExecuteQueryOptions): QueryPromise<ListVehiclePositionsData, undefined>;
-export function listVehiclePositions(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListVehiclePositionsData, undefined>;
+export function listVehiclePositions(vars: ListVehiclePositionsVariables, options?: ExecuteQueryOptions): QueryPromise<ListVehiclePositionsData, ListVehiclePositionsVariables>;
+export function listVehiclePositions(dc: DataConnect, vars: ListVehiclePositionsVariables, options?: ExecuteQueryOptions): QueryPromise<ListVehiclePositionsData, ListVehiclePositionsVariables>;
 
 interface ListDriversRef {
   /* Allow users to create refs without passing in DataConnect */
-  (): QueryRef<ListDriversData, undefined>;
+  (vars: ListDriversVariables): QueryRef<ListDriversData, ListDriversVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect): QueryRef<ListDriversData, undefined>;
+  (dc: DataConnect, vars: ListDriversVariables): QueryRef<ListDriversData, ListDriversVariables>;
   operationName: string;
 }
 export const listDriversRef: ListDriversRef;
 
-export function listDrivers(options?: ExecuteQueryOptions): QueryPromise<ListDriversData, undefined>;
-export function listDrivers(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListDriversData, undefined>;
+export function listDrivers(vars: ListDriversVariables, options?: ExecuteQueryOptions): QueryPromise<ListDriversData, ListDriversVariables>;
+export function listDrivers(dc: DataConnect, vars: ListDriversVariables, options?: ExecuteQueryOptions): QueryPromise<ListDriversData, ListDriversVariables>;
 
 interface ListFinanceEntriesRef {
   /* Allow users to create refs without passing in DataConnect */
-  (vars?: ListFinanceEntriesVariables): QueryRef<ListFinanceEntriesData, ListFinanceEntriesVariables>;
+  (vars: ListFinanceEntriesVariables): QueryRef<ListFinanceEntriesData, ListFinanceEntriesVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars?: ListFinanceEntriesVariables): QueryRef<ListFinanceEntriesData, ListFinanceEntriesVariables>;
+  (dc: DataConnect, vars: ListFinanceEntriesVariables): QueryRef<ListFinanceEntriesData, ListFinanceEntriesVariables>;
   operationName: string;
 }
 export const listFinanceEntriesRef: ListFinanceEntriesRef;
 
-export function listFinanceEntries(vars?: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
-export function listFinanceEntries(dc: DataConnect, vars?: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
+export function listFinanceEntries(vars: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
+export function listFinanceEntries(dc: DataConnect, vars: ListFinanceEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFinanceEntriesData, ListFinanceEntriesVariables>;
 
 interface ListTripsRef {
   /* Allow users to create refs without passing in DataConnect */
-  (vars?: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
+  (vars: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars?: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
+  (dc: DataConnect, vars: ListTripsVariables): QueryRef<ListTripsData, ListTripsVariables>;
   operationName: string;
 }
 export const listTripsRef: ListTripsRef;
 
-export function listTrips(vars?: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
-export function listTrips(dc: DataConnect, vars?: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+export function listTrips(vars: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+export function listTrips(dc: DataConnect, vars: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
 
 interface ListFuelEntriesRef {
   /* Allow users to create refs without passing in DataConnect */
-  (vars?: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
+  (vars: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars?: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
+  (dc: DataConnect, vars: ListFuelEntriesVariables): QueryRef<ListFuelEntriesData, ListFuelEntriesVariables>;
   operationName: string;
 }
 export const listFuelEntriesRef: ListFuelEntriesRef;
 
-export function listFuelEntries(vars?: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
-export function listFuelEntries(dc: DataConnect, vars?: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
+export function listFuelEntries(vars: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
+export function listFuelEntries(dc: DataConnect, vars: ListFuelEntriesVariables, options?: ExecuteQueryOptions): QueryPromise<ListFuelEntriesData, ListFuelEntriesVariables>;
 
 interface ListTelemetryAlertsRef {
   /* Allow users to create refs without passing in DataConnect */
-  (vars?: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+  (vars: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars?: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+  (dc: DataConnect, vars: ListTelemetryAlertsVariables): QueryRef<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
   operationName: string;
 }
 export const listTelemetryAlertsRef: ListTelemetryAlertsRef;
 
-export function listTelemetryAlerts(vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
-export function listTelemetryAlerts(dc: DataConnect, vars?: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+export function listTelemetryAlerts(vars: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+export function listTelemetryAlerts(dc: DataConnect, vars: ListTelemetryAlertsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTelemetryAlertsData, ListTelemetryAlertsVariables>;
+
+interface ListDocumentsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: ListDocumentsVariables): QueryRef<ListDocumentsData, ListDocumentsVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: ListDocumentsVariables): QueryRef<ListDocumentsData, ListDocumentsVariables>;
+  operationName: string;
+}
+export const listDocumentsRef: ListDocumentsRef;
+
+export function listDocuments(vars: ListDocumentsVariables, options?: ExecuteQueryOptions): QueryPromise<ListDocumentsData, ListDocumentsVariables>;
+export function listDocuments(dc: DataConnect, vars: ListDocumentsVariables, options?: ExecuteQueryOptions): QueryPromise<ListDocumentsData, ListDocumentsVariables>;
+
+interface ListMaintenancePlansRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: ListMaintenancePlansVariables): QueryRef<ListMaintenancePlansData, ListMaintenancePlansVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: ListMaintenancePlansVariables): QueryRef<ListMaintenancePlansData, ListMaintenancePlansVariables>;
+  operationName: string;
+}
+export const listMaintenancePlansRef: ListMaintenancePlansRef;
+
+export function listMaintenancePlans(vars: ListMaintenancePlansVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenancePlansData, ListMaintenancePlansVariables>;
+export function listMaintenancePlans(dc: DataConnect, vars: ListMaintenancePlansVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenancePlansData, ListMaintenancePlansVariables>;
+
+interface ListMaintenanceOrdersRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: ListMaintenanceOrdersVariables): QueryRef<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: ListMaintenanceOrdersVariables): QueryRef<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
+  operationName: string;
+}
+export const listMaintenanceOrdersRef: ListMaintenanceOrdersRef;
+
+export function listMaintenanceOrders(vars: ListMaintenanceOrdersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
+export function listMaintenanceOrders(dc: DataConnect, vars: ListMaintenanceOrdersVariables, options?: ExecuteQueryOptions): QueryPromise<ListMaintenanceOrdersData, ListMaintenanceOrdersVariables>;
 
 interface ListPayablesRef {
   /* Allow users to create refs without passing in DataConnect */
-  (vars?: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
+  (vars: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars?: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
+  (dc: DataConnect, vars: ListPayablesVariables): QueryRef<ListPayablesData, ListPayablesVariables>;
   operationName: string;
 }
 export const listPayablesRef: ListPayablesRef;
 
-export function listPayables(vars?: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
-export function listPayables(dc: DataConnect, vars?: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
+export function listPayables(vars: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
+export function listPayables(dc: DataConnect, vars: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
 

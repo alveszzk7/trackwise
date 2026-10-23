@@ -10,6 +10,6 @@
  */
 // TEMPORÁRIO: túnel Cloudflare para o servidor rodando no PC (muda a cada reinício).
 // Trocar pelo IP/domínio da VPS quando ela estiver no ar.
-export const AI_BASE_URL: string = 'https://practitioners-downloaded-earth-duties.trycloudflare.com';
+export const AI_BASE_URL: string = 'https://presents-than-citysearch-mobility.trycloudflare.com';
 
 export const aiEnabled: boolean = AI_BASE_URL.trim().length > 0;

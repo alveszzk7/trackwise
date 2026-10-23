@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
-import { useAuth, Role, ROLE_CONFIG } from '@/context/AuthContext';
+import { useAuth, AUTH_MESSAGES } from '@/context/AuthContext';
 import { isGoogleConfigured } from '@/services/firebaseConfig';
 import { font } from '@/theme/ThemeContext';
 
@@ -24,17 +24,10 @@ const C = {
   danger: '#FF6B60', good: '#5dffa8',
 };
 
-const ROLE_META: { role: Role; icon: any; color: string }[] = [
-  { role: 'admin', icon: 'shield-checkmark', color: '#7C93FF' },
-  { role: 'gestor', icon: 'bus', color: '#FFC24D' },
-  { role: 'financeiro', icon: 'wallet', color: '#5dffa8' },
-  { role: 'operador', icon: 'car-sport', color: '#9FB4E6' },
-];
-
 export default function Login() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signInWithGoogle, signInAs, signInWithPassword, requestPasswordReset } = useAuth();
+  const { signInWithPassword, requestPasswordReset, notice, clearNotice } = useAuth();
 
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [email, setEmail] = useState('');
@@ -44,27 +37,18 @@ export default function Login() {
   const [error, setError] = useState('');
   const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
-  const [demoOpen, setDemoOpen] = useState(false);
 
-  const finish = () => router.replace('/(tabs)');
+  const finish = () => { clearNotice(); router.replace('/(tabs)'); };
 
   const doLogin = async () => {
     setError('');
     if (!email.trim() || !password) { setError('Preencha e-mail e senha.'); return; }
     setLoading('pw');
-    const ok = await signInWithPassword(email, password);
+    const result = await signInWithPassword(email, password);
     setLoading(null);
-    if (ok) finish();
-    else setError('E-mail ou senha inválidos.');
+    if (result === 'ok') finish();
+    else setError(AUTH_MESSAGES[result]);
   };
-
-  // Google demo (o fluxo real fica em <GoogleSignInButton>, montado só quando configurado).
-  const onGoogle = async () => {
-    setLoading('google');
-    setTimeout(async () => { await signInWithGoogle(); finish(); }, 800);
-  };
-
-  const onRole = async (role: Role) => { await signInAs(role); finish(); };
 
   const doReset = async () => {
     if (!resetEmail.trim()) return;
@@ -102,6 +86,13 @@ export default function Login() {
               <>
                 <Text style={styles.h1}>Bem-vindo de volta</Text>
                 <Text style={styles.lead}>Entre para acompanhar sua operação em tempo real.</Text>
+
+                {notice ? (
+                  <View style={styles.notice}>
+                    <Ionicons name="information-circle" size={18} color="#FFC24D" />
+                    <Text style={styles.noticeTxt}>{notice}</Text>
+                  </View>
+                ) : null}
 
                 <View style={styles.card}>
                   <FieldLabel>E-mail</FieldLabel>
@@ -148,33 +139,11 @@ export default function Login() {
                   <Suspense fallback={<View style={styles.googleBtn}><ActivityIndicator color="#fff" /></View>}>
                     <GoogleSignInButton onDone={finish} onError={setError} />
                   </Suspense>
-                ) : (
-                  <Pressable style={styles.googleBtn} onPress={onGoogle} disabled={loading !== null}>
-                    {loading === 'google' ? <ActivityIndicator color="#fff" /> : (
-                      <>
-                        <GoogleIcon />
-                        <Text style={styles.googleTxt}>Continuar com Google</Text>
-                      </>
-                    )}
-                  </Pressable>
-                )}
+                ) : null}
 
-                {/* Demonstração */}
-                <Pressable onPress={() => setDemoOpen((o) => !o)} style={styles.demoToggle} hitSlop={8}>
-                  <Ionicons name="flask-outline" size={15} color={C.muted2} />
-                  <Text style={styles.demoToggleTxt}>Acesso de demonstração</Text>
-                  <Ionicons name={demoOpen ? 'chevron-up' : 'chevron-down'} size={15} color={C.muted2} />
-                </Pressable>
-                {demoOpen && (
-                  <View style={styles.demoRow}>
-                    {ROLE_META.map((m) => (
-                      <Pressable key={m.role} style={styles.demoChip} onPress={() => onRole(m.role)}>
-                        <Ionicons name={m.icon} size={16} color={m.color} />
-                        <Text style={styles.demoChipTxt} numberOfLines={1}>{ROLE_CONFIG[m.role].name}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
+                <Text style={styles.inviteHint}>
+                  O acesso é por convite: peça ao administrador da sua empresa para cadastrar seu e-mail na Equipe.
+                </Text>
               </>
             ) : (
               /* ===== Recuperar senha ===== */
@@ -220,7 +189,7 @@ export default function Login() {
               </>
             )}
 
-            <Text style={styles.foot}>Ambiente de demonstração · seus dados ficam no dispositivo (offline-first).</Text>
+            <Text style={styles.foot}>Trackwise · Gestão de frota & M2M</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -267,11 +236,9 @@ const styles = StyleSheet.create({
   orTxt: { color: C.muted2, fontSize: 12, fontFamily: font.bodyBold },
   googleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, backgroundColor: 'rgba(255,255,255,.10)', borderWidth: 1, borderColor: C.cardBorder, borderRadius: 14, paddingVertical: 14 },
   googleTxt: { color: C.text, fontFamily: font.bodyBold, fontSize: 14.5 },
-  demoToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 22 },
-  demoToggleTxt: { color: C.muted2, fontFamily: font.bodyBold, fontSize: 12.5 },
-  demoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  demoChip: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.card, borderWidth: 1, borderColor: C.cardBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, width: '48%' },
-  demoChipTxt: { color: C.text, fontFamily: font.bodyBold, fontSize: 12, flex: 1 },
+  inviteHint: { marginTop: 18, textAlign: 'center', fontSize: 12, color: C.muted2, lineHeight: 18 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, backgroundColor: 'rgba(255,194,77,.12)', borderWidth: 1, borderColor: 'rgba(255,194,77,.35)', borderRadius: 14, padding: 12, marginBottom: 14 },
+  noticeTxt: { flex: 1, color: '#FFE2A6', fontSize: 12.5, lineHeight: 18, fontFamily: font.bodyBold },
   okBadge: { width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(93,255,168,.14)', alignItems: 'center', justifyContent: 'center' },
   foot: { marginTop: 26, textAlign: 'center', fontSize: 11, color: C.muted2, lineHeight: 17 },
 });

@@ -1,231 +1,279 @@
-# Mutations do connector. Os nomes gerados seguem o TIPO (camelCase), ex.:
-# financeEntry_insert. @auth(level: USER): exigem usuário autenticado (Firebase Auth).
+# Mutations do connector.
+#
+# CONTROLE DE ACESSO (no servidor): toda escrita recebe $companyId, roda em
+# @transaction e começa com a trava `query @redact { member(...) @check }` —
+# só segue se quem chamou for membro ATIVO da empresa com cargo permitido.
+# Escritas em registros existentes filtram também por companyId, então não dá
+# para mexer em dado de outra empresa passando um id qualquer.
+#
+# Cargos por operação (matriz aprovada):
+#   frota (criar/editar) ......... admin, gestor
+#   viagem/abastecimento ......... admin, gestor, operador
+#   caixa/contas ................. admin, financeiro
+#   excluir da frota ............. admin, gestor
+#   posição pelo celular ......... todos
+#   equipe ....................... admin
 
-mutation AddFinanceEntry(
-  $kind: String!
-  $category: String!
-  $amount: Float!
-  $date: Date!
-  $note: String
-) @auth(level: USER) {
-  financeEntry_insert(
-    data: { kind: $kind, category: $category, amount: $amount, date: $date, note: $note }
+# ---------------------------------------------------------------------------
+# CRIAÇÃO DA EMPRESA (uma vez só). Só a conta dona pode rodar. Cria a empresa
+# com id fixo (upsert = idempotente), torna o dono administrador e move para a
+# empresa os registros que ele já tinha criado.
+# ---------------------------------------------------------------------------
+mutation ClaimFoundingCompany
+  @auth(expr: "auth.token.email == 'kauealves584@gmail.com' && auth.token.email_verified == true")
+  @transaction {
+  company_upsert(data: { id: "e24710c6-c7d9-4109-bd39-ea350d93ed87", name: "Trackwise" })
+  member_upsert(
+    data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87", email_expr: "auth.token.email", name: "Kaue Alves", role: "admin", active: true }
   )
+  vehicle_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  driver_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  financeEntry_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  telemetryAlert_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  payable_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  trip_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  document_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  maintenancePlan_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  maintenanceOrder_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  fuelEntry_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
 }
 
-mutation AddTelemetryAlert(
-  $level: String!
-  $title: String!
-  $description: String
-  $vehicleId: UUID
-) @auth(level: USER) {
-  telemetryAlert_insert(data: { level: $level, title: $title, description: $description, vehicleId: $vehicleId })
-}
-
-mutation AddVehicle(
-  $plate: String!
-  $model: String!
-  $year: String
-  $status: String!
-  $odometerKm: Float
-) @auth(level: USER) {
-  vehicle_insert(data: { plate: $plate, model: $model, year: $year, status: $status, odometerKm: $odometerKm })
-}
-
-mutation AddDriver(
-  $name: String!
-  $initials: String
-  $score: Int
-  $vehicleId: UUID
-) @auth(level: USER) {
-  driver_insert(data: { name: $name, initials: $initials, score: $score, vehicleId: $vehicleId })
-}
-
-mutation AddTrip(
-  $origin: String!
-  $destination: String!
-  $date: Date!
-  $cargo: String
-  $status: String!
-  $distanceKm: Float!
-  $odometerStart: Float
-  $odometerEnd: Float
-  $freightValue: Float!
-  $tollCost: Float
-  $otherCost: Float
-  $vehicleId: UUID
-  $driverId: UUID
-) @auth(level: USER) {
-  trip_insert(
-    data: {
-      origin: $origin
-      destination: $destination
-      date: $date
-      cargo: $cargo
-      status: $status
-      distanceKm: $distanceKm
-      odometerStart: $odometerStart
-      odometerEnd: $odometerEnd
-      freightValue: $freightValue
-      tollCost: $tollCost
-      otherCost: $otherCost
-      vehicleId: $vehicleId
-      driverId: $driverId
+# ---------------------------------------------------------------------------
+# EQUIPE (só admin). O admin não pode alterar o próprio cadastro — evita que
+# ele se rebaixe ou se desative por engano e tranque a empresa.
+# ---------------------------------------------------------------------------
+mutation UpsertMember($companyId: UUID!, $email: String!, $name: String, $role: String!, $active: Boolean!)
+  @auth(expr: "auth.token.email_verified == true && vars.email != auth.token.email && vars.role in ['admin', 'gestor', 'financeiro', 'operador']")
+  @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this == 'admin'", message: "Só o administrador gerencia a equipe")
     }
-  )
+  }
+  member_upsert(data: { companyId: $companyId, email: $email, name: $name, role: $role, active: $active })
+}
+
+# ---------------------------------------------------------------------------
+# CAIXA E CONTAS (admin, financeiro)
+# ---------------------------------------------------------------------------
+mutation AddFinanceEntry($companyId: UUID!, $kind: String!, $category: String!, $amount: Float!, $date: Date!, $note: String)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'financeiro']", message: "Só administrador e financeiro lançam no caixa")
+    }
+  }
+  financeEntry_insert(data: { companyId: $companyId, kind: $kind, category: $category, amount: $amount, date: $date, note: $note })
+}
+
+mutation AddPayable($companyId: UUID!, $kind: String!, $description: String!, $counterparty: String, $category: String, $amount: Float!, $dueDate: Date!, $vehicleId: UUID)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'financeiro']", message: "Só administrador e financeiro lançam contas")
+    }
+  }
+  payable_insert(data: {
+    companyId: $companyId, kind: $kind, description: $description, counterparty: $counterparty,
+    category: $category, amount: $amount, dueDate: $dueDate, vehicleId: $vehicleId
+  })
+}
+
+mutation MarkPayablePaid($companyId: UUID!, $id: UUID!, $paidAt: Date!) @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'financeiro']", message: "Só administrador e financeiro dão baixa")
+    }
+  }
+  payable_updateMany(where: { id: { eq: $id }, companyId: { eq: $companyId } }, data: { paidAt: $paidAt })
+}
+
+# ---------------------------------------------------------------------------
+# FROTA (admin, gestor)
+# ---------------------------------------------------------------------------
+mutation AddVehicle($companyId: UUID!, $plate: String!, $model: String!, $year: String, $status: String!, $odometerKm: Float)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor cadastram veículos")
+    }
+  }
+  vehicle_insert(data: { companyId: $companyId, plate: $plate, model: $model, year: $year, status: $status, odometerKm: $odometerKm })
+}
+
+mutation AddDriver($companyId: UUID!, $name: String!, $initials: String, $score: Int, $vehicleId: UUID)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor cadastram motoristas")
+    }
+  }
+  driver_insert(data: { companyId: $companyId, name: $name, initials: $initials, score: $score, vehicleId: $vehicleId })
+}
+
+mutation AddTelemetryAlert($companyId: UUID!, $level: String!, $title: String!, $description: String, $vehicleId: UUID)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Perfil sem permissão")
+    }
+  }
+  telemetryAlert_insert(data: { companyId: $companyId, level: $level, title: $title, description: $description, vehicleId: $vehicleId })
+}
+
+mutation AddDocument($companyId: UUID!, $scope: String!, $type: String!, $label: String, $number: String, $dueDate: Date!, $vehicleId: UUID, $driverId: UUID)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor cadastram documentos")
+    }
+  }
+  document_insert(data: {
+    companyId: $companyId, scope: $scope, type: $type, label: $label, number: $number,
+    dueDate: $dueDate, vehicleId: $vehicleId, driverId: $driverId
+  })
+}
+
+mutation DeleteDocument($companyId: UUID!, $id: UUID!) @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor excluem documentos")
+    }
+  }
+  document_deleteMany(where: { id: { eq: $id }, companyId: { eq: $companyId } })
+}
+
+mutation AddMaintenancePlan($companyId: UUID!, $vehicleId: UUID, $type: String!, $label: String, $intervalKm: Float, $intervalDays: Int)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor criam planos")
+    }
+  }
+  maintenancePlan_insert(data: {
+    companyId: $companyId, vehicleId: $vehicleId, type: $type, label: $label,
+    intervalKm: $intervalKm, intervalDays: $intervalDays, active: true
+  })
+}
+
+mutation AddMaintenanceOrder($companyId: UUID!, $vehicleId: UUID, $type: String!, $date: Date!, $odometerKm: Float, $cost: Float, $provider: String, $notes: String)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor registram serviços")
+    }
+  }
+  maintenanceOrder_insert(data: {
+    companyId: $companyId, vehicleId: $vehicleId, type: $type, date: $date,
+    odometerKm: $odometerKm, cost: $cost, provider: $provider, notes: $notes
+  })
+}
+
+mutation DeleteMaintenancePlan($companyId: UUID!, $id: UUID!) @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor excluem planos")
+    }
+  }
+  maintenancePlan_deleteMany(where: { id: { eq: $id }, companyId: { eq: $companyId } })
+}
+
+mutation SetVehicleDevice($companyId: UUID!, $id: UUID!, $deviceId: String) @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor vinculam rastreadores")
+    }
+  }
+  vehicle_updateMany(where: { id: { eq: $id }, companyId: { eq: $companyId } }, data: { deviceId: $deviceId })
+}
+
+# ---------------------------------------------------------------------------
+# VIAGEM E ABASTECIMENTO (admin, gestor, operador/motorista)
+# ---------------------------------------------------------------------------
+mutation AddTrip(
+  $companyId: UUID!, $origin: String!, $destination: String!, $date: Date!, $cargo: String, $status: String!,
+  $distanceKm: Float!, $odometerStart: Float, $odometerEnd: Float, $freightValue: Float!,
+  $tollCost: Float, $otherCost: Float, $vehicleId: UUID, $driverId: UUID
+) @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor', 'operador']", message: "Perfil sem permissão para lançar viagens")
+    }
+  }
+  trip_insert(data: {
+    companyId: $companyId, origin: $origin, destination: $destination, date: $date, cargo: $cargo,
+    status: $status, distanceKm: $distanceKm, odometerStart: $odometerStart, odometerEnd: $odometerEnd,
+    freightValue: $freightValue, tollCost: $tollCost, otherCost: $otherCost, vehicleId: $vehicleId, driverId: $driverId
+  })
 }
 
 mutation AddFuelEntry(
-  $date: Date!
-  $liters: Float!
-  $pricePerLiter: Float!
-  $totalCost: Float!
-  $odometerKm: Float
-  $station: String
-  $vehicleId: UUID
-  $tripId: UUID
-) @auth(level: USER) {
-  fuelEntry_insert(
-    data: {
-      date: $date
-      liters: $liters
-      pricePerLiter: $pricePerLiter
-      totalCost: $totalCost
-      odometerKm: $odometerKm
-      station: $station
-      vehicleId: $vehicleId
-      tripId: $tripId
+  $companyId: UUID!, $date: Date!, $liters: Float!, $pricePerLiter: Float!, $totalCost: Float!,
+  $odometerKm: Float, $station: String, $vehicleId: UUID, $tripId: UUID
+) @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor', 'operador']", message: "Perfil sem permissão para lançar abastecimentos")
     }
-  )
+  }
+  fuelEntry_insert(data: {
+    companyId: $companyId, date: $date, liters: $liters, pricePerLiter: $pricePerLiter, totalCost: $totalCost,
+    odometerKm: $odometerKm, station: $station, vehicleId: $vehicleId, tripId: $tripId
+  })
 }
 
-mutation AddPayable(
-  $kind: String!
-  $description: String!
-  $counterparty: String
-  $category: String
-  $amount: Float!
-  $dueDate: Date!
-  $vehicleId: UUID
-) @auth(level: USER) {
-  payable_insert(
-    data: {
-      kind: $kind
-      description: $description
-      counterparty: $counterparty
-      category: $category
-      amount: $amount
-      dueDate: $dueDate
-      vehicleId: $vehicleId
+# Posição pelo celular (modo motorista): qualquer membro ativo.
+mutation UpdateVehiclePosition($companyId: UUID!, $id: UUID!, $lat: Float!, $lng: Float!, $speedKmh: Float, $at: Timestamp!)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
     }
-  )
-}
-
-# Baixa da conta. Usa updateMany com filtro de dono para garantir que ninguém
-# consiga quitar (ou mexer em) a conta de outro usuário passando um id qualquer.
-mutation MarkPayablePaid($id: UUID!, $paidAt: Date!) @auth(level: USER) {
-  payable_updateMany(
-    where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } }
-    data: { paidAt: $paidAt }
-  )
-}
-
-mutation AddDocument(
-  $scope: String!
-  $type: String!
-  $label: String
-  $number: String
-  $dueDate: Date!
-  $vehicleId: UUID
-  $driverId: UUID
-) @auth(level: USER) {
-  document_insert(
-    data: { scope: $scope, type: $type, label: $label, number: $number, dueDate: $dueDate, vehicleId: $vehicleId, driverId: $driverId }
-  )
-}
-
-mutation DeleteDocument($id: UUID!) @auth(level: USER) {
-  document_deleteMany(where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } })
-}
-
-mutation AddMaintenancePlan(
-  $vehicleId: UUID
-  $type: String!
-  $label: String
-  $intervalKm: Float
-  $intervalDays: Int
-) @auth(level: USER) {
-  maintenancePlan_insert(
-    data: { vehicleId: $vehicleId, type: $type, label: $label, intervalKm: $intervalKm, intervalDays: $intervalDays, active: true }
-  )
-}
-
-mutation AddMaintenanceOrder(
-  $vehicleId: UUID
-  $type: String!
-  $date: Date!
-  $odometerKm: Float
-  $cost: Float
-  $provider: String
-  $notes: String
-) @auth(level: USER) {
-  maintenanceOrder_insert(
-    data: { vehicleId: $vehicleId, type: $type, date: $date, odometerKm: $odometerKm, cost: $cost, provider: $provider, notes: $notes }
-  )
-}
-
-# Remove um plano de manutenção (filtro de dono: só apaga o seu).
-mutation DeleteMaintenancePlan($id: UUID!) @auth(level: USER) {
-  maintenancePlan_deleteMany(where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } })
-}
-
-# Vincula o IMEI do rastreador de hardware ao veículo (para o endpoint de
-# ingestão casar as posições). updateMany + filtro de dono.
-mutation SetVehicleDevice($id: UUID!, $deviceId: String) @auth(level: USER) {
+  }
   vehicle_updateMany(
-    where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } }
-    data: { deviceId: $deviceId }
+    where: { id: { eq: $id }, companyId: { eq: $companyId } }
+    data: { lastLat: $lat, lastLng: $lng, lastSpeedKmh: $speedKmh, lastSeenAt: $at }
   )
 }
 
-# Ingestão de posição vinda do rastreador de HARDWARE, via webhook da
-# plataforma (repassado pelo Cloudflare Worker). Casa a posição ao veículo
-# pelo IMEI (deviceId).
-#
-# @auth(level: PUBLIC): sem plano Blaze não há Cloud Function para autenticar
-# como admin, então esta operação é chamada com a API key pública. O segredo do
-# webhook (INGEST_TOKEN) é conferido no Worker, mas quem souber o IMEI e a API
-# key poderia, em tese, forjar uma posição. Risco baixo para 1 caminhão; ao
-# migrar para Blaze, troca-se por ingestão autenticada por conta de serviço.
-mutation IngestByDevice(
-  $imei: String!
-  $lat: Float!
-  $lng: Float!
-  $speedKmh: Float
-  $at: Timestamp!
-) @auth(level: PUBLIC) {
+# ---------------------------------------------------------------------------
+# Ingestão do rastreador de HARDWARE (chamada pelo servidor GT06/Worker com a
+# API key pública). Casa a posição pelo IMEI. Ver nota de risco no README.
+# ---------------------------------------------------------------------------
+mutation IngestByDevice($imei: String!, $lat: Float!, $lng: Float!, $speedKmh: Float, $at: Timestamp!) @auth(level: PUBLIC) {
   vehicle_updateMany(
     where: { deviceId: { eq: $imei } }
     data: { lastLat: $lat, lastLng: $lng, lastSpeedKmh: $speedKmh, lastSeenAt: $at }
   )
 }
-
-# Atualiza a última posição do veículo (modo motorista: GPS do celular).
-# updateMany + filtro de dono: ninguém move o pino do veículo de outro usuário.
-mutation UpdateVehiclePosition(
-  $id: UUID!
-  $lat: Float!
-  $lng: Float!
-  $speedKmh: Float
-  $at: Timestamp!
-) @auth(level: USER) {
-  vehicle_updateMany(
-    where: { id: { eq: $id }, ownerUid: { eq_expr: "auth.uid" } }
-    data: { lastLat: $lat, lastLng: $lng, lastSpeedKmh: $speedKmh, lastSeenAt: $at }
-  )
-}
-
-# NOTA DE SEGURANÇA: a mutation "ClearAll" (apagava todas as tabelas) foi REMOVIDA.
-# Ela estava exposta com @auth(level: USER), ou seja, qualquer usuário autenticado
-# podia zerar o banco inteiro. Operações destrutivas em massa não devem viver no
-# connector do app — se precisar re-semear, faça via ferramenta administrativa.

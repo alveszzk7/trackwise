@@ -1,11 +1,45 @@
-# Consultas do connector. @auth(level: USER): exigem usuário autenticado.
+# Consultas do connector.
 #
-# MULTI-TENANT: todo `where` filtra por `ownerUid == auth.uid`. O uid vem do
-# token verificado pelo servidor, não do cliente — então não há como um usuário
-# pedir os dados de outro, mesmo alterando o app.
+# CONTROLE DE ACESSO (no servidor): toda consulta de dados recebe $companyId e
+# começa com a mesma trava — busca o Member (empresa + e-mail VERIFICADO do token)
+# e recusa se não existir, estiver inativo ou o cargo não estiver na lista.
+# @auth(level: USER_EMAIL_VERIFIED): só quem confirmou o e-mail.
+#
+# Matriz (resumo): leitura de frota = admin, gestor, financeiro (+ operador onde o
+# motorista precisa); finanças = admin, financeiro; equipe = admin.
 
-query ListVehicles @auth(level: USER) {
-  vehicles(where: { ownerUid: { eq_expr: "auth.uid" } }) {
+# Empresas em que o usuário logado é membro (usado no login para descobrir o cargo).
+query MyMemberships @auth(level: USER_EMAIL_VERIFIED) {
+  members(where: { email: { eq_expr: "auth.token.email" } }) {
+    role
+    active
+    name
+    company { id name }
+  }
+}
+
+query ListMembers($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this == 'admin'", message: "Só o administrador gerencia a equipe")
+  }
+  members(where: { companyId: { eq: $companyId } }, orderBy: { name: ASC }) {
+    email
+    name
+    role
+    active
+    createdAt
+  }
+}
+
+query ListVehicles($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor', 'financeiro', 'operador']", message: "Perfil sem permissão")
+  }
+  vehicles(where: { companyId: { eq: $companyId } }) {
     id
     plate
     model
@@ -15,11 +49,13 @@ query ListVehicles @auth(level: USER) {
   }
 }
 
-# Veículos com a última posição conhecida (para o mapa da frota).
-# Filtragem do que tem coordenada é feita no cliente para não quebrar caso o
-# operador de isNull mude entre versões do Data Connect.
-query ListVehiclePositions @auth(level: USER) {
-  vehicles(where: { ownerUid: { eq_expr: "auth.uid" } }) {
+query ListVehiclePositions($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor']", message: "Perfil sem permissão")
+  }
+  vehicles(where: { companyId: { eq: $companyId } }) {
     id
     plate
     model
@@ -31,8 +67,13 @@ query ListVehiclePositions @auth(level: USER) {
   }
 }
 
-query ListDrivers @auth(level: USER) {
-  drivers(where: { ownerUid: { eq_expr: "auth.uid" } }, orderBy: { score: DESC }) {
+query ListDrivers($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor', 'financeiro']", message: "Perfil sem permissão")
+  }
+  drivers(where: { companyId: { eq: $companyId } }, orderBy: { score: DESC }) {
     id
     name
     score
@@ -40,12 +81,13 @@ query ListDrivers @auth(level: USER) {
   }
 }
 
-query ListFinanceEntries($limit: Int) @auth(level: USER) {
-  financeEntries(
-    where: { ownerUid: { eq_expr: "auth.uid" } }
-    orderBy: { date: DESC }
-    limit: $limit
-  ) {
+query ListFinanceEntries($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'financeiro']", message: "Só administrador e financeiro veem o caixa")
+  }
+  financeEntries(where: { companyId: { eq: $companyId } }, orderBy: { date: DESC }, limit: $limit) {
     id
     kind
     category
@@ -54,12 +96,13 @@ query ListFinanceEntries($limit: Int) @auth(level: USER) {
   }
 }
 
-query ListTrips($limit: Int) @auth(level: USER) {
-  trips(
-    where: { ownerUid: { eq_expr: "auth.uid" } }
-    orderBy: { date: DESC }
-    limit: $limit
-  ) {
+query ListTrips($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor', 'financeiro']", message: "Perfil sem permissão")
+  }
+  trips(where: { companyId: { eq: $companyId } }, orderBy: { date: DESC }, limit: $limit) {
     id
     origin
     destination
@@ -72,17 +115,17 @@ query ListTrips($limit: Int) @auth(level: USER) {
     otherCost
     vehicle { plate }
     driver { name }
-    # abastecimentos amarrados a esta viagem (custo real de diesel)
     fuelEntries_on_trip { totalCost liters }
   }
 }
 
-query ListFuelEntries($limit: Int) @auth(level: USER) {
-  fuelEntries(
-    where: { ownerUid: { eq_expr: "auth.uid" } }
-    orderBy: { date: DESC }
-    limit: $limit
-  ) {
+query ListFuelEntries($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor', 'financeiro']", message: "Perfil sem permissão")
+  }
+  fuelEntries(where: { companyId: { eq: $companyId } }, orderBy: { date: DESC }, limit: $limit) {
     id
     date
     liters
@@ -94,25 +137,29 @@ query ListFuelEntries($limit: Int) @auth(level: USER) {
   }
 }
 
-query ListTelemetryAlerts($limit: Int) @auth(level: USER) {
-  telemetryAlerts(
-    where: { ownerUid: { eq_expr: "auth.uid" } }
-    orderBy: { at: DESC }
-    limit: $limit
-  ) {
+query ListTelemetryAlerts($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor']", message: "Perfil sem permissão")
+  }
+  telemetryAlerts(where: { companyId: { eq: $companyId } }, orderBy: { at: DESC }, limit: $limit) {
     id
     level
     title
     description
     at
-    vehicle {
-      plate
-    }
+    vehicle { plate }
   }
 }
 
-query ListDocuments @auth(level: USER) {
-  documents(where: { ownerUid: { eq_expr: "auth.uid" } }, orderBy: { dueDate: ASC }) {
+query ListDocuments($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor', 'financeiro']", message: "Perfil sem permissão")
+  }
+  documents(where: { companyId: { eq: $companyId } }, orderBy: { dueDate: ASC }) {
     id
     scope
     type
@@ -126,8 +173,13 @@ query ListDocuments @auth(level: USER) {
   }
 }
 
-query ListMaintenancePlans @auth(level: USER) {
-  maintenancePlans(where: { ownerUid: { eq_expr: "auth.uid" } }) {
+query ListMaintenancePlans($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor', 'financeiro']", message: "Perfil sem permissão")
+  }
+  maintenancePlans(where: { companyId: { eq: $companyId } }) {
     id
     type
     label
@@ -138,12 +190,13 @@ query ListMaintenancePlans @auth(level: USER) {
   }
 }
 
-query ListMaintenanceOrders($limit: Int) @auth(level: USER) {
-  maintenanceOrders(
-    where: { ownerUid: { eq_expr: "auth.uid" } }
-    orderBy: { date: DESC }
-    limit: $limit
-  ) {
+query ListMaintenanceOrders($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'gestor', 'financeiro']", message: "Perfil sem permissão")
+  }
+  maintenanceOrders(where: { companyId: { eq: $companyId } }, orderBy: { date: DESC }, limit: $limit) {
     id
     type
     date
@@ -155,13 +208,13 @@ query ListMaintenanceOrders($limit: Int) @auth(level: USER) {
   }
 }
 
-# Contas a pagar/receber em aberto e pagas, ordenadas pelo vencimento.
-query ListPayables($limit: Int) @auth(level: USER) {
-  payables(
-    where: { ownerUid: { eq_expr: "auth.uid" } }
-    orderBy: { dueDate: ASC }
-    limit: $limit
-  ) {
+query ListPayables($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this in ['admin', 'financeiro']", message: "Só administrador e financeiro veem as contas")
+  }
+  payables(where: { companyId: { eq: $companyId } }, orderBy: { dueDate: ASC }, limit: $limit) {
     id
     kind
     description

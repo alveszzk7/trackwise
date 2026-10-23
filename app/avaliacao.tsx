@@ -21,8 +21,8 @@ const GRADE: Record<Grade, { label: string; tone: 'good' | 'warn' | 'bad' }> = {
 export default function Avaliacao() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
-  const allowed = user?.role === 'admin' || user?.role === 'gestor';
+  const { user, canDo } = useAuth();
+  const allowed = canDo('analytics.drivers');
 
   const [trips, setTrips] = useState<DbTrip[] | null>(null);
   const [loading, setLoading] = useState(true);

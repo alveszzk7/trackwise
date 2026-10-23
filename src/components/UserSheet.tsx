@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform } from 'react-native';
+import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, radius } from '@/theme/ThemeContext';
@@ -27,8 +27,9 @@ export function UserSheet({
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<Role>('operador');
   const [vehicle, setVehicle] = useState('');
-  const [status, setStatus] = useState<MemberStatus>('convidado');
-  const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
+  const [status, setStatus] = useState<MemberStatus>('ativo');
+  const [errors, setErrors] = useState<{ name?: string; email?: string; save?: string }>({});
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -37,19 +38,19 @@ export function UserSheet({
       setPhone(editing?.phone ?? '');
       setRole(editing?.role ?? 'operador');
       setVehicle(editing?.vehicle ?? '');
-      setStatus(editing?.status ?? 'convidado');
+      setStatus(editing?.status === 'inativo' ? 'inativo' : 'ativo');
       setErrors({});
     }
   }, [open, editing]);
 
   if (!open) return null;
 
-  const submit = () => {
+  const submit = async () => {
     const e: typeof errors = {};
     if (name.trim().length < 2) e.name = 'Informe o nome completo.';
     if (!emailOk(email)) e.email = 'Informe um e-mail válido.';
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length || saving) return;
 
     const base = {
       name: name.trim(),
@@ -61,20 +62,21 @@ export function UserSheet({
       initials: initialsFrom(name),
     };
 
-    if (editing) {
-      updateMember(editing.id, base);
-      onClose('Usuário atualizado ✓');
-    } else {
-      addMember({ ...base, lastActive: '—' });
-      onClose(`Convite enviado para ${base.email} ✓`);
-    }
+    setSaving(true);
+    const err = editing ? await updateMember(editing.id, base) : await addMember({ ...base, lastActive: '—' });
+    setSaving(false);
+    if (err) { setErrors({ save: err }); return; }
+    onClose(editing ? 'Usuário atualizado ✓' : `${base.email} já pode entrar no app ✓`);
   };
 
-  const del = () => {
-    if (editing) {
-      removeMember(editing.id);
-      onClose('Usuário removido');
-    }
+  // Não apaga: desativa o acesso (mantém o histórico de quem lançou cada registro).
+  const del = async () => {
+    if (!editing || saving) return;
+    setSaving(true);
+    const err = await removeMember(editing.id);
+    setSaving(false);
+    if (err) { setErrors({ save: err }); return; }
+    onClose('Acesso desativado');
   };
 
   return (
@@ -92,10 +94,7 @@ export function UserSheet({
             <Input value={name} onChangeText={setName} placeholder="Ex: João da Silva" error={!!errors.name} />
           </Field>
           <Field label="E-mail (login)" error={errors.email}>
-            <Input value={email} onChangeText={setEmail} placeholder="joao@empresa.com" autoCapitalize="none" keyboardType="email-address" error={!!errors.email} />
-          </Field>
-          <Field label="Telefone (opcional)">
-            <Input value={phone} onChangeText={setPhone} placeholder="(35) 99999-0000" keyboardType="phone-pad" />
+            <Input value={email} onChangeText={setEmail} placeholder="joao@empresa.com" autoCapitalize="none" keyboardType="email-address" error={!!errors.email} editable={!editing} />
           </Field>
 
           <Text style={[styles.groupLabel, { color: c.muted }]}>Categoria de acesso</Text>
@@ -121,15 +120,9 @@ export function UserSheet({
             })}
           </View>
 
-          {role === 'operador' && (
-            <Field label="Veículo vinculado (opcional)">
-              <Input value={vehicle} onChangeText={setVehicle} placeholder="RTK-2F19" autoCapitalize="characters" />
-            </Field>
-          )}
-
-          <Text style={[styles.groupLabel, { color: c.muted }]}>Status</Text>
+          <Text style={[styles.groupLabel, { color: c.muted }]}>Acesso</Text>
           <View style={styles.statusRow}>
-            {(['ativo', 'convidado', 'inativo'] as MemberStatus[]).map((s) => {
+            {(['ativo', 'inativo'] as MemberStatus[]).map((s) => {
               const on = s === status;
               return (
                 <Pressable
@@ -143,15 +136,27 @@ export function UserSheet({
             })}
           </View>
 
-          <Pressable style={[styles.submit, { backgroundColor: c.primary }]} onPress={submit}>
-            <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 15 }}>
-              {editing ? 'Salvar alterações' : 'Criar login e enviar convite'}
-            </Text>
+          <Text style={{ fontSize: 11.5, color: c.muted, paddingHorizontal: 22, marginTop: 10, lineHeight: 17 }}>
+            {editing
+              ? 'A mudança vale na próxima vez que a pessoa abrir o app.'
+              : 'A pessoa entra com esse e-mail (pelo Google ou com senha). Sem cadastro aqui, o app recusa o login.'}
+          </Text>
+
+          {errors.save ? (
+            <Text style={{ fontSize: 12, color: c.bad, fontFamily: font.bodyBold, paddingHorizontal: 22, marginTop: 10 }}>{errors.save}</Text>
+          ) : null}
+
+          <Pressable style={[styles.submit, { backgroundColor: c.primary }, saving && { opacity: 0.6 }]} onPress={submit} disabled={saving}>
+            {saving ? <ActivityIndicator color="#fff" /> : (
+              <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 15 }}>
+                {editing ? 'Salvar alterações' : 'Dar acesso'}
+              </Text>
+            )}
           </Pressable>
 
           {editing ? (
-            <Pressable style={styles.delete} onPress={del}>
-              <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 14 }}>Remover usuário</Text>
+            <Pressable style={styles.delete} onPress={del} disabled={saving}>
+              <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 14 }}>Desativar acesso</Text>
             </Pressable>
           ) : null}
         </ScrollView>

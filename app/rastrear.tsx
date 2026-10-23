@@ -20,9 +20,9 @@ function ago(iso: string): string {
 export default function Rastrear() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, canDo } = useAuth();
   // Vincular IMEI de rastreador é tarefa de gestão — o motorista só rastreia.
-  const canManage = user?.role === 'admin' || user?.role === 'gestor';
+  const canManage = canDo('fleet.edit');
   const [vehicles, setVehicles] = useState<DbVehicle[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);

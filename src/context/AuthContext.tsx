@@ -1,21 +1,29 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   GoogleAuthProvider,
+  onAuthStateChanged,
+  sendEmailVerification,
   signInWithCredential,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut as firebaseSignOut,
+  type User as FirebaseUser,
 } from 'firebase/auth';
 import { firebaseAuth } from '@/services/firebase';
-import { canAccess, ROLE_SECTIONS, type Role, type Section } from '@/services/permissions';
+import { dbClaimFoundingCompany, dbMyMemberships, setDbCompany } from '@/services/db';
+import {
+  canAccess, canDo, isRole, sessionExpired, ROLE_SECTIONS,
+  type Capability, type Role, type Section,
+} from '@/services/permissions';
 
-export type { Role, Section };
+export type { Role, Section, Capability };
 
 /**
- * Controle de acesso (RBAC) — perfis definidos no documento do projeto:
- * Administrador, Gestor de Frota, Financeiro e Operador/Motorista.
- * Cada perfil libera um conjunto de módulos (tabs) e seções da home.
+ * Controle de acesso — perfis: Administrador, Gestor de Frota, Financeiro e
+ * Operador/Motorista. O CARGO vem do cadastro de membro no banco (tabela
+ * Member), não do app: só entra quem o administrador convidou na Equipe.
  */
 export type TabKey = 'home' | 'operacao' | 'frota' | 'm2m' | 'financeiro' | 'motorista' | 'ia' | 'usuarios' | 'perfil';
 
@@ -25,13 +33,15 @@ export type User = {
   email: string;
   initials: string;
   avatarUri?: string;
+  companyId: string;
+  companyName: string;
 };
 
 type RoleConfig = {
   name: string;
   short: string;
   tabs: TabKey[];
-  sections: Section[]; // seções de dados liberadas (finance/fleet); [] = nenhuma
+  sections: Section[];
   home: TabKey;
 };
 
@@ -54,7 +64,7 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
   financeiro: {
     name: 'Financeiro',
     short: 'Financeiro',
-    tabs: ['home', 'financeiro', 'perfil'],
+    tabs: ['home', 'financeiro', 'ia', 'perfil'],
     sections: ROLE_SECTIONS.financeiro,
     home: 'home',
   },
@@ -67,39 +77,36 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
   },
 };
 
-/**
- * Perfil (RBAC) por e-mail — mapeamento TEMPORÁRIO no cliente.
- * NÃO é credencial (nenhuma senha/hash trafega ou fica no app).
- * TODO(P1): mover para custom claims do Firebase Auth ou uma tabela de usuários,
- * para que a autorização seja verificada no servidor e não no dispositivo.
- */
-const ROLE_BY_EMAIL: Record<string, Role> = {
-  'vinicius.souza@trackwise.app': 'admin',
-  'intelegenciac@gmail.com': 'admin',
-  'kauealves584@gmail.com': 'admin',
-};
-const roleFor = (email: string): Role => ROLE_BY_EMAIL[email.trim().toLowerCase()] ?? 'gestor';
+/** Dono da empresa: na primeira entrada, cria a empresa e vira administrador. */
+const OWNER_EMAIL = 'kauealves584@gmail.com';
 
-/** Iniciais a partir do nome (ex.: "Vinicius Souza" -> "VS"). */
+/** Resultado de uma tentativa de login (a tela de login mostra a mensagem certa). */
+export type AuthResult = 'ok' | 'invalid' | 'no-access' | 'verify-email' | 'error';
+
+/** Texto mostrado ao usuário para cada recusa de login. */
+export const AUTH_MESSAGES: Record<Exclude<AuthResult, 'ok'>, string> = {
+  invalid: 'E-mail ou senha inválidos.',
+  'no-access': 'Seu e-mail ainda não tem acesso. Peça ao administrador da empresa para te convidar na tela Equipe.',
+  'verify-email': 'Confirme seu e-mail antes de entrar. Enviamos um link para a sua caixa de entrada.',
+  error: 'Não foi possível entrar agora. Verifique a internet e tente de novo.',
+};
+
 const initialsOf = (name: string) =>
   name.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
-
-const DEMO_USERS: Record<Role, User> = {
-  admin: { role: 'admin', name: 'Kauê Costa', email: 'intelegenciac@gmail.com', initials: 'KC' },
-  gestor: { role: 'gestor', name: 'Ana Guedes', email: 'ana.guedes@trackwise.app', initials: 'AG' },
-  financeiro: { role: 'financeiro', name: 'Rafael Freitas', email: 'rafael.freitas@trackwise.app', initials: 'RF' },
-  operador: { role: 'operador', name: 'Marcos Rocha', email: 'marcos.rocha@trackwise.app', initials: 'MR' },
-};
 
 type AuthValue = {
   user: User | null;
   ready: boolean;
   config: RoleConfig | null;
+  /** Seção de dados visível na home (finance/fleet). */
   can: (section: Section) => boolean;
-  signInWithGoogle: () => Promise<void>;
-  signInWithGoogleCredential: (idToken: string) => Promise<boolean>;
-  signInAs: (role: Role) => Promise<void>;
-  signInWithPassword: (email: string, password: string) => Promise<boolean>;
+  /** Ação permitida para o cargo (ver services/permissions.ts). */
+  canDo: (cap: Capability) => boolean;
+  /** Motivo do último logout automático (sessão expirada, acesso removido). */
+  notice: string | null;
+  clearNotice: () => void;
+  signInWithGoogleCredential: (idToken: string) => Promise<AuthResult>;
+  signInWithPassword: (email: string, password: string) => Promise<AuthResult>;
   requestPasswordReset: (email: string) => Promise<void>;
   setAvatar: (uri: string | null) => Promise<void>;
   signOut: () => Promise<void>;
@@ -107,73 +114,185 @@ type AuthValue = {
 
 const AuthCtx = createContext<AuthValue | null>(null);
 const STORAGE_KEY = '@trackwise/user';
+const ACTIVE_KEY = '@trackwise/lastActive';
+
+/** Espera o Firebase restaurar a sessão salva (onAuthStateChanged dispara 1x). */
+function waitForFirebaseUser(): Promise<FirebaseUser | null> {
+  return new Promise((resolve) => {
+    if (!firebaseAuth) return resolve(null);
+    const unsub = onAuthStateChanged(firebaseAuth, (u) => { unsub(); resolve(u); });
+  });
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const userRef = useRef<User | null>(null);
+  userRef.current = user;
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((v) => {
-        if (!v) return;
-        const saved: User = JSON.parse(v);
-        // Se o e-mail está na lista de perfis, aplica o perfil atual da lista
-        // (assim uma promoção vale sem sair e entrar de novo). Demais contas
-        // mantêm o perfil salvo — preserva os logins de demonstração.
-        const listed = ROLE_BY_EMAIL[(saved.email || '').trim().toLowerCase()];
-        setUser(listed && listed !== saved.role ? { ...saved, role: listed } : saved);
-      })
-      .finally(() => setReady(true));
+  const persist = useCallback(async (u: User | null) => {
+    setDbCompany(u?.companyId ?? null);
+    setUser(u);
+    if (u) {
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u));
+      await AsyncStorage.setItem(ACTIVE_KEY, String(Date.now()));
+    } else {
+      await AsyncStorage.multiRemove([STORAGE_KEY, ACTIVE_KEY]);
+    }
   }, []);
 
-  const persist = async (u: User | null) => {
-    setUser(u);
-    if (u) await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u));
-    else await AsyncStorage.removeItem(STORAGE_KEY);
-  };
+  const endSession = useCallback(async (reason: string | null) => {
+    try {
+      if (firebaseAuth) await firebaseSignOut(firebaseAuth);
+    } catch {
+      /* ignore */
+    }
+    await persist(null);
+    setNotice(reason);
+  }, [persist]);
+
+  /**
+   * Descobre o cargo do usuário no banco. Sem cadastro ativo = sem acesso.
+   * O dono, na primeira vez, cria a empresa (e migra os dados que já tinha).
+   */
+  const resolveMember = useCallback(async (fu: FirebaseUser): Promise<{ result: AuthResult; user?: User }> => {
+    const email = (fu.email ?? '').trim().toLowerCase();
+    if (!email) return { result: 'no-access' };
+    if (!fu.emailVerified) {
+      try { await sendEmailVerification(fu); } catch { /* já enviado recentemente */ }
+      return { result: 'verify-email' };
+    }
+
+    let list = await dbMyMemberships();
+    if (!list.some((m) => m.active) && email === OWNER_EMAIL) {
+      await dbClaimFoundingCompany();
+      list = await dbMyMemberships();
+    }
+    const m = list.find((x) => x.active && isRole(x.role));
+    if (!m) return { result: 'no-access' };
+
+    const name = m.name || fu.displayName || email.split('@')[0];
+    return {
+      result: 'ok',
+      user: {
+        role: m.role as Role,
+        name,
+        email,
+        initials: initialsOf(name),
+        avatarUri: userRef.current?.avatarUri ?? fu.photoURL ?? undefined,
+        companyId: m.company.id,
+        companyName: m.company.name,
+      },
+    };
+  }, []);
+
+  const finishSignIn = useCallback(async (fu: FirebaseUser): Promise<AuthResult> => {
+    try {
+      const { result, user: u } = await resolveMember(fu);
+      if (result !== 'ok' || !u) {
+        try { if (firebaseAuth) await firebaseSignOut(firebaseAuth); } catch { /* ignore */ }
+        return result;
+      }
+      setNotice(null);
+      await persist(u);
+      return 'ok';
+    } catch {
+      try { if (firebaseAuth) await firebaseSignOut(firebaseAuth); } catch { /* ignore */ }
+      return 'error';
+    }
+  }, [persist, resolveMember]);
+
+  // Abertura do app: restaura a sessão, aplica o tempo limite e confere o cargo
+  // no banco (assim um acesso desativado ou um cargo alterado vale na hora).
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        const saved: User | null = raw ? JSON.parse(raw) : null;
+        // Sessões antigas (antes das regras) não têm empresa: pede login de novo.
+        if (!saved || !saved.companyId || !isRole(saved.role)) {
+          if (saved) await endSession('Faça login novamente para continuar.');
+          return;
+        }
+        const last = Number(await AsyncStorage.getItem(ACTIVE_KEY));
+        if (sessionExpired(saved.role, last, Date.now())) {
+          await endSession('Sua sessão expirou por inatividade. Entre novamente.');
+          return;
+        }
+        setDbCompany(saved.companyId);
+        if (alive) { setUser(saved); setReady(true); } // abre já; a conferência abaixo roda em seguida
+
+        const fu = await waitForFirebaseUser();
+        if (!fu) {
+          await endSession('Faça login novamente para continuar.');
+          return;
+        }
+        try {
+          const { result, user: fresh } = await resolveMember(fu);
+          if (result === 'ok' && fresh) await persist({ ...fresh, avatarUri: saved.avatarUri ?? fresh.avatarUri });
+          else if (result === 'no-access') await endSession('Seu acesso foi removido. Fale com o administrador.');
+        } catch {
+          // sem internet: mantém a sessão salva (offline-first); confere na próxima abertura
+        }
+      } finally {
+        if (alive) setReady(true);
+      }
+    })();
+    return () => { alive = false; };
+  }, [endSession, persist, resolveMember]);
+
+  // Tempo de sessão por inatividade: marca quando o app sai da tela e, ao
+  // voltar, encerra se passou do limite do cargo.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', async (s: AppStateStatus) => {
+      const u = userRef.current;
+      if (!u) return;
+      if (s === 'background' || s === 'inactive') {
+        await AsyncStorage.setItem(ACTIVE_KEY, String(Date.now()));
+      } else if (s === 'active') {
+        const last = Number(await AsyncStorage.getItem(ACTIVE_KEY));
+        if (sessionExpired(u.role, last, Date.now())) {
+          await endSession('Sua sessão expirou por inatividade. Entre novamente.');
+        } else {
+          await AsyncStorage.setItem(ACTIVE_KEY, String(Date.now()));
+        }
+      }
+    });
+    return () => sub.remove();
+  }, [endSession]);
 
   const value = useMemo<AuthValue>(
     () => ({
       user,
       ready,
       config: user ? ROLE_CONFIG[user.role] : null,
-      // Só libera a seção listada explicitamente no perfil. (Antes, lista vazia
-      // significava "tudo" — e o perfil Motorista, que tem [], passava em
-      // finance/fleet e via contas e documentos nas notificações.)
       can: (section) => canAccess(user?.role, section),
-      // Demo (fallback): entra como admin sem OAuth real.
-      signInWithGoogle: async () => persist(DEMO_USERS.admin),
-      // Login Google REAL: troca o id_token do Google por sessão do Firebase.
+      canDo: (cap) => canDo(user?.role, cap),
+      notice,
+      clearNotice: () => setNotice(null),
+      // Login Google: troca o id_token do Google por sessão do Firebase.
       signInWithGoogleCredential: async (idToken) => {
-        if (!firebaseAuth) return false;
+        if (!firebaseAuth) return 'error';
         try {
           const res = await signInWithCredential(firebaseAuth, GoogleAuthProvider.credential(idToken));
-          const fu = res.user;
-          const mail = fu.email ?? '';
-          const name = fu.displayName || mail.split('@')[0] || 'Usuário';
-          await persist({ role: roleFor(mail), name, email: mail, initials: initialsOf(name), avatarUri: fu.photoURL || undefined });
-          return true;
+          return await finishSignIn(res.user);
         } catch {
-          return false;
+          return 'error';
         }
       },
-      signInAs: async (role) => persist(DEMO_USERS[role]),
       // Login por e-mail/senha via Firebase Auth. Nenhuma senha ou hash vive no app.
       signInWithPassword: async (email, password) => {
-        if (!firebaseAuth) return false;
+        if (!firebaseAuth) return 'error';
         try {
           const res = await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
-          const fu = res.user;
-          const mail = fu.email ?? email.trim();
-          const name = fu.displayName || mail.split('@')[0];
-          await persist({ role: roleFor(mail), name, email: mail, initials: initialsOf(name), avatarUri: fu.photoURL || undefined });
-          return true;
+          return await finishSignIn(res.user);
         } catch {
-          return false;
+          return 'invalid';
         }
       },
-      // Recuperação de senha REAL (e-mail do Firebase). Falha silenciosa de propósito:
-      // não revelamos se a conta existe (evita enumeração de usuários).
+      // Recuperação de senha. Falha silenciosa de propósito (não revela se a conta existe).
       requestPasswordReset: async (email) => {
         if (!firebaseAuth) return;
         try {
@@ -183,18 +302,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
       setAvatar: async (uri) => { if (user) await persist({ ...user, avatarUri: uri ?? undefined }); },
-      // Encerra TAMBÉM a sessão do Firebase — sem isso o acesso ao banco continuaria
-      // válido após "sair da conta".
-      signOut: async () => {
-        try {
-          if (firebaseAuth) await firebaseSignOut(firebaseAuth);
-        } catch {
-          /* ignore */
-        }
-        await persist(null);
-      },
+      // Encerra TAMBÉM a sessão do Firebase.
+      signOut: async () => endSession(null),
     }),
-    [user, ready],
+    [user, ready, notice, finishSignIn, persist, endSession],
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

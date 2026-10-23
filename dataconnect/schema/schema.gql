@@ -1,14 +1,36 @@
 # Esquema do Data Connect (PostgreSQL) — Trackwise.
 # Cada `type @table` vira uma tabela; o Data Connect adiciona uma chave `id: UUID` automática.
-# Ajuste os campos conforme sua modelagem real. Depois rode:
-#   firebase deploy --only dataconnect
-# para aplicar o schema, e gere o SDK tipado com:
-#   firebase dataconnect:sdk:generate
+# Depois de mudar: firebase dataconnect:sql:migrate && firebase deploy --only dataconnect
+# e regenere o SDK: firebase dataconnect:sdk:generate
 
 # ---------------------------------------------------------------------------
-# MULTI-TENANT: `ownerUid` é preenchido PELO SERVIDOR com o uid do usuário
-# autenticado (@default(expr: "auth.uid")) — o cliente não consegue forjar.
-# As consultas filtram por ele, então um usuário nunca enxerga dado de outro.
+# EMPRESA E MEMBROS (controle de acesso)
+#
+# Todo dado pertence a uma Company. Quem pode ver/mexer é decidido pela tabela
+# Member: (empresa, e-mail) -> cargo + ativo. As operações do connector buscam
+# o Member do usuário logado (pelo e-mail VERIFICADO do token) e recusam a
+# chamada se ele não for membro ativo com um cargo permitido. O cliente não
+# consegue burlar: a checagem roda no servidor.
+#
+# Cargos: admin | gestor | financeiro | operador (motorista)
+# ---------------------------------------------------------------------------
+type Company @table {
+  name: String!
+  ownerUid: String @default(expr: "auth.uid")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Member @table(key: ["company", "email"]) {
+  company: Company!
+  email: String! # sempre em minúsculas
+  name: String
+  role: String! # admin | gestor | financeiro | operador
+  active: Boolean!
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# ---------------------------------------------------------------------------
+# DADOS DA OPERAÇÃO — todos com `company` (escopo) e `ownerUid` (quem criou).
 # ---------------------------------------------------------------------------
 type Vehicle @table {
   plate: String! @unique
@@ -16,15 +38,14 @@ type Vehicle @table {
   year: String
   status: String! # on | off | mn
   odometerKm: Float
-  # Identificador do rastreador de hardware (IMEI do HE-214W). O endpoint de
-  # ingestão (webhook da plataforma) casa a posição recebida com este veículo.
+  # Identificador do rastreador de hardware (IMEI do HE-214W).
   deviceId: String
-  # Última posição conhecida (preenchida pelo "modo motorista" — GPS do celular —
-  # ou pelo rastreador de hardware via endpoint de ingestão). O mapa lê daqui.
+  # Última posição conhecida (modo motorista ou rastreador). O mapa lê daqui.
   lastLat: Float
   lastLng: Float
   lastSpeedKmh: Float
   lastSeenAt: Timestamp
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
@@ -33,7 +54,8 @@ type Driver @table {
   name: String!
   initials: String
   score: Int # 0..100
-  vehicle: Vehicle # relação -> gera driver.vehicle
+  vehicle: Vehicle
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
@@ -45,6 +67,7 @@ type FinanceEntry @table(name: "finance_entry") {
   date: Date!
   vehicle: Vehicle
   note: String
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
@@ -54,54 +77,50 @@ type TelemetryAlert @table(name: "telemetry_alert") {
   title: String!
   description: String
   vehicle: Vehicle
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   at: Timestamp! @default(expr: "request.time")
 }
 
-# Contas a pagar e a receber: vencimento, baixa e inadimplência —
-# o que o mercado trata como básico e faltava no app.
+# Contas a pagar e a receber.
 type Payable @table(name: "payable") {
   kind: String! # pagar | receber
   description: String!
-  counterparty: String # fornecedor ou cliente
+  counterparty: String
   category: String
   amount: Float!
   dueDate: Date!
   paidAt: Date # nulo = em aberto
   vehicle: Vehicle
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
-# ---------------------------------------------------------------------------
-# NÚCLEO DO NEGÓCIO: a viagem (frete) é o objeto que permite calcular
-# margem por viagem e custo por km — os números que o transportador cobra.
-# ---------------------------------------------------------------------------
+# Viagem (frete): base da margem por viagem e do custo por km.
 type Trip @table(name: "trip") {
   origin: String!
   destination: String!
   date: Date!
   cargo: String
   status: String! # planejada | andamento | concluida
-  distanceKm: Float! # km rodados na viagem
+  distanceKm: Float!
   odometerStart: Float
   odometerEnd: Float
-  freightValue: Float! # valor do frete (receita bruta)
-  tollCost: Float # pedágio
-  otherCost: Float # diárias, descarga, taxas
+  freightValue: Float!
+  tollCost: Float
+  otherCost: Float
   vehicle: Vehicle
   driver: Driver
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
-# ---------------------------------------------------------------------------
-# DOCUMENTOS COM VENCIMENTO (CRLV, seguro, ANTT, CNH, tacógrafo, etc.).
-# Evita multa/apreensão avisando com antecedência. `scope` diz a quem pertence.
-# ---------------------------------------------------------------------------
+# Documentos com vencimento (CRLV, seguro, ANTT, CNH, tacógrafo...).
 type Document @table(name: "document") {
   scope: String! # veiculo | motorista | empresa
-  type: String! # crlv | seguro | antt | tacografo | extintor | cnh | mopp | toxicologico | outro
+  type: String!
   label: String
   number: String
   dueDate: Date!
@@ -109,51 +128,48 @@ type Document @table(name: "document") {
   vehicle: Vehicle
   driver: Driver
   notes: String
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
-# ---------------------------------------------------------------------------
-# MANUTENÇÃO PREVENTIVA
-# Plano = a regra (troca de óleo a cada 10.000 km ou 6 meses, etc.).
-# Ordem = o registro do serviço feito (zera a contagem até o próximo).
-# O status (em dia / próximo / vencido) é calculado comparando a última ordem
-# com o hodômetro atual e a data de hoje.
-# ---------------------------------------------------------------------------
+# Manutenção preventiva: plano (regra) e ordem (serviço feito).
 type MaintenancePlan @table(name: "maintenance_plan") {
   vehicle: Vehicle
-  type: String! # oleo | pneu | revisao | freio | filtro | correia | outro
-  label: String # descrição livre (opcional)
-  intervalKm: Float # a cada X km (nulo/0 = não usa km)
-  intervalDays: Int # a cada X dias (nulo/0 = não usa data)
+  type: String!
+  label: String
+  intervalKm: Float
+  intervalDays: Int
   active: Boolean
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
 type MaintenanceOrder @table(name: "maintenance_order") {
   vehicle: Vehicle
-  type: String! # casa com o type do plano
+  type: String!
   date: Date!
-  odometerKm: Float # hodômetro no momento do serviço
+  odometerKm: Float
   cost: Float
-  provider: String # oficina/fornecedor
+  provider: String
   notes: String
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
-# Abastecimento: diesel é 30-40% do custo operacional. Sem isso não há
-# consumo real (km/l) nem detecção de desvio.
+# Abastecimento.
 type FuelEntry @table(name: "fuel_entry") {
   date: Date!
   liters: Float!
   pricePerLiter: Float!
   totalCost: Float!
-  odometerKm: Float # hodômetro no momento do abastecimento
+  odometerKm: Float
   station: String
   vehicle: Vehicle
-  trip: Trip # opcional: amarra o abastecimento a uma viagem
+  trip: Trip
+  company: Company
   ownerUid: String @default(expr: "auth.uid")
   createdAt: Timestamp! @default(expr: "request.time")
 }

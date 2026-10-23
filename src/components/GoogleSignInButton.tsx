@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth, AUTH_MESSAGES } from '@/context/AuthContext';
 import { googleAuth } from '@/services/firebaseConfig';
 import { font } from '@/theme/ThemeContext';
 
@@ -31,10 +31,10 @@ export default function GoogleSignInButton({ onDone, onError }: { onDone: () => 
         onError('Não foi possível obter o token do Google.');
         return;
       }
-      const ok = await signInWithGoogleCredential(idToken);
+      const result = await signInWithGoogleCredential(idToken);
       setLoading(false);
-      if (ok) onDone();
-      else onError('Falha ao entrar com o Google.');
+      if (result === 'ok') onDone();
+      else onError(result === 'invalid' ? 'Falha ao entrar com o Google.' : AUTH_MESSAGES[result]);
     } catch (e: any) {
       setLoading(false);
       const code = String(e?.code ?? '');
