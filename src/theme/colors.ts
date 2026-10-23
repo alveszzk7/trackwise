@@ -42,9 +42,12 @@ export const palette = {
     surface: '#101728',
     surface2: '#0C1322',
     line: '#20293E',
-    text: '#EAF0FF',
-    muted: '#93A1C0',
-    muted2: '#69769A',
+    // Tons de texto quentes (branco-marfim) para leitura confortável no escuro.
+    // Contraste sobre os cartões (surface): 15,5 · 10,4 · 6,7 — todos acima do
+    // mínimo WCAG AA (4,5:1). O muted2 antigo ficava em 4,0:1.
+    text: '#F4EEE3',
+    muted: '#CDC5B8',
+    muted2: '#A69E92',
     good: '#2FD98A',
     goodSoft: '#0E2A1E',
     bad: '#FF6B60',

@@ -20,7 +20,7 @@ const C = {
   primary: '#3355FF', primary2: '#5B78FF',
   card: 'rgba(255,255,255,0.06)', cardBorder: 'rgba(255,255,255,0.13)',
   input: 'rgba(255,255,255,0.08)', inputBorder: 'rgba(255,255,255,0.14)',
-  text: '#FFFFFF', muted: '#AEBFE8', muted2: '#8195C6',
+  text: '#F4EEE3', muted: '#CDC5B8', muted2: '#A69E92',
   danger: '#FF6B60', good: '#5dffa8',
 };
 
