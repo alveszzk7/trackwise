@@ -52,16 +52,55 @@ export async function notifyLocal(title: string, body: string): Promise<void> {
  * Agenda uma notificação para uma data futura. Datas no passado são ignoradas.
  * `identifier` (opcional) permite cancelar depois só este grupo (ver cancelByPrefix).
  */
-export async function scheduleAt(title: string, body: string, date: Date, data?: Record<string, unknown>, identifier?: string): Promise<void> {
+export async function scheduleAt(
+  title: string,
+  body: string,
+  date: Date,
+  data?: Record<string, unknown>,
+  identifier?: string,
+  channelId?: string,
+): Promise<void> {
   if (!(date instanceof Date) || Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) return;
   try {
     await Notifications.scheduleNotificationAsync({
       ...(identifier ? { identifier } : {}),
-      content: { title, body, data },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+      content: { title, body, data, sound: 'default', priority: Notifications.AndroidNotificationPriority.MAX },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date,
+        ...(channelId && Platform.OS === 'android' ? { channelId } : {}),
+      },
     });
   } catch {
     /* ignore */
+  }
+}
+
+/** Canal Android dos avisos de jornada: importância máxima, som e vibração. */
+export const DRIVE_CHANNEL = 'jornada';
+
+/**
+ * Pede permissão de notificação (se ainda não tiver) e garante o canal de
+ * jornada. Devolve true se pode notificar.
+ */
+export async function ensureDriveNotifications(): Promise<boolean> {
+  try {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(DRIVE_CHANNEL, {
+        name: 'Jornada do motorista',
+        description: 'Aviso para parar antes do limite de direção contínua',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 400, 250, 400, 250, 800],
+        sound: 'default',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: false,
+      });
+    }
+    let { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+    return status === 'granted';
+  } catch {
+    return false;
   }
 }
 

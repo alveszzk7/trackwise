@@ -12,6 +12,7 @@ import { forecastCashflow, brl } from '@/services/projections';
 import { useFleetCosts } from '@/hooks/useFleetCosts';
 import { useAlerts } from '@/hooks/useAlerts';
 import { useHomeStats } from '@/hooks/useHomeStats';
+import { DriveCard } from '@/components/DriveCard';
 import { TruckIcon } from '@/components/TruckIcon';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
@@ -223,44 +224,14 @@ function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
   const router = useRouter();
   return (
     <>
-      <View style={[styles.offbanner, { backgroundColor: c.amberSoft }]}>
-        <Ionicons name="cloud-offline-outline" size={16} color="#A06A00" />
-        <Text style={{ color: '#A06A00', fontSize: 11.5, fontFamily: font.bodyBold, flex: 1 }}>
-          Modo offline ativo · seus registros sincronizam sozinhos ao reconectar
-        </Text>
-      </View>
+      {/* Jornada real com avisos de parada (substitui o cartão de veículo fictício). */}
+      <DriveCard />
 
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: 12 }}>
-        <LinearGradient colors={[c.heroFrom, c.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.lg, padding: 18 }}>
-          <Text style={{ color: '#AEBFE8', fontSize: 12, fontFamily: font.bodyBold }}>Veículo atual</Text>
-          <Text style={{ color: '#fff', fontFamily: font.displayBold, fontSize: 22, marginTop: 4 }}>RTK-2F19 · Scania R450</Text>
-          <Text style={{ color: '#BCCCF3', fontSize: 12.5, marginTop: 8 }}>Hodômetro atual: 418.320 km</Text>
-        </LinearGradient>
-      </View>
-
-      <BigButton icon="play" bg={c.goodSoft} fg={c.good} title="Iniciar viagem" desc="Registra hodômetro de saída" onPress={() => onOpen('viagem')} />
-      <BigButton icon="navigate" bg={c.primarySoft} fg={c.primary} title="Rastrear pelo celular" desc="Compartilha sua posição no mapa da frota" onPress={() => router.push('/rastrear' as any)} />      <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />
+      <BigButton icon="map-outline" bg={c.goodSoft} fg={c.good} title="Registrar viagem" desc="Origem, destino e hodômetro" onPress={() => onOpen('viagem')} />
+      <BigButton icon="navigate" bg={c.primarySoft} fg={c.primary} title="Rastrear pelo celular" desc="Compartilha sua posição no mapa da frota" onPress={() => router.push('/rastrear' as any)} />
+      <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />
       <BigButton icon="receipt-outline" bg={c.amberSoft} fg="#C9860C" title="Lançar despesa" desc="Combustível, pedágio, manutenção" onPress={() => onOpen('despesa')} />
-
-      <SectionHeader title="Minhas viagens de hoje" />
-      <Card style={{ marginHorizontal: spacing.lg }}>
-        <View style={styles.row}>
-          <View style={[styles.rank, { backgroundColor: c.goodSoft }]}><Ionicons name="checkmark" size={18} color={c.good} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>São Paulo → Curitiba</Text>
-            <Text style={{ fontSize: 11, color: c.muted }}>408 km · concluída 08:12</Text>
-          </View>
-          <StatusPill status="on" />
-        </View>
-        <View style={[styles.row, { borderTopColor: c.line, borderTopWidth: 1 }]}>
-          <View style={[styles.rank, { backgroundColor: c.amberSoft }]}><Ionicons name="sync" size={18} color={c.amber} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Curitiba → Joinville</Text>
-            <Text style={{ fontSize: 11, color: c.muted }}>em andamento · saída 13:40</Text>
-          </View>
-          <StatusPill status="mn" />
-        </View>
-      </Card>
+      <View style={{ height: 16 }} />
     </>
   );
 }
