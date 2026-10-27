@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
-import { useAuth, ROLE_CONFIG, Role } from '@/context/AuthContext';
+import { useAuth, ROLE_CONFIG, Role, OWNER_EMAIL } from '@/context/AuthContext';
 import { Card, SectionHeader, StatusPill, ScreenHeader } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
@@ -165,6 +165,16 @@ export default function Perfil() {
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Registro de atividades</Text>
               <Text style={{ fontSize: 11, color: c.muted }}>Quem fez o quê, e quando</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={c.muted2} />
+          </Pressable>
+        ) : null}
+        {user.email === OWNER_EMAIL ? (
+          <Pressable style={[styles.row, { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push('/licencas')} accessibilityRole="button">
+            <View style={[styles.rIcon, { backgroundColor: c.primarySoft }]}><Ionicons name="pricetags-outline" size={17} color={c.primary} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Códigos de ativação</Text>
+              <Text style={{ fontSize: 11, color: c.muted }}>Gerar e enviar aos clientes</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={c.muted2} />
           </Pressable>

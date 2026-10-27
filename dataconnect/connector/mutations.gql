@@ -15,6 +15,42 @@
 #   equipe ....................... admin
 
 # ---------------------------------------------------------------------------
+# CADASTRO DE NOVO CLIENTE (self-service). Qualquer pessoa com e-mail
+# CONFIRMADO cria a própria empresa, desde que informe um CÓDIGO DE ATIVAÇÃO
+# válido e ainda não usado (entregue pelo dono do produto na venda). A pessoa
+# vira administradora da empresa nova. O id da empresa vem do app (UUID
+# aleatório); se colidir com uma empresa já existente, o insert falha e nada é
+# gravado — ninguém entra em empresa alheia. O código é marcado como usado na
+# mesma transação, então não dá para reaproveitar.
+# ---------------------------------------------------------------------------
+mutation CreateCompany($companyId: UUID!, $name: String!, $cnpj: String, $code: String!)
+  @auth(level: USER_EMAIL_VERIFIED)
+  @transaction {
+  query @redact {
+    license(key: { code: $code })
+      @check(expr: "this != null", message: "Código de ativação inválido. Confira com quem te vendeu o acesso.") {
+      used @check(expr: "this == false", message: "Este código de ativação já foi usado.")
+    }
+  }
+  company_insert(data: { id: $companyId, name: $name, cnpj: $cnpj })
+  member_insert(data: { companyId: $companyId, email_expr: "auth.token.email", name_expr: "auth.token.name", role: "admin", active: true })
+  license_update(
+    key: { code: $code }
+    data: { used: true, companyId: $companyId, usedByEmail_expr: "auth.token.email", usedAt_expr: "request.time" }
+  )
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "company.create", source: "server", target: $name, detail: $code })
+}
+
+# ---------------------------------------------------------------------------
+# GERAR CÓDIGO DE ATIVAÇÃO (só a conta dona do produto). O dono gera um código
+# por venda na tela Licenças; o cliente usa em CreateCompany.
+# ---------------------------------------------------------------------------
+mutation IssueLicense($code: String!, $note: String)
+  @auth(expr: "auth.token.email == 'kauealves584@gmail.com' && auth.token.email_verified == true") {
+  license_insert(data: { code: $code, note: $note })
+}
+
+# ---------------------------------------------------------------------------
 # CRIAÇÃO DA EMPRESA (uma vez só). Só a conta dona pode rodar. Cria a empresa
 # com id fixo (upsert = idempotente), torna o dono administrador e move para a
 # empresa os registros que ele já tinha criado.

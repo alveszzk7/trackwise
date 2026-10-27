@@ -19,6 +19,19 @@ query MyMemberships @auth(level: USER_EMAIL_VERIFIED) {
   }
 }
 
+# Códigos de ativação gerados (só a conta dona do produto). Usado na tela Licenças.
+query ListLicenses($limit: Int)
+  @auth(expr: "auth.token.email == 'kauealves584@gmail.com' && auth.token.email_verified == true") {
+  licenses(orderBy: { createdAt: DESC }, limit: $limit) {
+    code
+    used
+    note
+    usedByEmail
+    usedAt
+    createdAt
+  }
+}
+
 query ListMembers($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
   member(key: { companyId: $companyId, email_expr: "auth.token.email" })
     @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {

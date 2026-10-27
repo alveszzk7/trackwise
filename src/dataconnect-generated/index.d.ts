@@ -201,6 +201,20 @@ export interface Company_Key {
   __typename?: 'Company_Key';
 }
 
+export interface CreateCompanyData {
+  company_insert: Company_Key;
+  member_insert: Member_Key;
+  license_update?: License_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CreateCompanyVariables {
+  companyId: UUIDString;
+  name: string;
+  cnpj?: string | null;
+  code: string;
+}
+
 export interface DeleteDocumentData {
   document_deleteMany: number;
   auditLog_insert: AuditLog_Key;
@@ -251,6 +265,20 @@ export interface IngestByDeviceVariables {
   lng: number;
   speedKmh?: number | null;
   at: TimestampString;
+}
+
+export interface IssueLicenseData {
+  license_insert: License_Key;
+}
+
+export interface IssueLicenseVariables {
+  code: string;
+  note?: string | null;
+}
+
+export interface License_Key {
+  code: string;
+  __typename?: 'License_Key';
 }
 
 export interface ListAuditLogsData {
@@ -345,6 +373,21 @@ export interface ListFuelEntriesData {
 
 export interface ListFuelEntriesVariables {
   companyId: UUIDString;
+  limit?: number | null;
+}
+
+export interface ListLicensesData {
+  licenses: ({
+    code: string;
+    used: boolean;
+    note?: string | null;
+    usedByEmail?: string | null;
+    usedAt?: TimestampString | null;
+    createdAt: TimestampString;
+  } & License_Key)[];
+}
+
+export interface ListLicensesVariables {
   limit?: number | null;
 }
 
@@ -624,6 +667,30 @@ export interface Vehicle_Key {
   __typename?: 'Vehicle_Key';
 }
 
+interface CreateCompanyRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: CreateCompanyVariables): MutationRef<CreateCompanyData, CreateCompanyVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: CreateCompanyVariables): MutationRef<CreateCompanyData, CreateCompanyVariables>;
+  operationName: string;
+}
+export const createCompanyRef: CreateCompanyRef;
+
+export function createCompany(vars: CreateCompanyVariables): MutationPromise<CreateCompanyData, CreateCompanyVariables>;
+export function createCompany(dc: DataConnect, vars: CreateCompanyVariables): MutationPromise<CreateCompanyData, CreateCompanyVariables>;
+
+interface IssueLicenseRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: IssueLicenseVariables): MutationRef<IssueLicenseData, IssueLicenseVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: IssueLicenseVariables): MutationRef<IssueLicenseData, IssueLicenseVariables>;
+  operationName: string;
+}
+export const issueLicenseRef: IssueLicenseRef;
+
+export function issueLicense(vars: IssueLicenseVariables): MutationPromise<IssueLicenseData, IssueLicenseVariables>;
+export function issueLicense(dc: DataConnect, vars: IssueLicenseVariables): MutationPromise<IssueLicenseData, IssueLicenseVariables>;
+
 interface ClaimFoundingCompanyRef {
   /* Allow users to create refs without passing in DataConnect */
   (): MutationRef<ClaimFoundingCompanyData, undefined>;
@@ -887,6 +954,18 @@ export const myMembershipsRef: MyMembershipsRef;
 
 export function myMemberships(options?: ExecuteQueryOptions): QueryPromise<MyMembershipsData, undefined>;
 export function myMemberships(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<MyMembershipsData, undefined>;
+
+interface ListLicensesRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars?: ListLicensesVariables): QueryRef<ListLicensesData, ListLicensesVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars?: ListLicensesVariables): QueryRef<ListLicensesData, ListLicensesVariables>;
+  operationName: string;
+}
+export const listLicensesRef: ListLicensesRef;
+
+export function listLicenses(vars?: ListLicensesVariables, options?: ExecuteQueryOptions): QueryPromise<ListLicensesData, ListLicensesVariables>;
+export function listLicenses(dc: DataConnect, vars?: ListLicensesVariables, options?: ExecuteQueryOptions): QueryPromise<ListLicensesData, ListLicensesVariables>;
 
 interface ListMembersRef {
   /* Allow users to create refs without passing in DataConnect */

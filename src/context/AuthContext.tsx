@@ -12,8 +12,9 @@ import {
   signOut as firebaseSignOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
+import * as Crypto from 'expo-crypto';
 import { firebaseAuth } from '@/services/firebase';
-import { dbAcceptPrivacy, dbClaimFoundingCompany, dbMyMemberships, setDbCompany } from '@/services/db';
+import { dbAcceptPrivacy, dbClaimFoundingCompany, dbCreateCompany, dbMyMemberships, setDbCompany } from '@/services/db';
 import { logEvent, setAuditCompany } from '@/services/audit';
 import { PRIVACY_VERSION } from '@/legal/privacy';
 import {
@@ -83,7 +84,7 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
 };
 
 /** Dono da empresa: na primeira entrada, cria a empresa e vira administrador. */
-const OWNER_EMAIL = 'kauealves584@gmail.com';
+export const OWNER_EMAIL = 'kauealves584@gmail.com';
 
 /** Resultado de uma tentativa de login (a tela de login mostra a mensagem certa). */
 export type AuthResult = 'ok' | 'invalid' | 'no-access' | 'verify-email' | 'error';
@@ -106,6 +107,18 @@ export const CREATE_PASSWORD_MESSAGES: Record<Exclude<CreatePasswordResult, 'sen
   error: 'Não foi possível criar a senha agora. Verifique a internet e tente de novo.',
 };
 
+/** Resultado do cadastro de uma empresa nova (self-service, com código). */
+export type CreateCompanyResult =
+  | 'ok' | 'invalid' | 'verify-email' | 'bad-code' | 'used-code' | 'error';
+
+export const CREATE_COMPANY_MESSAGES: Record<Exclude<CreateCompanyResult, 'ok'>, string> = {
+  invalid: 'E-mail ou senha incorretos. Crie a senha primeiro, no passo anterior.',
+  'verify-email': 'Confirme seu e-mail antes de criar a empresa. Reenviamos o link para a sua caixa de entrada.',
+  'bad-code': 'Código de ativação inválido. Confira com quem te vendeu o acesso.',
+  'used-code': 'Este código de ativação já foi usado.',
+  error: 'Não foi possível criar a empresa agora. Verifique a internet e tente de novo.',
+};
+
 const initialsOf = (name: string) =>
   name.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
 
@@ -125,6 +138,8 @@ type AuthValue = {
   requestPasswordReset: (email: string) => Promise<void>;
   /** Primeiro acesso: cria a conta com a senha escolhida e manda o link de confirmação. */
   createPassword: (email: string, password: string) => Promise<CreatePasswordResult>;
+  /** Cadastro self-service: entra com a conta já criada e abre a empresa (com código de ativação). */
+  createCompany: (email: string, password: string, data: { name: string; cnpj?: string; code: string }) => Promise<CreateCompanyResult>;
   setAvatar: (uri: string | null) => Promise<void>;
   /** true quando a pessoa ainda precisa aceitar a versão atual da política. */
   needsPrivacy: boolean;
@@ -345,6 +360,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (code.includes('email-already-in-use')) return 'exists';
           if (code.includes('weak-password')) return 'weak';
           if (code.includes('invalid-email')) return 'invalid-email';
+          return 'error';
+        }
+      },
+      // Cadastro de uma empresa nova. A conta (e-mail + senha) já foi criada no
+      // passo "criar senha"; aqui a pessoa entra e abre a empresa com o código
+      // de ativação. O código e a criação são validados no servidor.
+      createCompany: async (email, password, data) => {
+        if (!firebaseAuth) return 'error';
+        let fu: FirebaseUser;
+        try {
+          const res = await signInWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), password);
+          fu = res.user;
+        } catch {
+          return 'invalid';
+        }
+        if (!fu.emailVerified) {
+          try { await sendEmailVerification(fu); } catch { /* reenviado depois */ }
+          try { await firebaseSignOut(firebaseAuth); } catch { /* ignore */ }
+          return 'verify-email';
+        }
+        try {
+          // Já é membro de alguma empresa? Então só entra (não gasta um código).
+          const existing = await dbMyMemberships();
+          if (!existing.some((m) => m.active)) {
+            await dbCreateCompany({
+              companyId: Crypto.randomUUID(),
+              name: data.name.trim(),
+              cnpj: data.cnpj?.trim() || null,
+              code: data.code.trim(),
+            });
+          }
+          const r = await finishSignIn(fu);
+          return r === 'ok' ? 'ok' : 'error';
+        } catch (e: any) {
+          const msg = String(e?.message ?? '');
+          try { if (firebaseAuth) await firebaseSignOut(firebaseAuth); } catch { /* ignore */ }
+          if (msg.includes('já foi usado')) return 'used-code';
+          if (msg.includes('inválido') || msg.includes('ativação')) return 'bad-code';
           return 'error';
         }
       },

@@ -5,6 +5,10 @@ import {
   listMembers,
   upsertMember,
   claimFoundingCompany,
+  createCompany,
+  issueLicense,
+  listLicenses,
+  type ListLicensesData,
   listVehicles,
   listVehiclePositions,
   listDrivers,
@@ -95,6 +99,30 @@ export async function dbMyMemberships(): Promise<DbMembership[]> {
 /** Cria a empresa do dono e migra os dados dele (roda uma vez; idempotente). */
 export async function dbClaimFoundingCompany() {
   await claimFoundingCompany();
+}
+
+/**
+ * Cadastro self-service: cria a empresa do novo cliente e o torna admin, usando
+ * um código de ativação. O servidor valida o código (existe e não usado) e
+ * marca como usado na mesma transação. O companyId é um UUID gerado no app.
+ */
+export async function dbCreateCompany(v: { companyId: string; name: string; cnpj?: string | null; code: string }) {
+  await createCompany({ companyId: v.companyId, name: v.name, cnpj: v.cnpj ?? null, code: v.code });
+}
+
+// ---- licenças / códigos de ativação (só a conta dona do produto) ------------
+
+export type DbLicense = ListLicensesData['licenses'][number];
+
+/** Gera um código de ativação (só a conta dona; checado no servidor). */
+export async function dbIssueLicense(code: string, note?: string | null) {
+  await issueLicense({ code, note: note ?? null });
+}
+
+/** Lista os códigos de ativação gerados (só a conta dona). */
+export async function dbListLicenses(limit = 200): Promise<DbLicense[]> {
+  const res = await listLicenses({ limit });
+  return res.data.licenses;
 }
 
 /** Lista a equipe da empresa (só admin). */

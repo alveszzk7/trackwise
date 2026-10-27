@@ -14,8 +14,14 @@ If a user is not using a supported framework, they can use the generated SDK dir
 Here's an example of how to use it with the first 5 operations:
 
 ```js
-import { claimFoundingCompany, upsertMember, addFinanceEntry, addPayable, markPayablePaid, addVehicle, addDriver, addTelemetryAlert, addDocument, deleteDocument } from '@firebasegen/default-connector';
+import { createCompany, issueLicense, claimFoundingCompany, upsertMember, addFinanceEntry, addPayable, markPayablePaid, addVehicle, addDriver, addTelemetryAlert } from '@firebasegen/default-connector';
 
+
+// Operation CreateCompany:  For variables, look at type CreateCompanyVars in ../index.d.ts
+const { data } = await CreateCompany(dataConnect, createCompanyVars);
+
+// Operation IssueLicense:  For variables, look at type IssueLicenseVars in ../index.d.ts
+const { data } = await IssueLicense(dataConnect, issueLicenseVars);
 
 // Operation ClaimFoundingCompany: 
 const { data } = await ClaimFoundingCompany(dataConnect);
@@ -40,12 +46,6 @@ const { data } = await AddDriver(dataConnect, addDriverVars);
 
 // Operation AddTelemetryAlert:  For variables, look at type AddTelemetryAlertVars in ../index.d.ts
 const { data } = await AddTelemetryAlert(dataConnect, addTelemetryAlertVars);
-
-// Operation AddDocument:  For variables, look at type AddDocumentVars in ../index.d.ts
-const { data } = await AddDocument(dataConnect, addDocumentVars);
-
-// Operation DeleteDocument:  For variables, look at type DeleteDocumentVars in ../index.d.ts
-const { data } = await DeleteDocument(dataConnect, deleteDocumentVars);
 
 
 ```

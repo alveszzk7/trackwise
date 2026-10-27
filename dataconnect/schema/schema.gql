@@ -16,7 +16,25 @@
 # ---------------------------------------------------------------------------
 type Company @table {
   name: String!
+  cnpj: String
   ownerUid: String @default(expr: "auth.uid")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# ---------------------------------------------------------------------------
+# LICENÇA / CÓDIGO DE ATIVAÇÃO. O dono do produto gera um código por venda; o
+# cliente usa esse código uma única vez para criar a empresa dele e virar
+# administrador (ver mutation CreateCompany). Sem código válido e não usado,
+# ninguém cria empresa — impede que qualquer pessoa com e-mail abra empresas à
+# vontade. A chave é o próprio código (texto).
+# ---------------------------------------------------------------------------
+type License @table(name: "license", key: "code") {
+  code: String!
+  used: Boolean! @default(value: false)
+  companyId: UUID # empresa criada com este código (preenchido no uso)
+  usedByEmail: String
+  usedAt: Timestamp
+  note: String # para quem foi vendido (anotação do dono)
   createdAt: Timestamp! @default(expr: "request.time")
 }
 

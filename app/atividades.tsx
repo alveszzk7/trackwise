@@ -14,6 +14,7 @@ const ACTIONS: Record<string, { label: string; icon: string; group: Group }> = {
   'session.logout': { label: 'Saiu do app', icon: 'log-out-outline', group: 'acesso' },
   'session.expired': { label: 'Sessão expirada', icon: 'time-outline', group: 'acesso' },
   'company.claim': { label: 'Criou a empresa', icon: 'business-outline', group: 'equipe' },
+  'company.create': { label: 'Abriu a empresa (cadastro)', icon: 'business-outline', group: 'equipe' },
   'member.upsert': { label: 'Convidou/alterou usuário', icon: 'person-add-outline', group: 'equipe' },
   'finance.add': { label: 'Lançamento no caixa', icon: 'cash-outline', group: 'financeiro' },
   'payable.add': { label: 'Nova conta', icon: 'receipt-outline', group: 'financeiro' },

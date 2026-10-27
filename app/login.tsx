@@ -167,8 +167,14 @@ export default function Login() {
                   <Text style={styles.googleTxt}>Primeiro acesso? Criar minha senha</Text>
                 </Pressable>
 
+                <Pressable onPress={() => router.push('/criar-empresa')}
+                  style={styles.firstBtn} accessibilityRole="button" accessibilityLabel="Criar conta da minha empresa">
+                  <Ionicons name="business-outline" size={17} color={C.text} />
+                  <Text style={styles.googleTxt}>Criar conta da minha empresa</Text>
+                </Pressable>
+
                 <Text style={styles.inviteHint}>
-                  O acesso é por convite: peça ao administrador da sua empresa para cadastrar seu e-mail na Equipe.
+                  Já é de uma empresa que usa o Trackwise? O acesso é por convite: peça ao administrador para cadastrar seu e-mail na Equipe.
                 </Text>
                 <Pressable onPress={() => router.push('/privacidade')} hitSlop={8} style={{ alignSelf: 'center', marginTop: 12 }} accessibilityRole="link">
                   <Text style={[styles.inviteHint, { textDecorationLine: 'underline', marginTop: 0 }]}>Política de Privacidade (LGPD)</Text>

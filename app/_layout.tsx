@@ -45,6 +45,7 @@ function RootNavigator() {
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="login" />
+        <Stack.Screen name="criar-empresa" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="veiculo/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="motorista/[id]" options={{ animation: 'slide_from_right' }} />
@@ -60,6 +61,7 @@ function RootNavigator() {
         <Stack.Screen name="assistente" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="privacidade" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="atividades" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="licencas" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <OfflineBanner />
     </>
