@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, Image, Alert } from 'react-native';
+import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, Image, Alert, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
-import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate } from '@/services/db';
+import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate, dbListVehicles, dbUpdateVehicleOdometer } from '@/services/db';
 import { useEntries } from '@/context/EntriesContext';
 
 export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'conta' | 'hodometro' | 'veiculo';
@@ -45,7 +45,14 @@ const maskDate = (v: string) => {
   return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
 };
 
-const LAST_ODO = 418320;
+/** Mensagem legível para o erro do servidor (as travas de acesso já vêm em pt-BR). */
+function saveError(err: unknown): string {
+  const m = err instanceof Error ? err.message : String(err ?? '');
+  if (/network|fetch|unavailable|timeout/i.test(m)) return 'Sem conexão. Verifique a internet e tente de novo.';
+  if (/Sem empresa ativa/i.test(m)) return 'Sua sessão expirou. Entre novamente.';
+  const known = m.match(/(Sem acesso a esta empresa|Acesso desativado|Seu perfil não pode[^.\n"]*|Perfil sem permissão[^.\n"]*|Só [^.\n"]*)/);
+  return known ? known[1] : 'Não foi possível salvar. Tente de novo.';
+}
 
 export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose: (msg?: string) => void }) {
   const { c } = useTheme();
@@ -56,12 +63,14 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
   const [fields, setFields] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (kind === 'receita' || kind === 'despesa') setType(kind);
     setFields({});
     setErrors({});
     setReceipt(null);
+    setSaving(false);
   }, [kind]);
 
   if (!kind) return null;
@@ -116,19 +125,35 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
       if (!parseBrDate(fields.due)) e.due = 'Vencimento inválido. Use DD/MM/AAAA.';
     }
     if (kind === 'hodometro') {
-      if (num(fields.odo) <= LAST_ODO) e.odo = `Deve ser maior que o último registro (${LAST_ODO.toLocaleString('pt-BR')} km).`;
+      if (!(fields.vehicle || '').trim()) e.vehicle = 'Informe a placa do veículo.';
+      if (num(fields.odo) <= 0) e.odo = 'Informe o km atual.';
     }
     if (kind === 'veiculo') {
       if ((fields.plate || '').trim().length < 6) e.plate = 'Informe uma placa válida.';
     }
 
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length || saving) return;
 
-    // Persiste no Data Connect. Offline, o lançamento financeiro fica na fila
-    // local do EntriesContext e sincroniza ao reconectar.
+    // Lançamento financeiro: vai para a fila local do EntriesContext (funciona
+    // offline e sincroniza ao reconectar). O resto grava direto no banco — e, se
+    // falhar, o erro aparece aqui em vez de um "salvo ✓" falso.
+    setSaving(true);
     try {
-      if (effectiveType) {
+      if (kind === 'hodometro') {
+        const plate = fields.vehicle.trim().toUpperCase();
+        const v = (await dbListVehicles()).find((x) => x.plate.trim().toUpperCase() === plate);
+        if (!v) { setErrors({ vehicle: 'Veículo não encontrado na frota.' }); return; }
+        const km = num(fields.odo);
+        if (v.odometerKm != null && km <= v.odometerKm) {
+          setErrors({ odo: `Deve ser maior que o último registro (${v.odometerKm.toLocaleString('pt-BR')} km).` });
+          return;
+        }
+        if ((await dbUpdateVehicleOdometer(v.id, km)) === 0) {
+          setErrors({ odo: 'O km já foi atualizado por outra pessoa. Confira o valor.' });
+          return;
+        }
+      } else if (effectiveType) {
         const valor = num(fields.amount) / 100;
         const cat = fields.category || (effectiveType === 'receita' ? 'Receita' : 'Despesa');
         const date = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
@@ -179,17 +204,18 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
           vehicleId: await dbFindVehicleIdByPlate(fields.vehicle),
         });
       }
-      // TODO(P1): 'hodometro' ainda não tem entidade própria — hoje o hodômetro
-      // é capturado junto do abastecimento (que é onde ele tem valor analítico).
-    } catch {
-      /* sem rede ou sem sessão: segue sem travar a UI */
+    } catch (err) {
+      setErrors({ save: saveError(err) });
+      return;
+    } finally {
+      setSaving(false);
     }
 
     const msg =
       kind === 'viagem' ? `Viagem salva ✓ · ${num(fields.kf) - num(fields.ki)} km`
       : kind === 'abastecimento' ? `Abastecimento salvo ✓ · ${dec(fields.liters).toLocaleString('pt-BR')} L`
       : kind === 'conta' ? `Conta ${payKind === 'pagar' ? 'a pagar' : 'a receber'} salva ✓`
-      : kind === 'hodometro' ? 'Hodômetro anotado'
+      : kind === 'hodometro' ? `Hodômetro salvo ✓ · ${num(fields.odo).toLocaleString('pt-BR')} km`
       : kind === 'veiculo' ? 'Veículo cadastrado ✓'
       : `${effectiveType === 'receita' ? 'Receita' : 'Despesa'} salva ✓`;
     onClose(msg);
@@ -323,7 +349,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
           {kind === 'hodometro' && (
             <>
-              <Field label="Veículo"><Input value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
+              <Field label="Veículo" error={errors.vehicle}><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" error={!!errors.vehicle} /></Field>
               <Field label="Km atual" error={errors.odo}><Input keyboardType="numeric" value={fields.odo} onChangeText={(v) => set('odo', v)} placeholder="418728" error={!!errors.odo} /></Field>
             </>
           )}
@@ -336,8 +362,14 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
             </>
           )}
 
-          <Pressable style={[styles.submit, { backgroundColor: c.primary }]} onPress={submit}>
-            <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 15 }}>Salvar</Text>
+          {errors.save ? (
+            <Text style={{ fontSize: 12, color: c.bad, fontFamily: font.bodyBold, paddingHorizontal: 22, marginBottom: 4 }}>{errors.save}</Text>
+          ) : null}
+
+          <Pressable style={[styles.submit, { backgroundColor: c.primary }, saving && { opacity: 0.6 }]} onPress={submit} disabled={saving}>
+            {saving ? <ActivityIndicator color="#fff" /> : (
+              <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 15 }}>Salvar</Text>
+            )}
           </Pressable>
         </ScrollView>
       </View>

@@ -31,9 +31,12 @@ const log = (...a) => console.log(new Date().toISOString(), '[ai]', ...a);
 const configured = () => (PROVIDER === 'grok' ? !!XAI_API_KEY : !!GEMINI_API_KEY);
 const modelName = () => (PROVIDER === 'grok' ? GROK_MODEL : GEMINI_MODEL);
 
-/** Valida o ID token do Firebase e devolve o e-mail (ou null). */
+const DC_PROJECT = process.env.FIREBASE_PROJECT_ID || 'trackwise-49814';
+const DC_CONNECTOR = `projects/${DC_PROJECT}/locations/southamerica-east1/services/trackwise/connectors/default`;
+
+/** Valida o ID token do Firebase e devolve o e-mail — só se o e-mail estiver verificado. */
 async function verifyIdToken(idToken) {
-  if (!idToken) return null;
+  if (typeof idToken !== 'string' || !idToken || idToken.length > 4096) return null;
   try {
     const r = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`,
@@ -42,11 +45,52 @@ async function verifyIdToken(idToken) {
     if (!r.ok) return null;
     const data = await r.json();
     const user = data.users && data.users[0];
-    return user ? (user.email || '').toLowerCase() : null;
+    if (!user || !user.email || user.emailVerified !== true || user.disabled) return null;
+    return user.email.toLowerCase();
   } catch {
     return null;
   }
 }
+
+/**
+ * Cargos ATIVOS do usuário, perguntando ao próprio Data Connect com o token dele
+ * (mesma regra do app: ter login no Firebase não basta, precisa ser membro ativo).
+ */
+async function activeRoles(idToken) {
+  try {
+    const r = await fetch(
+      `https://firebasedataconnect.googleapis.com/v1/${DC_CONNECTOR}:executeQuery?key=${FIREBASE_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Firebase-Auth-Token': idToken },
+        body: JSON.stringify({ name: DC_CONNECTOR, operationName: 'MyMemberships', variables: {} }),
+      },
+    );
+    if (!r.ok) return [];
+    const data = await r.json();
+    return ((data.data && data.data.members) || []).filter((m) => m.active).map((m) => m.role);
+  } catch {
+    return [];
+  }
+}
+
+// Limite de uso por pessoa (janela deslizante em memória): protege a conta da IA
+// contra abuso ou um app em loop. Ajuste por AI_RATE_LIMIT (pedidos / 10 min).
+const RATE_LIMIT = Number(process.env.AI_RATE_LIMIT) || 30;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const hits = new Map();
+function rateLimited(email) {
+  const now = Date.now();
+  const list = (hits.get(email) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (list.length >= RATE_LIMIT) { hits.set(email, list); return true; }
+  list.push(now);
+  hits.set(email, list);
+  return false;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of hits) if (!v.some((t) => now - t < RATE_WINDOW_MS)) hits.delete(k);
+}, RATE_WINDOW_MS).unref();
 
 /**
  * Chama o provedor escolhido. `messages` = [{ role: 'user'|'assistant', content }].
@@ -89,10 +133,14 @@ async function callLLM(system, messages, { json = false, maxTokens = 700 } = {})
 // ---- /ai/driver: avaliação do motorista -------------------------------------
 
 function buildDriverPrompt(ev) {
-  const fatores = (ev.factors || [])
+  const s = (v, n = 120) => String(v == null ? '' : v).slice(0, n);
+  ev = { ...ev, driver: s(ev.driver, 80), grade: s(ev.grade, 20) };
+  const fatores = (Array.isArray(ev.factors) ? ev.factors.slice(0, 12) : [])
+    .map((f) => ({ ...f, label: s(f && f.label, 60), detail: s(f && f.detail) }))
     .map((f) => `- ${f.label}: ${f.available ? `${Math.round(f.score)}/100 (${f.detail})` : 'sem dados (' + f.detail + ')'}`)
     .join('\n');
-  const flags = (ev.flags || []).length ? ev.flags.map((f) => `- ${f}`).join('\n') : '- (nenhum destaque)';
+  const flagList = Array.isArray(ev.flags) ? ev.flags.slice(0, 10).map((f) => s(f)) : [];
+  const flags = flagList.length ? flagList.map((f) => `- ${f}`).join('\n') : '- (nenhum destaque)';
   return `Motorista: ${ev.driver}
 Nota geral: ${ev.score}/100 (${ev.grade})
 Viagens: ${ev.trips} · Km: ${Math.round(ev.km || 0)}
@@ -152,17 +200,28 @@ function send(res, status, obj) {
 function readJson(req) {
   return new Promise((resolve) => {
     let b = '';
-    req.on('data', (c) => { b += c; if (b.length > 1e6) req.destroy(); });
+    req.on('data', (c) => { b += c; if (b.length > 64 * 1024) { req.destroy(); resolve(null); } });
+    req.on('error', () => resolve(null));
     req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve(null); } });
   });
 }
 
-async function authorize(body) {
-  const email = await verifyIdToken(body && body.idToken);
+async function authorize(body, allowedRoles) {
+  const idToken = body && body.idToken;
+  const email = await verifyIdToken(idToken);
   if (!email) return { error: [401, 'não autenticado'] };
   if (ALLOWED.length && !ALLOWED.includes(email)) return { error: [403, 'sem permissão'] };
+  const roles = await activeRoles(idToken);
+  if (!roles.some((r) => allowedRoles.includes(r))) return { error: [403, 'sem permissão'] };
+  if (rateLimited(email)) return { error: [429, 'muitos pedidos — tente em alguns minutos'] };
   return { email };
 }
+
+// Quem usa cada rota (espelha a matriz do app: avaliação = admin e gestor).
+const ROUTE_ROLES = {
+  '/ai/driver': ['admin', 'gestor'],
+  '/ai/assistant': ['admin', 'gestor', 'financeiro', 'operador'],
+};
 
 function startAiServer(port) {
   const server = http.createServer(async (req, res) => {
@@ -171,14 +230,17 @@ function startAiServer(port) {
     if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
     if (!configured()) return send(res, 503, { error: `IA não configurada (defina ${PROVIDER === 'grok' ? 'XAI_API_KEY' : 'GEMINI_API_KEY'})` });
 
+    const route = Object.keys(ROUTE_ROLES).find((p) => req.url === p || req.url.startsWith(p + '?'));
+    if (!route) return send(res, 404, { error: 'not found' });
+
     const body = await readJson(req);
     if (!body) return send(res, 400, { error: 'JSON inválido' });
-    const auth = await authorize(body);
+    const auth = await authorize(body, ROUTE_ROLES[route]);
     if (auth.error) return send(res, auth.error[0], { error: auth.error[1] });
 
     try {
-      if (req.url.startsWith('/ai/driver')) {
-        if (!body.evaluation) return send(res, 400, { error: 'envie { idToken, evaluation }' });
+      if (route === '/ai/driver') {
+        if (!body.evaluation || typeof body.evaluation !== 'object') return send(res, 400, { error: 'envie { idToken, evaluation }' });
         const text = await callLLM(DRIVER_SYSTEM, [{ role: 'user', content: buildDriverPrompt(body.evaluation) }], { json: true });
         const parsed = parseJson(text);
         log('avaliação gerada para', body.evaluation.driver, 'por', auth.email);
@@ -188,7 +250,7 @@ function startAiServer(port) {
         });
       }
 
-      if (req.url.startsWith('/ai/assistant')) {
+      if (route === '/ai/assistant') {
         const messages = sanitizeMessages(body.messages);
         if (!messages.length || messages[messages.length - 1].role !== 'user') {
           return send(res, 400, { error: 'envie { idToken, messages: [{ role: "user", content }] }' });

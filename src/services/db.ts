@@ -16,6 +16,7 @@ import {
   addPayable,
   markPayablePaid,
   setVehicleDevice,
+  updateVehicleOdometer,
   updateVehiclePosition,
   listMaintenancePlans,
   listMaintenanceOrders,
@@ -133,6 +134,12 @@ export async function dbListVehicles(): Promise<DbVehicle[]> {
 /** Vincula (ou limpa) o IMEI do rastreador de hardware a um veículo. */
 export async function dbSetVehicleDevice(id: string, deviceId: string | null): Promise<number> {
   const res = await setVehicleDevice({ companyId: company(), id, deviceId });
+  return res.data.vehicle_updateMany;
+}
+
+/** Grava o km atual do veículo. Devolve 0 se o km informado não for maior que o atual. */
+export async function dbUpdateVehicleOdometer(id: string, odometerKm: number): Promise<number> {
+  const res = await updateVehicleOdometer({ companyId: company(), id, odometerKm });
   return res.data.vehicle_updateMany;
 }
 

@@ -252,6 +252,29 @@ mutation AddFuelEntry(
   })
 }
 
+# Hodômetro: atualiza o km atual do veículo (alimenta a manutenção por km).
+# Nunca deixa o km voltar: só grava se o novo valor for maior que o atual.
+mutation UpdateVehicleOdometer($companyId: UUID!, $id: UUID!, $odometerKm: Float!)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor']", message: "Perfil sem permissão para registrar hodômetro")
+    }
+  }
+  vehicle_updateMany(
+    where: {
+      _and: [
+        { id: { eq: $id } }
+        { companyId: { eq: $companyId } }
+        { _or: [{ odometerKm: { isNull: true } }, { odometerKm: { lt: $odometerKm } }] }
+      ]
+    }
+    data: { odometerKm: $odometerKm }
+  )
+}
+
 # Posição pelo celular (modo motorista): qualquer membro ativo.
 mutation UpdateVehiclePosition($companyId: UUID!, $id: UUID!, $lat: Float!, $lng: Float!, $speedKmh: Float, $at: Timestamp!)
   @auth(level: USER_EMAIL_VERIFIED) @transaction {

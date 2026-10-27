@@ -115,7 +115,9 @@ query ListTrips($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED
     otherCost
     vehicle { plate }
     driver { name }
-    fuelEntries_on_trip { totalCost liters }
+    # Só abastecimentos DA MESMA EMPRESA: impede que outra empresa "injete" custo
+    # numa viagem daqui vinculando um abastecimento ao id dela.
+    fuelEntries_on_trip(where: { companyId: { eq: $companyId } }) { totalCost liters }
   }
 }
 

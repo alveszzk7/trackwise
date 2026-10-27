@@ -8,6 +8,7 @@ import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { Card, SectionHeader, KpiCard, StatusPill } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet } from '@/components/EntrySheet';
+import { useAuth } from '@/context/AuthContext';
 import { vehicles } from '@/data/mock';
 
 const MAINTENANCE = [
@@ -19,6 +20,7 @@ export default function VehicleDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const router = useRouter();
+  const { canDo } = useAuth();
   const [sheet, setSheet] = useState(false);
   const [tab, setTab] = useState<'tele' | 'custos' | 'manut'>('tele');
 
@@ -112,7 +114,11 @@ export default function VehicleDetail() {
 
         {tab === 'manut' && (
           <>
-            <SectionHeader title="Histórico de manutenção" action="+ Registrar" onAction={() => setSheet(true)} />
+            <SectionHeader
+              title="Histórico de manutenção"
+              action={canDo('finance.edit') ? '+ Registrar' : undefined}
+              onAction={canDo('finance.edit') ? () => setSheet(true) : undefined}
+            />
             <Card style={{ marginHorizontal: spacing.lg }}>
               {MAINTENANCE.map((m, i) => (
                 <View key={i} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>

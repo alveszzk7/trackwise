@@ -516,6 +516,16 @@ export interface Trip_Key {
   __typename?: 'Trip_Key';
 }
 
+export interface UpdateVehicleOdometerData {
+  vehicle_updateMany: number;
+}
+
+export interface UpdateVehicleOdometerVariables {
+  companyId: UUIDString;
+  id: UUIDString;
+  odometerKm: number;
+}
+
 export interface UpdateVehiclePositionData {
   vehicle_updateMany: number;
 }
@@ -737,6 +747,18 @@ export const addFuelEntryRef: AddFuelEntryRef;
 
 export function addFuelEntry(vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
 export function addFuelEntry(dc: DataConnect, vars: AddFuelEntryVariables): MutationPromise<AddFuelEntryData, AddFuelEntryVariables>;
+
+interface UpdateVehicleOdometerRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateVehicleOdometerVariables): MutationRef<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpdateVehicleOdometerVariables): MutationRef<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+  operationName: string;
+}
+export const updateVehicleOdometerRef: UpdateVehicleOdometerRef;
+
+export function updateVehicleOdometer(vars: UpdateVehicleOdometerVariables): MutationPromise<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+export function updateVehicleOdometer(dc: DataConnect, vars: UpdateVehicleOdometerVariables): MutationPromise<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
 
 interface UpdateVehiclePositionRef {
   /* Allow users to create refs without passing in DataConnect */

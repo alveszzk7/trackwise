@@ -38,6 +38,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*SetVehicleDevice*](#setvehicledevice)
   - [*AddTrip*](#addtrip)
   - [*AddFuelEntry*](#addfuelentry)
+  - [*UpdateVehicleOdometer*](#updatevehicleodometer)
   - [*UpdateVehiclePosition*](#updatevehicleposition)
   - [*IngestByDevice*](#ingestbydevice)
 
@@ -3655,6 +3656,121 @@ console.log(data.fuelEntry_insert);
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.fuelEntry_insert);
+});
+```
+
+## UpdateVehicleOdometer
+You can execute the `UpdateVehicleOdometer` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+updateVehicleOdometer(vars: UpdateVehicleOdometerVariables): MutationPromise<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+
+interface UpdateVehicleOdometerRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateVehicleOdometerVariables): MutationRef<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+}
+export const updateVehicleOdometerRef: UpdateVehicleOdometerRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+updateVehicleOdometer(dc: DataConnect, vars: UpdateVehicleOdometerVariables): MutationPromise<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+
+interface UpdateVehicleOdometerRef {
+  ...
+  (dc: DataConnect, vars: UpdateVehicleOdometerVariables): MutationRef<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+}
+export const updateVehicleOdometerRef: UpdateVehicleOdometerRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the updateVehicleOdometerRef:
+```typescript
+const name = updateVehicleOdometerRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `UpdateVehicleOdometer` mutation requires an argument of type `UpdateVehicleOdometerVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface UpdateVehicleOdometerVariables {
+  companyId: UUIDString;
+  id: UUIDString;
+  odometerKm: number;
+}
+```
+### Return Type
+Recall that executing the `UpdateVehicleOdometer` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `UpdateVehicleOdometerData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface UpdateVehicleOdometerData {
+  vehicle_updateMany: number;
+}
+```
+### Using `UpdateVehicleOdometer`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, updateVehicleOdometer, UpdateVehicleOdometerVariables } from '@firebasegen/default-connector';
+
+// The `UpdateVehicleOdometer` mutation requires an argument of type `UpdateVehicleOdometerVariables`:
+const updateVehicleOdometerVars: UpdateVehicleOdometerVariables = {
+  companyId: ..., 
+  id: ..., 
+  odometerKm: ..., 
+};
+
+// Call the `updateVehicleOdometer()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await updateVehicleOdometer(updateVehicleOdometerVars);
+// Variables can be defined inline as well.
+const { data } = await updateVehicleOdometer({ companyId: ..., id: ..., odometerKm: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await updateVehicleOdometer(dataConnect, updateVehicleOdometerVars);
+
+console.log(data.vehicle_updateMany);
+
+// Or, you can use the `Promise` API.
+updateVehicleOdometer(updateVehicleOdometerVars).then((response) => {
+  const data = response.data;
+  console.log(data.vehicle_updateMany);
+});
+```
+
+### Using `UpdateVehicleOdometer`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, updateVehicleOdometerRef, UpdateVehicleOdometerVariables } from '@firebasegen/default-connector';
+
+// The `UpdateVehicleOdometer` mutation requires an argument of type `UpdateVehicleOdometerVariables`:
+const updateVehicleOdometerVars: UpdateVehicleOdometerVariables = {
+  companyId: ..., 
+  id: ..., 
+  odometerKm: ..., 
+};
+
+// Call the `updateVehicleOdometerRef()` function to get a reference to the mutation.
+const ref = updateVehicleOdometerRef(updateVehicleOdometerVars);
+// Variables can be defined inline as well.
+const ref = updateVehicleOdometerRef({ companyId: ..., id: ..., odometerKm: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = updateVehicleOdometerRef(dataConnect, updateVehicleOdometerVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.vehicle_updateMany);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.vehicle_updateMany);
 });
 ```
 

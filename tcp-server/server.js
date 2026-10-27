@@ -25,6 +25,15 @@ const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || 'AIzaSyD15hdLBKAxlnfG4h
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
+// Proteções contra conexões abusivas (portas abertas na internet recebem varredura):
+// rastreador manda heartbeat a cada poucos minutos, então 10 min sem nada = conexão morta.
+const IDLE_MS = 10 * 60 * 1000;
+const MAX_CONNECTIONS = Number(process.env.MAX_CONNECTIONS) || 500;
+const MAX_PER_IP = Number(process.env.MAX_PER_IP) || 20;
+const perIp = new Map();
+// Só aceita o que parece um IMEI (15 dígitos) — evita gravar lixo como deviceId.
+const IMEI_RE = /^\d{15}$/;
+
 /** Grava a posição no Data Connect casando pelo IMEI (deviceId). */
 async function writePosition(imei, lat, lng, speedKmh, at) {
   try {
@@ -48,6 +57,16 @@ async function writePosition(imei, lat, lng, speedKmh, at) {
 
 const server = net.createServer((socket) => {
   const peer = `${socket.remoteAddress}:${socket.remotePort}`;
+  const ip = socket.remoteAddress || '?';
+  const count = (perIp.get(ip) || 0) + 1;
+  if (count > MAX_PER_IP) { socket.destroy(); return; }
+  perIp.set(ip, count);
+  socket.on('close', () => {
+    const n = (perIp.get(ip) || 1) - 1;
+    if (n <= 0) perIp.delete(ip); else perIp.set(ip, n);
+  });
+  socket.setTimeout(IDLE_MS, () => socket.destroy());
+
   let buffer = Buffer.alloc(0);
   socket.imei = null;
   log('conexão de', peer);
@@ -59,6 +78,7 @@ const server = net.createServer((socket) => {
 
     for (const m of messages) {
       if (m.type === 'login') {
+        if (!IMEI_RE.test(String(m.imei))) { log('login com IMEI inválido de', peer); socket.destroy(); return; }
         socket.imei = m.imei;
         socket.write(buildResponse(m.protocol, m.serial)); // ack obrigatório
         log('login IMEI', m.imei, 'de', peer);
@@ -81,6 +101,7 @@ const server = net.createServer((socket) => {
   socket.on('close', () => log('fechou', peer, socket.imei ? `(IMEI ${socket.imei})` : ''));
 });
 
+server.maxConnections = MAX_CONNECTIONS;
 server.listen(PORT, () => log(`Trackwise TCP (GT06) escutando na porta ${PORT}`));
 
 // Endpoint HTTP de IA (avaliação por texto/Gemini) no mesmo processo.

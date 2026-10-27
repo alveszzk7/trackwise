@@ -231,6 +231,20 @@ exports.addFuelEntry = function addFuelEntry(dcOrVars, vars) {
 }
 ;
 
+const updateVehicleOdometerRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateVehicleOdometer', inputVars);
+}
+updateVehicleOdometerRef.operationName = 'UpdateVehicleOdometer';
+exports.updateVehicleOdometerRef = updateVehicleOdometerRef;
+
+exports.updateVehicleOdometer = function updateVehicleOdometer(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateVehicleOdometerRef(dcInstance, inputVars));
+}
+;
+
 const updateVehiclePositionRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
