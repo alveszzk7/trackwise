@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
-import { useAuth, AUTH_MESSAGES } from '@/context/AuthContext';
+import { useAuth, AUTH_MESSAGES, CREATE_PASSWORD_MESSAGES } from '@/context/AuthContext';
+import { passwordProblem, emailLooksValid } from '@/services/passwordRules';
 import { isGoogleConfigured } from '@/services/firebaseConfig';
 import { font } from '@/theme/ThemeContext';
 
@@ -27,9 +28,28 @@ const C = {
 export default function Login() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { signInWithPassword, requestPasswordReset, notice, clearNotice } = useAuth();
+  const { signInWithPassword, requestPasswordReset, createPassword, notice, clearNotice } = useAuth();
 
-  const [mode, setMode] = useState<'login' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'forgot' | 'first'>('login');
+  // Primeiro acesso (criar a própria senha)
+  const [newEmail, setNewEmail] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [newPw2, setNewPw2] = useState('');
+  const [newError, setNewError] = useState('');
+  const [newSent, setNewSent] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const doCreate = async () => {
+    setNewError('');
+    if (!emailLooksValid(newEmail)) { setNewError('Informe o e-mail que recebeu o convite.'); return; }
+    const problem = passwordProblem(newPw, newPw2);
+    if (problem) { setNewError(problem); return; }
+    setCreating(true);
+    const r = await createPassword(newEmail, newPw);
+    setCreating(false);
+    if (r === 'sent') { setNewSent(true); setNewPw(''); setNewPw2(''); }
+    else setNewError(CREATE_PASSWORD_MESSAGES[r]);
+  };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -141,9 +161,88 @@ export default function Login() {
                   </Suspense>
                 ) : null}
 
+                <Pressable onPress={() => { setMode('first'); setNewSent(false); setNewError(''); setNewEmail(email); }}
+                  style={styles.firstBtn} accessibilityRole="button" accessibilityLabel="Primeiro acesso: criar minha senha">
+                  <Ionicons name="key-outline" size={17} color={C.text} />
+                  <Text style={styles.googleTxt}>Primeiro acesso? Criar minha senha</Text>
+                </Pressable>
+
                 <Text style={styles.inviteHint}>
                   O acesso é por convite: peça ao administrador da sua empresa para cadastrar seu e-mail na Equipe.
                 </Text>
+              </>
+            ) : mode === 'first' ? (
+              /* ===== Primeiro acesso: criar a própria senha ===== */
+              <>
+                <Text style={styles.h1}>Criar minha senha</Text>
+                <Text style={styles.lead}>Use o mesmo e-mail que o administrador cadastrou para você na Equipe.</Text>
+
+                <View style={styles.card}>
+                  {newSent ? (
+                    <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+                      <View style={styles.okBadge}><Ionicons name="mail-unread-outline" size={26} color={C.good} /></View>
+                      <Text style={{ color: C.text, fontFamily: font.bodyBold, fontSize: 15, marginTop: 12, textAlign: 'center' }}>
+                        Senha criada! Falta confirmar o e-mail.
+                      </Text>
+                      <Text style={{ color: C.muted, fontSize: 12.5, marginTop: 6, textAlign: 'center', lineHeight: 18 }}>
+                        Enviamos um link para {newEmail.trim()}. Abra o e-mail (veja também o spam), toque no link e volte aqui para entrar com a senha.
+                      </Text>
+                      <Pressable onPress={() => { setEmail(newEmail.trim()); setMode('login'); }} style={{ marginTop: 16, alignSelf: 'stretch' }}>
+                        <LinearGradient colors={[C.primary, C.primary2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primaryBtn}>
+                          <Text style={styles.primaryTxt}>Já confirmei, quero entrar</Text>
+                        </LinearGradient>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <>
+                      <FieldLabel>E-mail do convite</FieldLabel>
+                      <InputRow icon="mail-outline">
+                        <TextInput
+                          value={newEmail} onChangeText={setNewEmail}
+                          placeholder="voce@empresa.com" placeholderTextColor={C.muted2}
+                          autoCapitalize="none" keyboardType="email-address"
+                          style={styles.input}
+                        />
+                      </InputRow>
+
+                      <FieldLabel style={{ marginTop: 14 }}>Nova senha</FieldLabel>
+                      <InputRow icon="lock-closed-outline">
+                        <TextInput
+                          value={newPw} onChangeText={setNewPw}
+                          placeholder="mínimo 8, com letra e número" placeholderTextColor={C.muted2}
+                          secureTextEntry={!showPw} autoCapitalize="none"
+                          style={styles.input}
+                        />
+                        <Pressable onPress={() => setShowPw((s) => !s)} hitSlop={10}>
+                          <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={C.muted2} />
+                        </Pressable>
+                      </InputRow>
+
+                      <FieldLabel style={{ marginTop: 14 }}>Repita a senha</FieldLabel>
+                      <InputRow icon="lock-closed-outline">
+                        <TextInput
+                          value={newPw2} onChangeText={setNewPw2}
+                          placeholder="••••••••" placeholderTextColor={C.muted2}
+                          secureTextEntry={!showPw} autoCapitalize="none"
+                          style={styles.input}
+                        />
+                      </InputRow>
+
+                      {newError ? <Text style={styles.error}>{newError}</Text> : null}
+
+                      <Pressable onPress={doCreate} disabled={creating} style={{ marginTop: 16 }}>
+                        <LinearGradient colors={[C.primary, C.primary2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primaryBtn}>
+                          {creating ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryTxt}>Criar senha</Text>}
+                        </LinearGradient>
+                      </Pressable>
+                    </>
+                  )}
+                </View>
+
+                <Pressable onPress={() => setMode('login')} style={{ alignSelf: 'center', marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8}>
+                  <Ionicons name="arrow-back" size={16} color={C.muted} />
+                  <Text style={[styles.link, { color: C.muted }]}>Voltar ao login</Text>
+                </Pressable>
               </>
             ) : (
               /* ===== Recuperar senha ===== */
@@ -236,6 +335,7 @@ const styles = StyleSheet.create({
   orTxt: { color: C.muted2, fontSize: 12, fontFamily: font.bodyBold },
   googleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, backgroundColor: 'rgba(255,255,255,.10)', borderWidth: 1, borderColor: C.cardBorder, borderRadius: 14, paddingVertical: 14 },
   googleTxt: { color: C.text, fontFamily: font.bodyBold, fontSize: 14.5 },
+  firstBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: C.cardBorder, borderRadius: 14, paddingVertical: 14, marginTop: 12 },
   inviteHint: { marginTop: 18, textAlign: 'center', fontSize: 12, color: C.muted2, lineHeight: 18 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, backgroundColor: 'rgba(255,194,77,.12)', borderWidth: 1, borderColor: 'rgba(255,194,77,.35)', borderRadius: 14, padding: 12, marginBottom: 14 },
   noticeTxt: { flex: 1, color: '#FFE2A6', fontSize: 12.5, lineHeight: 18, fontFamily: font.bodyBold },

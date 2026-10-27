@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   GoogleAuthProvider,
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithCredential,
@@ -91,6 +92,16 @@ export const AUTH_MESSAGES: Record<Exclude<AuthResult, 'ok'>, string> = {
   error: 'Não foi possível entrar agora. Verifique a internet e tente de novo.',
 };
 
+/** Resultado do "primeiro acesso" (criar a própria senha). */
+export type CreatePasswordResult = 'sent' | 'exists' | 'weak' | 'invalid-email' | 'error';
+
+export const CREATE_PASSWORD_MESSAGES: Record<Exclude<CreatePasswordResult, 'sent'>, string> = {
+  exists: 'Esse e-mail já tem conta. Entre com o Google ou use "Esqueceu a senha?" para criar uma nova.',
+  weak: 'Senha fraca. Use pelo menos 8 caracteres, com letra e número.',
+  'invalid-email': 'E-mail inválido. Confira o endereço.',
+  error: 'Não foi possível criar a senha agora. Verifique a internet e tente de novo.',
+};
+
 const initialsOf = (name: string) =>
   name.trim().split(/\s+/).map((s) => s[0]).slice(0, 2).join('').toUpperCase();
 
@@ -108,6 +119,8 @@ type AuthValue = {
   signInWithGoogleCredential: (idToken: string) => Promise<AuthResult>;
   signInWithPassword: (email: string, password: string) => Promise<AuthResult>;
   requestPasswordReset: (email: string) => Promise<void>;
+  /** Primeiro acesso: cria a conta com a senha escolhida e manda o link de confirmação. */
+  createPassword: (email: string, password: string) => Promise<CreatePasswordResult>;
   setAvatar: (uri: string | null) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -299,6 +312,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await sendPasswordResetEmail(firebaseAuth, email.trim());
         } catch {
           /* silencioso por segurança */
+        }
+      },
+      // Primeiro acesso. Criar a conta NÃO dá acesso a nada: a entrada continua
+      // exigindo e-mail confirmado + convite ativo na Equipe (checado no servidor).
+      createPassword: async (email, password) => {
+        if (!firebaseAuth) return 'error';
+        try {
+          const res = await createUserWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), password);
+          try { await sendEmailVerification(res.user); } catch { /* reenviado no próximo login */ }
+          try { await firebaseSignOut(firebaseAuth); } catch { /* ignore */ }
+          return 'sent';
+        } catch (e: any) {
+          const code = String(e?.code ?? '');
+          if (code.includes('email-already-in-use')) return 'exists';
+          if (code.includes('weak-password')) return 'weak';
+          if (code.includes('invalid-email')) return 'invalid-email';
+          return 'error';
         }
       },
       setAvatar: async (uri) => { if (user) await persist({ ...user, avatarUri: uri ?? undefined }); },

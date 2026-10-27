@@ -139,7 +139,7 @@ export function UserSheet({
           <Text style={{ fontSize: 11.5, color: c.muted, paddingHorizontal: 22, marginTop: 10, lineHeight: 17 }}>
             {editing
               ? 'A mudança vale na próxima vez que a pessoa abrir o app.'
-              : 'A pessoa entra com esse e-mail (pelo Google ou com senha). Sem cadastro aqui, o app recusa o login.'}
+              : 'A pessoa entra com esse e-mail pelo Google, ou toca em "Primeiro acesso? Criar minha senha" no login e cria a própria senha. Sem cadastro aqui, o app recusa o login.'}
           </Text>
 
           {errors.save ? (
