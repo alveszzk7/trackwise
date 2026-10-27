@@ -31,6 +31,10 @@ import {
   addVehicle,
   addTrip,
   addFuelEntry,
+  logEvent,
+  acceptPrivacy,
+  listAuditLogs,
+  type ListAuditLogsData,
   type MyMembershipsData,
   type ListMembersData,
   type ListVehiclesData,
@@ -108,6 +112,26 @@ export async function dbUpsertMember(m: { email: string; name?: string | null; r
     role: m.role,
     active: m.active,
   });
+}
+
+// ---- registro de atividades / LGPD ----------------------------------------------
+
+export type DbAuditLog = ListAuditLogsData['auditLogs'][number];
+
+/** Grava um evento do app (o autor vem do token, no servidor). */
+export async function dbLogEvent(e: { action: string; target: string; detail: string; platform: string; appVersion: string }) {
+  await logEvent({ companyId: company(), ...e });
+}
+
+/** Registra o aceite da Política de Privacidade (versão) no próprio cadastro. */
+export async function dbAcceptPrivacy(version: string) {
+  await acceptPrivacy({ companyId: company(), version });
+}
+
+/** Últimas atividades da empresa (só admin). */
+export async function dbListAuditLogs(f: { limit?: number; actorEmail?: string; action?: string } = {}): Promise<DbAuditLog[]> {
+  const res = await listAuditLogs({ companyId: company(), limit: f.limit ?? 200, actorEmail: f.actorEmail, action: f.action });
+  return res.data.auditLogs;
 }
 
 // ---- tipos das listas -------------------------------------------------------

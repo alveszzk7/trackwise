@@ -36,6 +36,7 @@ mutation ClaimFoundingCompany
   maintenancePlan_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
   maintenanceOrder_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
   fuelEntry_updateMany(where: { ownerUid: { eq_expr: "auth.uid" } }, data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87" })
+  auditLog_insert(data: { companyId: "e24710c6-c7d9-4109-bd39-ea350d93ed87", actorEmail_expr: "auth.token.email", action: "company.claim", source: "server" })
 }
 
 # ---------------------------------------------------------------------------
@@ -53,6 +54,7 @@ mutation UpsertMember($companyId: UUID!, $email: String!, $name: String, $role: 
     }
   }
   member_upsert(data: { companyId: $companyId, email: $email, name: $name, role: $role, active: $active })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "member.upsert", source: "server", target: $email, detail: $role })
 }
 
 # ---------------------------------------------------------------------------
@@ -68,6 +70,7 @@ mutation AddFinanceEntry($companyId: UUID!, $kind: String!, $category: String!, 
     }
   }
   financeEntry_insert(data: { companyId: $companyId, kind: $kind, category: $category, amount: $amount, date: $date, note: $note })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "finance.add", source: "server", target: $category, detail: $kind, amount: $amount })
 }
 
 mutation AddPayable($companyId: UUID!, $kind: String!, $description: String!, $counterparty: String, $category: String, $amount: Float!, $dueDate: Date!, $vehicleId: UUID)
@@ -83,6 +86,7 @@ mutation AddPayable($companyId: UUID!, $kind: String!, $description: String!, $c
     companyId: $companyId, kind: $kind, description: $description, counterparty: $counterparty,
     category: $category, amount: $amount, dueDate: $dueDate, vehicleId: $vehicleId
   })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "payable.add", source: "server", target: $description, detail: $kind, amount: $amount })
 }
 
 mutation MarkPayablePaid($companyId: UUID!, $id: UUID!, $paidAt: Date!) @auth(level: USER_EMAIL_VERIFIED) @transaction {
@@ -94,6 +98,7 @@ mutation MarkPayablePaid($companyId: UUID!, $id: UUID!, $paidAt: Date!) @auth(le
     }
   }
   payable_updateMany(where: { id: { eq: $id }, companyId: { eq: $companyId } }, data: { paidAt: $paidAt })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "payable.paid", source: "server", entityId: $id })
 }
 
 # ---------------------------------------------------------------------------
@@ -109,6 +114,7 @@ mutation AddVehicle($companyId: UUID!, $plate: String!, $model: String!, $year: 
     }
   }
   vehicle_insert(data: { companyId: $companyId, plate: $plate, model: $model, year: $year, status: $status, odometerKm: $odometerKm })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "vehicle.add", source: "server", target: $plate, detail: $model })
 }
 
 mutation AddDriver($companyId: UUID!, $name: String!, $initials: String, $score: Int, $vehicleId: UUID)
@@ -121,6 +127,7 @@ mutation AddDriver($companyId: UUID!, $name: String!, $initials: String, $score:
     }
   }
   driver_insert(data: { companyId: $companyId, name: $name, initials: $initials, score: $score, vehicleId: $vehicleId })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "driver.add", source: "server", target: $name })
 }
 
 mutation AddTelemetryAlert($companyId: UUID!, $level: String!, $title: String!, $description: String, $vehicleId: UUID)
@@ -133,6 +140,7 @@ mutation AddTelemetryAlert($companyId: UUID!, $level: String!, $title: String!, 
     }
   }
   telemetryAlert_insert(data: { companyId: $companyId, level: $level, title: $title, description: $description, vehicleId: $vehicleId })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "alert.add", source: "server", target: $title, detail: $level })
 }
 
 mutation AddDocument($companyId: UUID!, $scope: String!, $type: String!, $label: String, $number: String, $dueDate: Date!, $vehicleId: UUID, $driverId: UUID)
@@ -148,6 +156,7 @@ mutation AddDocument($companyId: UUID!, $scope: String!, $type: String!, $label:
     companyId: $companyId, scope: $scope, type: $type, label: $label, number: $number,
     dueDate: $dueDate, vehicleId: $vehicleId, driverId: $driverId
   })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "document.add", source: "server", target: $type, detail: $number })
 }
 
 mutation DeleteDocument($companyId: UUID!, $id: UUID!) @auth(level: USER_EMAIL_VERIFIED) @transaction {
@@ -159,6 +168,7 @@ mutation DeleteDocument($companyId: UUID!, $id: UUID!) @auth(level: USER_EMAIL_V
     }
   }
   document_deleteMany(where: { id: { eq: $id }, companyId: { eq: $companyId } })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "document.delete", source: "server", entityId: $id })
 }
 
 mutation AddMaintenancePlan($companyId: UUID!, $vehicleId: UUID, $type: String!, $label: String, $intervalKm: Float, $intervalDays: Int)
@@ -174,6 +184,7 @@ mutation AddMaintenancePlan($companyId: UUID!, $vehicleId: UUID, $type: String!,
     companyId: $companyId, vehicleId: $vehicleId, type: $type, label: $label,
     intervalKm: $intervalKm, intervalDays: $intervalDays, active: true
   })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "maintenance_plan.add", source: "server", target: $type })
 }
 
 mutation AddMaintenanceOrder($companyId: UUID!, $vehicleId: UUID, $type: String!, $date: Date!, $odometerKm: Float, $cost: Float, $provider: String, $notes: String)
@@ -189,6 +200,7 @@ mutation AddMaintenanceOrder($companyId: UUID!, $vehicleId: UUID, $type: String!
     companyId: $companyId, vehicleId: $vehicleId, type: $type, date: $date,
     odometerKm: $odometerKm, cost: $cost, provider: $provider, notes: $notes
   })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "maintenance_order.add", source: "server", target: $type, amount: $cost })
 }
 
 mutation DeleteMaintenancePlan($companyId: UUID!, $id: UUID!) @auth(level: USER_EMAIL_VERIFIED) @transaction {
@@ -200,6 +212,7 @@ mutation DeleteMaintenancePlan($companyId: UUID!, $id: UUID!) @auth(level: USER_
     }
   }
   maintenancePlan_deleteMany(where: { id: { eq: $id }, companyId: { eq: $companyId } })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "maintenance_plan.delete", source: "server", entityId: $id })
 }
 
 mutation SetVehicleDevice($companyId: UUID!, $id: UUID!, $deviceId: String) @auth(level: USER_EMAIL_VERIFIED) @transaction {
@@ -211,6 +224,7 @@ mutation SetVehicleDevice($companyId: UUID!, $id: UUID!, $deviceId: String) @aut
     }
   }
   vehicle_updateMany(where: { id: { eq: $id }, companyId: { eq: $companyId } }, data: { deviceId: $deviceId })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "vehicle.device", source: "server", entityId: $id, detail: $deviceId })
 }
 
 # ---------------------------------------------------------------------------
@@ -233,6 +247,7 @@ mutation AddTrip(
     status: $status, distanceKm: $distanceKm, odometerStart: $odometerStart, odometerEnd: $odometerEnd,
     freightValue: $freightValue, tollCost: $tollCost, otherCost: $otherCost, vehicleId: $vehicleId, driverId: $driverId
   })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "trip.add", source: "server", target: $origin, detail: $destination, amount: $freightValue })
 }
 
 mutation AddFuelEntry(
@@ -250,6 +265,7 @@ mutation AddFuelEntry(
     companyId: $companyId, date: $date, liters: $liters, pricePerLiter: $pricePerLiter, totalCost: $totalCost,
     odometerKm: $odometerKm, station: $station, vehicleId: $vehicleId, tripId: $tripId
   })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "fuel.add", source: "server", target: $station, amount: $totalCost })
 }
 
 # Hodômetro: atualiza o km atual do veículo (alimenta a manutenção por km).
@@ -273,6 +289,7 @@ mutation UpdateVehicleOdometer($companyId: UUID!, $id: UUID!, $odometerKm: Float
     }
     data: { odometerKm: $odometerKm }
   )
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "vehicle.odometer", source: "server", entityId: $id, amount: $odometerKm })
 }
 
 # Posição pelo celular (modo motorista): qualquer membro ativo.
@@ -299,4 +316,42 @@ mutation IngestByDevice($imei: String!, $lat: Float!, $lng: Float!, $speedKmh: F
     where: { deviceId: { eq: $imei } }
     data: { lastLat: $lat, lastLng: $lng, lastSpeedKmh: $speedKmh, lastSeenAt: $at }
   )
+}
+
+# ---------------------------------------------------------------------------
+# REGISTRO DE ATIVIDADES — eventos do APP (login, saída, sessão expirada, erros,
+# exportação de relatório, pedidos LGPD). Qualquer membro ativo grava, mas o
+# autor sai do token (não dá para registrar em nome de outro), só ações da
+# lista são aceitas e os textos têm tamanho limitado.
+# ---------------------------------------------------------------------------
+mutation LogEvent($companyId: UUID!, $action: String!, $target: String!, $detail: String!, $platform: String!, $appVersion: String!)
+  @auth(expr: "auth.token.email_verified == true && vars.action in ['session.login', 'session.logout', 'session.expired', 'app.error', 'report.export', 'privacy.view', 'privacy.deletion_request', 'privacy.data_request'] && size(vars.target) <= 200 && size(vars.detail) <= 1000 && size(vars.platform) <= 40 && size(vars.appVersion) <= 40")
+  @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+    }
+  }
+  auditLog_insert(data: {
+    companyId: $companyId, actorEmail_expr: "auth.token.email", action: $action, target: $target,
+    detail: $detail, source: "app", platform: $platform, appVersion: $appVersion
+  })
+}
+
+# LGPD: registra que a pessoa leu e aceitou a versão atual da Política de
+# Privacidade. Só mexe no PRÓPRIO cadastro e só nesses dois campos.
+mutation AcceptPrivacy($companyId: UUID!, $version: String!)
+  @auth(expr: "auth.token.email_verified == true && size(vars.version) <= 20") @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+    }
+  }
+  member_update(
+    key: { companyId: $companyId, email_expr: "auth.token.email" }
+    data: { privacyVersion: $version, privacyAcceptedAt_expr: "request.time" }
+  )
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "privacy.accept", detail: $version, source: "server" })
 }

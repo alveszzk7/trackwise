@@ -10,8 +10,19 @@ export type DateString = string;
 
 
 
+export interface AcceptPrivacyData {
+  member_update?: Member_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface AcceptPrivacyVariables {
+  companyId: UUIDString;
+  version: string;
+}
+
 export interface AddDocumentData {
   document_insert: Document_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddDocumentVariables {
@@ -27,6 +38,7 @@ export interface AddDocumentVariables {
 
 export interface AddDriverData {
   driver_insert: Driver_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddDriverVariables {
@@ -39,6 +51,7 @@ export interface AddDriverVariables {
 
 export interface AddFinanceEntryData {
   financeEntry_insert: FinanceEntry_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddFinanceEntryVariables {
@@ -52,6 +65,7 @@ export interface AddFinanceEntryVariables {
 
 export interface AddFuelEntryData {
   fuelEntry_insert: FuelEntry_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddFuelEntryVariables {
@@ -68,6 +82,7 @@ export interface AddFuelEntryVariables {
 
 export interface AddMaintenanceOrderData {
   maintenanceOrder_insert: MaintenanceOrder_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddMaintenanceOrderVariables {
@@ -83,6 +98,7 @@ export interface AddMaintenanceOrderVariables {
 
 export interface AddMaintenancePlanData {
   maintenancePlan_insert: MaintenancePlan_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddMaintenancePlanVariables {
@@ -96,6 +112,7 @@ export interface AddMaintenancePlanVariables {
 
 export interface AddPayableData {
   payable_insert: Payable_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddPayableVariables {
@@ -111,6 +128,7 @@ export interface AddPayableVariables {
 
 export interface AddTelemetryAlertData {
   telemetryAlert_insert: TelemetryAlert_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddTelemetryAlertVariables {
@@ -123,6 +141,7 @@ export interface AddTelemetryAlertVariables {
 
 export interface AddTripData {
   trip_insert: Trip_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddTripVariables {
@@ -144,6 +163,7 @@ export interface AddTripVariables {
 
 export interface AddVehicleData {
   vehicle_insert: Vehicle_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface AddVehicleVariables {
@@ -153,6 +173,11 @@ export interface AddVehicleVariables {
   year?: string | null;
   status: string;
   odometerKm?: number | null;
+}
+
+export interface AuditLog_Key {
+  id: UUIDString;
+  __typename?: 'AuditLog_Key';
 }
 
 export interface ClaimFoundingCompanyData {
@@ -168,6 +193,7 @@ export interface ClaimFoundingCompanyData {
   maintenancePlan_updateMany: number;
   maintenanceOrder_updateMany: number;
   fuelEntry_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface Company_Key {
@@ -177,6 +203,7 @@ export interface Company_Key {
 
 export interface DeleteDocumentData {
   document_deleteMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface DeleteDocumentVariables {
@@ -186,6 +213,7 @@ export interface DeleteDocumentVariables {
 
 export interface DeleteMaintenancePlanData {
   maintenancePlan_deleteMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface DeleteMaintenancePlanVariables {
@@ -223,6 +251,28 @@ export interface IngestByDeviceVariables {
   lng: number;
   speedKmh?: number | null;
   at: TimestampString;
+}
+
+export interface ListAuditLogsData {
+  auditLogs: ({
+    id: UUIDString;
+    at: TimestampString;
+    actorEmail: string;
+    action: string;
+    target?: string | null;
+    detail?: string | null;
+    amount?: number | null;
+    source: string;
+    platform?: string | null;
+    appVersion?: string | null;
+  } & AuditLog_Key)[];
+}
+
+export interface ListAuditLogsVariables {
+  companyId: UUIDString;
+  limit?: number | null;
+  actorEmail?: string | null;
+  action?: string | null;
 }
 
 export interface ListDocumentsData {
@@ -453,6 +503,19 @@ export interface ListVehiclesVariables {
   companyId: UUIDString;
 }
 
+export interface LogEventData {
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface LogEventVariables {
+  companyId: UUIDString;
+  action: string;
+  target: string;
+  detail: string;
+  platform: string;
+  appVersion: string;
+}
+
 export interface MaintenanceOrder_Key {
   id: UUIDString;
   __typename?: 'MaintenanceOrder_Key';
@@ -465,6 +528,7 @@ export interface MaintenancePlan_Key {
 
 export interface MarkPayablePaidData {
   payable_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface MarkPayablePaidVariables {
@@ -484,6 +548,7 @@ export interface MyMembershipsData {
     role: string;
     active: boolean;
     name?: string | null;
+    privacyVersion?: string | null;
     company: {
       id: UUIDString;
       name: string;
@@ -498,6 +563,7 @@ export interface Payable_Key {
 
 export interface SetVehicleDeviceData {
   vehicle_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface SetVehicleDeviceVariables {
@@ -518,6 +584,7 @@ export interface Trip_Key {
 
 export interface UpdateVehicleOdometerData {
   vehicle_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface UpdateVehicleOdometerVariables {
@@ -541,6 +608,7 @@ export interface UpdateVehiclePositionVariables {
 
 export interface UpsertMemberData {
   member_upsert: Member_Key;
+  auditLog_insert: AuditLog_Key;
 }
 
 export interface UpsertMemberVariables {
@@ -784,6 +852,30 @@ export const ingestByDeviceRef: IngestByDeviceRef;
 export function ingestByDevice(vars: IngestByDeviceVariables): MutationPromise<IngestByDeviceData, IngestByDeviceVariables>;
 export function ingestByDevice(dc: DataConnect, vars: IngestByDeviceVariables): MutationPromise<IngestByDeviceData, IngestByDeviceVariables>;
 
+interface LogEventRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: LogEventVariables): MutationRef<LogEventData, LogEventVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: LogEventVariables): MutationRef<LogEventData, LogEventVariables>;
+  operationName: string;
+}
+export const logEventRef: LogEventRef;
+
+export function logEvent(vars: LogEventVariables): MutationPromise<LogEventData, LogEventVariables>;
+export function logEvent(dc: DataConnect, vars: LogEventVariables): MutationPromise<LogEventData, LogEventVariables>;
+
+interface AcceptPrivacyRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AcceptPrivacyVariables): MutationRef<AcceptPrivacyData, AcceptPrivacyVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AcceptPrivacyVariables): MutationRef<AcceptPrivacyData, AcceptPrivacyVariables>;
+  operationName: string;
+}
+export const acceptPrivacyRef: AcceptPrivacyRef;
+
+export function acceptPrivacy(vars: AcceptPrivacyVariables): MutationPromise<AcceptPrivacyData, AcceptPrivacyVariables>;
+export function acceptPrivacy(dc: DataConnect, vars: AcceptPrivacyVariables): MutationPromise<AcceptPrivacyData, AcceptPrivacyVariables>;
+
 interface MyMembershipsRef {
   /* Allow users to create refs without passing in DataConnect */
   (): QueryRef<MyMembershipsData, undefined>;
@@ -939,4 +1031,16 @@ export const listPayablesRef: ListPayablesRef;
 
 export function listPayables(vars: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
 export function listPayables(dc: DataConnect, vars: ListPayablesVariables, options?: ExecuteQueryOptions): QueryPromise<ListPayablesData, ListPayablesVariables>;
+
+interface ListAuditLogsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: ListAuditLogsVariables): QueryRef<ListAuditLogsData, ListAuditLogsVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: ListAuditLogsVariables): QueryRef<ListAuditLogsData, ListAuditLogsVariables>;
+  operationName: string;
+}
+export const listAuditLogsRef: ListAuditLogsRef;
+
+export function listAuditLogs(vars: ListAuditLogsVariables, options?: ExecuteQueryOptions): QueryPromise<ListAuditLogsData, ListAuditLogsVariables>;
+export function listAuditLogs(dc: DataConnect, vars: ListAuditLogsVariables, options?: ExecuteQueryOptions): QueryPromise<ListAuditLogsData, ListAuditLogsVariables>;
 

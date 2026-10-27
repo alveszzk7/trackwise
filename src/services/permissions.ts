@@ -37,14 +37,15 @@ export type Capability =
   | 'tracking.map' // mapa e rastreio da frota
   | 'tracking.share' // compartilhar a própria posição (modo motorista)
   | 'ai.assistant' // assistente IA
-  | 'team.manage'; // convidar, mudar cargo, desativar
+  | 'team.manage' // convidar, mudar cargo, desativar
+  | 'audit.view'; // registro de atividades (quem fez o quê)
 
 const CAPABILITIES: Record<Role, Capability[]> = {
   admin: [
     'fleet.view', 'fleet.edit', 'fleet.delete', 'trip.create',
     'finance.view', 'finance.edit', 'finance.delete',
     'analytics.profit', 'analytics.drivers', 'reports.finance', 'reports.fleet',
-    'tracking.map', 'tracking.share', 'ai.assistant', 'team.manage',
+    'tracking.map', 'tracking.share', 'ai.assistant', 'team.manage', 'audit.view',
   ],
   gestor: [
     'fleet.view', 'fleet.edit', 'fleet.delete', 'trip.create',

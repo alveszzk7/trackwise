@@ -26,7 +26,30 @@ type Member @table(key: ["company", "email"]) {
   name: String
   role: String! # admin | gestor | financeiro | operador
   active: Boolean!
+  # LGPD: versão da Política de Privacidade que a pessoa leu e aceitou (e quando).
+  privacyVersion: String
+  privacyAcceptedAt: Timestamp
   createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# ---------------------------------------------------------------------------
+# REGISTRO DE ATIVIDADES (auditoria). Gravado DENTRO das próprias operações do
+# servidor (mesma transação), com o e-mail tirado do token — o app não consegue
+# pular, falsificar o autor, editar nem apagar. Só o administrador lê.
+# ---------------------------------------------------------------------------
+type AuditLog @table(name: "audit_log") {
+  company: Company!
+  actorEmail: String!
+  actorUid: String @default(expr: "auth.uid")
+  action: String! # ex.: finance.add, member.upsert, session.login, app.error
+  target: String # resumo legível (placa, categoria, e-mail convidado…)
+  detail: String
+  amount: Float # valor (R$) ou km, quando a ação tem um
+  entityId: UUID # registro afetado, quando existe
+  source: String! # server (operação do banco) | app (evento do aplicativo)
+  platform: String
+  appVersion: String
+  at: Timestamp! @default(expr: "request.time")
 }
 
 # ---------------------------------------------------------------------------

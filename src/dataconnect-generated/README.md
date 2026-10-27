@@ -21,6 +21,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListMaintenancePlans*](#listmaintenanceplans)
   - [*ListMaintenanceOrders*](#listmaintenanceorders)
   - [*ListPayables*](#listpayables)
+  - [*ListAuditLogs*](#listauditlogs)
 - [**Mutations**](#mutations)
   - [*ClaimFoundingCompany*](#claimfoundingcompany)
   - [*UpsertMember*](#upsertmember)
@@ -41,6 +42,8 @@ This README will guide you through the process of using the generated JavaScript
   - [*UpdateVehicleOdometer*](#updatevehicleodometer)
   - [*UpdateVehiclePosition*](#updatevehicleposition)
   - [*IngestByDevice*](#ingestbydevice)
+  - [*LogEvent*](#logevent)
+  - [*AcceptPrivacy*](#acceptprivacy)
 
 # Accessing the connector
 A connector is a collection of Queries and Mutations. One SDK is generated for each connector - this SDK is generated for the connector `default`. You can find more information about connectors in the [Data Connect documentation](https://firebase.google.com/docs/data-connect#how-does).
@@ -128,6 +131,7 @@ export interface MyMembershipsData {
     role: string;
     active: boolean;
     name?: string | null;
+    privacyVersion?: string | null;
     company: {
       id: UUIDString;
       name: string;
@@ -1638,6 +1642,135 @@ executeQuery(ref).then((response) => {
 });
 ```
 
+## ListAuditLogs
+You can execute the `ListAuditLogs` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+listAuditLogs(vars: ListAuditLogsVariables, options?: ExecuteQueryOptions): QueryPromise<ListAuditLogsData, ListAuditLogsVariables>;
+
+interface ListAuditLogsRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: ListAuditLogsVariables): QueryRef<ListAuditLogsData, ListAuditLogsVariables>;
+}
+export const listAuditLogsRef: ListAuditLogsRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+listAuditLogs(dc: DataConnect, vars: ListAuditLogsVariables, options?: ExecuteQueryOptions): QueryPromise<ListAuditLogsData, ListAuditLogsVariables>;
+
+interface ListAuditLogsRef {
+  ...
+  (dc: DataConnect, vars: ListAuditLogsVariables): QueryRef<ListAuditLogsData, ListAuditLogsVariables>;
+}
+export const listAuditLogsRef: ListAuditLogsRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the listAuditLogsRef:
+```typescript
+const name = listAuditLogsRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `ListAuditLogs` query requires an argument of type `ListAuditLogsVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface ListAuditLogsVariables {
+  companyId: UUIDString;
+  limit?: number | null;
+  actorEmail?: string | null;
+  action?: string | null;
+}
+```
+### Return Type
+Recall that executing the `ListAuditLogs` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `ListAuditLogsData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface ListAuditLogsData {
+  auditLogs: ({
+    id: UUIDString;
+    at: TimestampString;
+    actorEmail: string;
+    action: string;
+    target?: string | null;
+    detail?: string | null;
+    amount?: number | null;
+    source: string;
+    platform?: string | null;
+    appVersion?: string | null;
+  } & AuditLog_Key)[];
+}
+```
+### Using `ListAuditLogs`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, listAuditLogs, ListAuditLogsVariables } from '@firebasegen/default-connector';
+
+// The `ListAuditLogs` query requires an argument of type `ListAuditLogsVariables`:
+const listAuditLogsVars: ListAuditLogsVariables = {
+  companyId: ..., 
+  limit: ..., // optional
+  actorEmail: ..., // optional
+  action: ..., // optional
+};
+
+// Call the `listAuditLogs()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await listAuditLogs(listAuditLogsVars);
+// Variables can be defined inline as well.
+const { data } = await listAuditLogs({ companyId: ..., limit: ..., actorEmail: ..., action: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await listAuditLogs(dataConnect, listAuditLogsVars);
+
+console.log(data.auditLogs);
+
+// Or, you can use the `Promise` API.
+listAuditLogs(listAuditLogsVars).then((response) => {
+  const data = response.data;
+  console.log(data.auditLogs);
+});
+```
+
+### Using `ListAuditLogs`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, listAuditLogsRef, ListAuditLogsVariables } from '@firebasegen/default-connector';
+
+// The `ListAuditLogs` query requires an argument of type `ListAuditLogsVariables`:
+const listAuditLogsVars: ListAuditLogsVariables = {
+  companyId: ..., 
+  limit: ..., // optional
+  actorEmail: ..., // optional
+  action: ..., // optional
+};
+
+// Call the `listAuditLogsRef()` function to get a reference to the query.
+const ref = listAuditLogsRef(listAuditLogsVars);
+// Variables can be defined inline as well.
+const ref = listAuditLogsRef({ companyId: ..., limit: ..., actorEmail: ..., action: ..., });
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = listAuditLogsRef(dataConnect, listAuditLogsVars);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.auditLogs);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.auditLogs);
+});
+```
+
 # Mutations
 
 There are two ways to execute a Data Connect Mutation using the generated Web SDK:
@@ -1702,6 +1835,7 @@ export interface ClaimFoundingCompanyData {
   maintenancePlan_updateMany: number;
   maintenanceOrder_updateMany: number;
   fuelEntry_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `ClaimFoundingCompany`'s action shortcut function
@@ -1731,6 +1865,7 @@ console.log(data.document_updateMany);
 console.log(data.maintenancePlan_updateMany);
 console.log(data.maintenanceOrder_updateMany);
 console.log(data.fuelEntry_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 claimFoundingCompany().then((response) => {
@@ -1747,6 +1882,7 @@ claimFoundingCompany().then((response) => {
   console.log(data.maintenancePlan_updateMany);
   console.log(data.maintenanceOrder_updateMany);
   console.log(data.fuelEntry_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -1780,6 +1916,7 @@ console.log(data.document_updateMany);
 console.log(data.maintenancePlan_updateMany);
 console.log(data.maintenanceOrder_updateMany);
 console.log(data.fuelEntry_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
@@ -1796,6 +1933,7 @@ executeMutation(ref).then((response) => {
   console.log(data.maintenancePlan_updateMany);
   console.log(data.maintenanceOrder_updateMany);
   console.log(data.fuelEntry_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -1847,6 +1985,7 @@ The `data` property is an object of type `UpsertMemberData`, which is defined in
 ```typescript
 export interface UpsertMemberData {
   member_upsert: Member_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `UpsertMember`'s action shortcut function
@@ -1875,11 +2014,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await upsertMember(dataConnect, upsertMemberVars);
 
 console.log(data.member_upsert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 upsertMember(upsertMemberVars).then((response) => {
   const data = response.data;
   console.log(data.member_upsert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -1912,11 +2053,13 @@ const ref = upsertMemberRef(dataConnect, upsertMemberVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.member_upsert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.member_upsert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -1969,6 +2112,7 @@ The `data` property is an object of type `AddFinanceEntryData`, which is defined
 ```typescript
 export interface AddFinanceEntryData {
   financeEntry_insert: FinanceEntry_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddFinanceEntry`'s action shortcut function
@@ -1998,11 +2142,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addFinanceEntry(dataConnect, addFinanceEntryVars);
 
 console.log(data.financeEntry_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addFinanceEntry(addFinanceEntryVars).then((response) => {
   const data = response.data;
   console.log(data.financeEntry_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2036,11 +2182,13 @@ const ref = addFinanceEntryRef(dataConnect, addFinanceEntryVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.financeEntry_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.financeEntry_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2095,6 +2243,7 @@ The `data` property is an object of type `AddPayableData`, which is defined in [
 ```typescript
 export interface AddPayableData {
   payable_insert: Payable_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddPayable`'s action shortcut function
@@ -2126,11 +2275,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addPayable(dataConnect, addPayableVars);
 
 console.log(data.payable_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addPayable(addPayableVars).then((response) => {
   const data = response.data;
   console.log(data.payable_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2166,11 +2317,13 @@ const ref = addPayableRef(dataConnect, addPayableVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.payable_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.payable_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2220,6 +2373,7 @@ The `data` property is an object of type `MarkPayablePaidData`, which is defined
 ```typescript
 export interface MarkPayablePaidData {
   payable_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `MarkPayablePaid`'s action shortcut function
@@ -2246,11 +2400,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await markPayablePaid(dataConnect, markPayablePaidVars);
 
 console.log(data.payable_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 markPayablePaid(markPayablePaidVars).then((response) => {
   const data = response.data;
   console.log(data.payable_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2281,11 +2437,13 @@ const ref = markPayablePaidRef(dataConnect, markPayablePaidVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.payable_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.payable_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2338,6 +2496,7 @@ The `data` property is an object of type `AddVehicleData`, which is defined in [
 ```typescript
 export interface AddVehicleData {
   vehicle_insert: Vehicle_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddVehicle`'s action shortcut function
@@ -2367,11 +2526,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addVehicle(dataConnect, addVehicleVars);
 
 console.log(data.vehicle_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addVehicle(addVehicleVars).then((response) => {
   const data = response.data;
   console.log(data.vehicle_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2405,11 +2566,13 @@ const ref = addVehicleRef(dataConnect, addVehicleVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.vehicle_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.vehicle_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2461,6 +2624,7 @@ The `data` property is an object of type `AddDriverData`, which is defined in [d
 ```typescript
 export interface AddDriverData {
   driver_insert: Driver_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddDriver`'s action shortcut function
@@ -2489,11 +2653,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addDriver(dataConnect, addDriverVars);
 
 console.log(data.driver_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addDriver(addDriverVars).then((response) => {
   const data = response.data;
   console.log(data.driver_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2526,11 +2692,13 @@ const ref = addDriverRef(dataConnect, addDriverVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.driver_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.driver_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2582,6 +2750,7 @@ The `data` property is an object of type `AddTelemetryAlertData`, which is defin
 ```typescript
 export interface AddTelemetryAlertData {
   telemetryAlert_insert: TelemetryAlert_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddTelemetryAlert`'s action shortcut function
@@ -2610,11 +2779,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addTelemetryAlert(dataConnect, addTelemetryAlertVars);
 
 console.log(data.telemetryAlert_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addTelemetryAlert(addTelemetryAlertVars).then((response) => {
   const data = response.data;
   console.log(data.telemetryAlert_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2647,11 +2818,13 @@ const ref = addTelemetryAlertRef(dataConnect, addTelemetryAlertVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.telemetryAlert_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.telemetryAlert_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2706,6 +2879,7 @@ The `data` property is an object of type `AddDocumentData`, which is defined in 
 ```typescript
 export interface AddDocumentData {
   document_insert: Document_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddDocument`'s action shortcut function
@@ -2737,11 +2911,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addDocument(dataConnect, addDocumentVars);
 
 console.log(data.document_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addDocument(addDocumentVars).then((response) => {
   const data = response.data;
   console.log(data.document_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2777,11 +2953,13 @@ const ref = addDocumentRef(dataConnect, addDocumentVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.document_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.document_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2830,6 +3008,7 @@ The `data` property is an object of type `DeleteDocumentData`, which is defined 
 ```typescript
 export interface DeleteDocumentData {
   document_deleteMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `DeleteDocument`'s action shortcut function
@@ -2855,11 +3034,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await deleteDocument(dataConnect, deleteDocumentVars);
 
 console.log(data.document_deleteMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 deleteDocument(deleteDocumentVars).then((response) => {
   const data = response.data;
   console.log(data.document_deleteMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2889,11 +3070,13 @@ const ref = deleteDocumentRef(dataConnect, deleteDocumentVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.document_deleteMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.document_deleteMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -2946,6 +3129,7 @@ The `data` property is an object of type `AddMaintenancePlanData`, which is defi
 ```typescript
 export interface AddMaintenancePlanData {
   maintenancePlan_insert: MaintenancePlan_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddMaintenancePlan`'s action shortcut function
@@ -2975,11 +3159,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addMaintenancePlan(dataConnect, addMaintenancePlanVars);
 
 console.log(data.maintenancePlan_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addMaintenancePlan(addMaintenancePlanVars).then((response) => {
   const data = response.data;
   console.log(data.maintenancePlan_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3013,11 +3199,13 @@ const ref = addMaintenancePlanRef(dataConnect, addMaintenancePlanVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.maintenancePlan_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.maintenancePlan_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3072,6 +3260,7 @@ The `data` property is an object of type `AddMaintenanceOrderData`, which is def
 ```typescript
 export interface AddMaintenanceOrderData {
   maintenanceOrder_insert: MaintenanceOrder_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddMaintenanceOrder`'s action shortcut function
@@ -3103,11 +3292,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addMaintenanceOrder(dataConnect, addMaintenanceOrderVars);
 
 console.log(data.maintenanceOrder_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addMaintenanceOrder(addMaintenanceOrderVars).then((response) => {
   const data = response.data;
   console.log(data.maintenanceOrder_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3143,11 +3334,13 @@ const ref = addMaintenanceOrderRef(dataConnect, addMaintenanceOrderVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.maintenanceOrder_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.maintenanceOrder_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3196,6 +3389,7 @@ The `data` property is an object of type `DeleteMaintenancePlanData`, which is d
 ```typescript
 export interface DeleteMaintenancePlanData {
   maintenancePlan_deleteMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `DeleteMaintenancePlan`'s action shortcut function
@@ -3221,11 +3415,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await deleteMaintenancePlan(dataConnect, deleteMaintenancePlanVars);
 
 console.log(data.maintenancePlan_deleteMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 deleteMaintenancePlan(deleteMaintenancePlanVars).then((response) => {
   const data = response.data;
   console.log(data.maintenancePlan_deleteMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3255,11 +3451,13 @@ const ref = deleteMaintenancePlanRef(dataConnect, deleteMaintenancePlanVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.maintenancePlan_deleteMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.maintenancePlan_deleteMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3309,6 +3507,7 @@ The `data` property is an object of type `SetVehicleDeviceData`, which is define
 ```typescript
 export interface SetVehicleDeviceData {
   vehicle_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `SetVehicleDevice`'s action shortcut function
@@ -3335,11 +3534,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await setVehicleDevice(dataConnect, setVehicleDeviceVars);
 
 console.log(data.vehicle_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 setVehicleDevice(setVehicleDeviceVars).then((response) => {
   const data = response.data;
   console.log(data.vehicle_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3370,11 +3571,13 @@ const ref = setVehicleDeviceRef(dataConnect, setVehicleDeviceVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.vehicle_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.vehicle_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3435,6 +3638,7 @@ The `data` property is an object of type `AddTripData`, which is defined in [dat
 ```typescript
 export interface AddTripData {
   trip_insert: Trip_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddTrip`'s action shortcut function
@@ -3472,11 +3676,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addTrip(dataConnect, addTripVars);
 
 console.log(data.trip_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addTrip(addTripVars).then((response) => {
   const data = response.data;
   console.log(data.trip_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3518,11 +3724,13 @@ const ref = addTripRef(dataConnect, addTripVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.trip_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.trip_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3578,6 +3786,7 @@ The `data` property is an object of type `AddFuelEntryData`, which is defined in
 ```typescript
 export interface AddFuelEntryData {
   fuelEntry_insert: FuelEntry_Key;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `AddFuelEntry`'s action shortcut function
@@ -3610,11 +3819,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await addFuelEntry(dataConnect, addFuelEntryVars);
 
 console.log(data.fuelEntry_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 addFuelEntry(addFuelEntryVars).then((response) => {
   const data = response.data;
   console.log(data.fuelEntry_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3651,11 +3862,13 @@ const ref = addFuelEntryRef(dataConnect, addFuelEntryVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.fuelEntry_insert);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.fuelEntry_insert);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3705,6 +3918,7 @@ The `data` property is an object of type `UpdateVehicleOdometerData`, which is d
 ```typescript
 export interface UpdateVehicleOdometerData {
   vehicle_updateMany: number;
+  auditLog_insert: AuditLog_Key;
 }
 ```
 ### Using `UpdateVehicleOdometer`'s action shortcut function
@@ -3731,11 +3945,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await updateVehicleOdometer(dataConnect, updateVehicleOdometerVars);
 
 console.log(data.vehicle_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 updateVehicleOdometer(updateVehicleOdometerVars).then((response) => {
   const data = response.data;
   console.log(data.vehicle_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -3766,11 +3982,13 @@ const ref = updateVehicleOdometerRef(dataConnect, updateVehicleOdometerVars);
 const { data } = await executeMutation(ref);
 
 console.log(data.vehicle_updateMany);
+console.log(data.auditLog_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.vehicle_updateMany);
+  console.log(data.auditLog_insert);
 });
 ```
 
@@ -4016,6 +4234,247 @@ console.log(data.vehicle_updateMany);
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.vehicle_updateMany);
+});
+```
+
+## LogEvent
+You can execute the `LogEvent` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+logEvent(vars: LogEventVariables): MutationPromise<LogEventData, LogEventVariables>;
+
+interface LogEventRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: LogEventVariables): MutationRef<LogEventData, LogEventVariables>;
+}
+export const logEventRef: LogEventRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+logEvent(dc: DataConnect, vars: LogEventVariables): MutationPromise<LogEventData, LogEventVariables>;
+
+interface LogEventRef {
+  ...
+  (dc: DataConnect, vars: LogEventVariables): MutationRef<LogEventData, LogEventVariables>;
+}
+export const logEventRef: LogEventRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the logEventRef:
+```typescript
+const name = logEventRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `LogEvent` mutation requires an argument of type `LogEventVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface LogEventVariables {
+  companyId: UUIDString;
+  action: string;
+  target: string;
+  detail: string;
+  platform: string;
+  appVersion: string;
+}
+```
+### Return Type
+Recall that executing the `LogEvent` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `LogEventData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface LogEventData {
+  auditLog_insert: AuditLog_Key;
+}
+```
+### Using `LogEvent`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, logEvent, LogEventVariables } from '@firebasegen/default-connector';
+
+// The `LogEvent` mutation requires an argument of type `LogEventVariables`:
+const logEventVars: LogEventVariables = {
+  companyId: ..., 
+  action: ..., 
+  target: ..., 
+  detail: ..., 
+  platform: ..., 
+  appVersion: ..., 
+};
+
+// Call the `logEvent()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await logEvent(logEventVars);
+// Variables can be defined inline as well.
+const { data } = await logEvent({ companyId: ..., action: ..., target: ..., detail: ..., platform: ..., appVersion: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await logEvent(dataConnect, logEventVars);
+
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+logEvent(logEventVars).then((response) => {
+  const data = response.data;
+  console.log(data.auditLog_insert);
+});
+```
+
+### Using `LogEvent`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, logEventRef, LogEventVariables } from '@firebasegen/default-connector';
+
+// The `LogEvent` mutation requires an argument of type `LogEventVariables`:
+const logEventVars: LogEventVariables = {
+  companyId: ..., 
+  action: ..., 
+  target: ..., 
+  detail: ..., 
+  platform: ..., 
+  appVersion: ..., 
+};
+
+// Call the `logEventRef()` function to get a reference to the mutation.
+const ref = logEventRef(logEventVars);
+// Variables can be defined inline as well.
+const ref = logEventRef({ companyId: ..., action: ..., target: ..., detail: ..., platform: ..., appVersion: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = logEventRef(dataConnect, logEventVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.auditLog_insert);
+});
+```
+
+## AcceptPrivacy
+You can execute the `AcceptPrivacy` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+acceptPrivacy(vars: AcceptPrivacyVariables): MutationPromise<AcceptPrivacyData, AcceptPrivacyVariables>;
+
+interface AcceptPrivacyRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AcceptPrivacyVariables): MutationRef<AcceptPrivacyData, AcceptPrivacyVariables>;
+}
+export const acceptPrivacyRef: AcceptPrivacyRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+acceptPrivacy(dc: DataConnect, vars: AcceptPrivacyVariables): MutationPromise<AcceptPrivacyData, AcceptPrivacyVariables>;
+
+interface AcceptPrivacyRef {
+  ...
+  (dc: DataConnect, vars: AcceptPrivacyVariables): MutationRef<AcceptPrivacyData, AcceptPrivacyVariables>;
+}
+export const acceptPrivacyRef: AcceptPrivacyRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the acceptPrivacyRef:
+```typescript
+const name = acceptPrivacyRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `AcceptPrivacy` mutation requires an argument of type `AcceptPrivacyVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface AcceptPrivacyVariables {
+  companyId: UUIDString;
+  version: string;
+}
+```
+### Return Type
+Recall that executing the `AcceptPrivacy` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `AcceptPrivacyData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface AcceptPrivacyData {
+  member_update?: Member_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+```
+### Using `AcceptPrivacy`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, acceptPrivacy, AcceptPrivacyVariables } from '@firebasegen/default-connector';
+
+// The `AcceptPrivacy` mutation requires an argument of type `AcceptPrivacyVariables`:
+const acceptPrivacyVars: AcceptPrivacyVariables = {
+  companyId: ..., 
+  version: ..., 
+};
+
+// Call the `acceptPrivacy()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await acceptPrivacy(acceptPrivacyVars);
+// Variables can be defined inline as well.
+const { data } = await acceptPrivacy({ companyId: ..., version: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await acceptPrivacy(dataConnect, acceptPrivacyVars);
+
+console.log(data.member_update);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+acceptPrivacy(acceptPrivacyVars).then((response) => {
+  const data = response.data;
+  console.log(data.member_update);
+  console.log(data.auditLog_insert);
+});
+```
+
+### Using `AcceptPrivacy`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, acceptPrivacyRef, AcceptPrivacyVariables } from '@firebasegen/default-connector';
+
+// The `AcceptPrivacy` mutation requires an argument of type `AcceptPrivacyVariables`:
+const acceptPrivacyVars: AcceptPrivacyVariables = {
+  companyId: ..., 
+  version: ..., 
+};
+
+// Call the `acceptPrivacyRef()` function to get a reference to the mutation.
+const ref = acceptPrivacyRef(acceptPrivacyVars);
+// Variables can be defined inline as well.
+const ref = acceptPrivacyRef({ companyId: ..., version: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = acceptPrivacyRef(dataConnect, acceptPrivacyVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.member_update);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.member_update);
+  console.log(data.auditLog_insert);
 });
 ```
 

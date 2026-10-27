@@ -41,6 +41,7 @@ describe('canDo — matriz de permissões aprovada', () => {
     ['tracking.map', true, true, false, false],
     ['tracking.share', true, true, false, true],
     ['ai.assistant', true, true, true, true],
+    ['audit.view', true, false, false, false],
     ['team.manage', true, false, false, false],
   ];
   const ROLES: Role[] = ['admin', 'gestor', 'financeiro', 'operador'];

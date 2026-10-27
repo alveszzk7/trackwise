@@ -13,7 +13,9 @@ import {
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { firebaseAuth } from '@/services/firebase';
-import { dbClaimFoundingCompany, dbMyMemberships, setDbCompany } from '@/services/db';
+import { dbAcceptPrivacy, dbClaimFoundingCompany, dbMyMemberships, setDbCompany } from '@/services/db';
+import { logEvent, setAuditCompany } from '@/services/audit';
+import { PRIVACY_VERSION } from '@/legal/privacy';
 import {
   canAccess, canDo, isRole, sessionExpired, ROLE_SECTIONS,
   type Capability, type Role, type Section,
@@ -36,6 +38,8 @@ export type User = {
   avatarUri?: string;
   companyId: string;
   companyName: string;
+  /** Versão da Política de Privacidade aceita (LGPD). Diferente da atual = pede aceite. */
+  privacyVersion?: string | null;
 };
 
 type RoleConfig = {
@@ -122,6 +126,10 @@ type AuthValue = {
   /** Primeiro acesso: cria a conta com a senha escolhida e manda o link de confirmação. */
   createPassword: (email: string, password: string) => Promise<CreatePasswordResult>;
   setAvatar: (uri: string | null) => Promise<void>;
+  /** true quando a pessoa ainda precisa aceitar a versão atual da política. */
+  needsPrivacy: boolean;
+  /** Registra no servidor o aceite da versão atual da Política de Privacidade. */
+  acceptPrivacy: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -146,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const persist = useCallback(async (u: User | null) => {
     setDbCompany(u?.companyId ?? null);
+    setAuditCompany(u?.companyId ?? null);
     setUser(u);
     if (u) {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u));
@@ -156,6 +165,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const endSession = useCallback(async (reason: string | null) => {
+    // Registra antes de sair (depois do signOut não há mais token). No máximo 3 s.
+    if (userRef.current) {
+      const ev = reason?.includes('expirou') ? 'session.expired' : 'session.logout';
+      await Promise.race([logEvent(ev, '', reason ?? ''), new Promise((r) => setTimeout(r, 3000))]);
+    }
     try {
       if (firebaseAuth) await firebaseSignOut(firebaseAuth);
     } catch {
@@ -196,6 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         avatarUri: userRef.current?.avatarUri ?? fu.photoURL ?? undefined,
         companyId: m.company.id,
         companyName: m.company.name,
+        privacyVersion: m.privacyVersion ?? null,
       },
     };
   }, []);
@@ -209,6 +224,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setNotice(null);
       await persist(u);
+      logEvent('session.login', fu.providerData[0]?.providerId === 'google.com' ? 'Google' : 'e-mail e senha');
       return 'ok';
     } catch {
       try { if (firebaseAuth) await firebaseSignOut(firebaseAuth); } catch { /* ignore */ }
@@ -235,6 +251,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setDbCompany(saved.companyId);
+        setAuditCompany(saved.companyId);
         if (alive) { setUser(saved); setReady(true); } // abre já; a conferência abaixo roda em seguida
 
         const fu = await waitForFirebaseUser();
@@ -332,6 +349,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
       setAvatar: async (uri) => { if (user) await persist({ ...user, avatarUri: uri ?? undefined }); },
+      needsPrivacy: !!user && user.privacyVersion !== PRIVACY_VERSION,
+      acceptPrivacy: async () => {
+        if (!user) return;
+        await dbAcceptPrivacy(PRIVACY_VERSION);
+        await persist({ ...user, privacyVersion: PRIVACY_VERSION });
+      },
       // Encerra TAMBÉM a sessão do Firebase.
       signOut: async () => endSession(null),
     }),

@@ -19,8 +19,11 @@ import { useOTAUpdates } from '@/hooks/useOTAUpdates';
 import { usePush } from '@/hooks/usePush';
 import { useDueRemindersBootstrap } from '@/hooks/useDueReminders';
 import { useDocRemindersBootstrap } from '@/hooks/useDocReminders';
+import { installGlobalErrorLogging } from '@/services/audit';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Erros inesperados vão para o registro de atividades (o admin vê em Perfil → Atividades).
+installGlobalErrorLogging();
 
 function RootNavigator() {
   const { c, isDark } = useTheme();
@@ -55,6 +58,8 @@ function RootNavigator() {
         <Stack.Screen name="rentabilidade" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="importar-cte" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="assistente" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="privacidade" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="atividades" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <OfflineBanner />
     </>

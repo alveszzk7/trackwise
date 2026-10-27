@@ -14,6 +14,7 @@ query MyMemberships @auth(level: USER_EMAIL_VERIFIED) {
     role
     active
     name
+    privacyVersion
     company { id name }
   }
 }
@@ -226,5 +227,30 @@ query ListPayables($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIF
     dueDate
     paidAt
     vehicle { plate }
+  }
+}
+
+# Registro de atividades (só admin). Filtros opcionais por ação e por pessoa.
+query ListAuditLogs($companyId: UUID!, $limit: Int, $actorEmail: String, $action: String) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+    role @check(expr: "this == 'admin'", message: "Só o administrador vê o registro de atividades")
+  }
+  auditLogs(
+    where: { companyId: { eq: $companyId }, actorEmail: { eq: $actorEmail }, action: { eq: $action } }
+    orderBy: { at: DESC }
+    limit: $limit
+  ) {
+    id
+    at
+    actorEmail
+    action
+    target
+    detail
+    amount
+    source
+    platform
+    appVersion
   }
 }

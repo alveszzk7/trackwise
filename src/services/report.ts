@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { financeKpis, financeCategories, financeTransactions, financeExpenseTotal } from '@/data/finance';
 import { operational, maintenance } from '@/data/mock';
 import { drivers, ratingOf, ratingLabel, fleetScore } from '@/data/drivers';
+import { logEvent } from './audit';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const nf = (v: number) => v.toLocaleString('pt-BR');
@@ -39,6 +40,7 @@ export const REPORT_CSS = `
 /** Gera o PDF a partir do HTML e abre o compartilhamento nativo. */
 export async function shareHtml(html: string, dialogTitle: string): Promise<void> {
   const { uri } = await Print.printToFileAsync({ html });
+  logEvent('report.export', dialogTitle);
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle, UTI: 'com.adobe.pdf' });
   }

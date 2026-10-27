@@ -1,5 +1,5 @@
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { TruckIcon } from '@/components/TruckIcon';
 
 export default function TabsLayout() {
   const { c } = useTheme();
-  const { config } = useAuth();
+  const { config, needsPrivacy } = useAuth();
   const insets = useSafeAreaInsets();
   const tabs = config?.tabs ?? [];
 
@@ -18,6 +18,9 @@ export default function TabsLayout() {
   const has = (k: string) => tabs.includes(k as never);
 
   const hidden = { href: null as null };
+
+  // LGPD: primeiro acesso (ou política nova) passa pela Política de Privacidade.
+  if (needsPrivacy) return <Redirect href="/privacidade" />;
 
   return (
     <Tabs

@@ -20,7 +20,7 @@ const RBAC: { role: Role; icon: any; desc: string }[] = [
 
 export default function Perfil() {
   const { c, isDark, toggle } = useTheme();
-  const { user, signOut, setAvatar } = useAuth();
+  const { user, signOut, setAvatar, canDo } = useAuth();
   const router = useRouter();
   const [photoSheet, setPhotoSheet] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -147,6 +147,28 @@ export default function Perfil() {
           </View>
           {checking ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="chevron-forward" size={16} color={c.muted2} />}
         </Pressable>
+      </Card>
+
+      <SectionHeader title="Privacidade e segurança" />
+      <Card style={{ marginHorizontal: spacing.lg }}>
+        <Pressable style={styles.row} onPress={() => router.push('/privacidade')} accessibilityRole="button">
+          <View style={[styles.rIcon, { backgroundColor: c.primarySoft }]}><Ionicons name="shield-checkmark-outline" size={17} color={c.primary} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Política de Privacidade (LGPD)</Text>
+            <Text style={{ fontSize: 11, color: c.muted }}>Seus dados e seus direitos</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={c.muted2} />
+        </Pressable>
+        {canDo('audit.view') ? (
+          <Pressable style={[styles.row, { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push('/atividades')} accessibilityRole="button">
+            <View style={[styles.rIcon, { backgroundColor: c.surface2 }]}><Ionicons name="list-outline" size={17} color={c.text} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Registro de atividades</Text>
+              <Text style={{ fontSize: 11, color: c.muted }}>Quem fez o quê, e quando</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={c.muted2} />
+          </Pressable>
+        ) : null}
       </Card>
 
       <Pressable style={[styles.logout, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doLogout}>
