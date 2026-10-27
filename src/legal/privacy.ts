@@ -7,13 +7,13 @@
  * Dados do controlador: preencha com os dados da empresa cliente que contrata o
  * app (é ela a controladora dos dados dos funcionários e motoristas).
  */
-export const PRIVACY_VERSION = '2026-10-27';
+export const PRIVACY_VERSION = '2026-10-27.2';
 export const PRIVACY_UPDATED_AT = '27 de outubro de 2026';
 
 export const CONTROLLER = {
-  name: 'Trackwise',
+  name: 'Elevon Tech',
   /** CNPJ da empresa controladora. Vazio = não mostra. */
-  cnpj: '',
+  cnpj: '69.597.109/0001-54',
   /** Canal do Encarregado de Dados (DPO) — LGPD art. 41. */
   dpoName: 'Kaue Alves',
   dpoEmail: 'kauealves584@gmail.com',
