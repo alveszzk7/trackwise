@@ -6,8 +6,8 @@ import { useTheme, font, spacing } from '@/theme/ThemeContext';
 import { Card, SectionHeader, ScreenHeader, EmptyState } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { useAuth } from '@/context/AuthContext';
-import { dbEnabled, dbListTrips, type DbTrip } from '@/services/db';
-import { rankDrivers, type DriverEvaluation, type Grade } from '@/services/driverScore';
+import { dbEnabled, dbListTrips, dbListDocuments, type DbTrip, type DbDocument } from '@/services/db';
+import { rankDrivers, PILLAR_LABEL, type DriverEvaluation, type Grade, type Pillar, type DriverDocStatus } from '@/services/driverScore';
 import { aiEnabled } from '@/services/aiConfig';
 import { generateDriverInsight, type DriverInsight } from '@/services/ai';
 
@@ -18,6 +18,25 @@ const GRADE: Record<Grade, { label: string; tone: 'good' | 'warn' | 'bad' }> = {
   critico: { label: 'Crítico', tone: 'bad' },
 };
 
+const PILLARS: Pillar[] = ['seguranca', 'conformidade', 'eficiencia', 'resultado'];
+
+/** Situação dos documentos por motorista: vencidos e a vencer (≤30 dias). */
+function docStatusByDriver(docs: DbDocument[]): Record<string, DriverDocStatus> {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const soon = new Date(today); soon.setDate(soon.getDate() + 30);
+  const out: Record<string, DriverDocStatus> = {};
+  for (const doc of docs) {
+    const name = doc.driver?.name?.trim();
+    if (!name || !doc.dueDate) continue;
+    const due = new Date(doc.dueDate);
+    const s = (out[name] ??= { expired: 0, dueSoon: 0, total: 0 });
+    s.total += 1;
+    if (due < today) s.expired += 1;
+    else if (due <= soon) s.dueSoon += 1;
+  }
+  return out;
+}
+
 export default function Avaliacao() {
   const { c } = useTheme();
   const router = useRouter();
@@ -25,6 +44,7 @@ export default function Avaliacao() {
   const allowed = canDo('analytics.drivers');
 
   const [trips, setTrips] = useState<DbTrip[] | null>(null);
+  const [documents, setDocuments] = useState<DbDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [insights, setInsights] = useState<Record<string, DriverInsight | 'loading' | 'error'>>({});
@@ -45,6 +65,12 @@ export default function Avaliacao() {
       setTrips(await dbListTrips(200));
     } catch {
       setTrips([]);
+    }
+    // Documentos entram na nota (conformidade); falha aqui não derruba a tela.
+    try {
+      setDocuments(await dbListDocuments());
+    } catch {
+      setDocuments([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -66,8 +92,10 @@ export default function Avaliacao() {
         otherCost: t.otherCost,
         fuelEntries_on_trip: t.fuelEntries_on_trip,
       })),
+      undefined, // telemetria entra quando o rastreador estiver enviando
+      docStatusByDriver(documents),
     );
-  }, [trips]);
+  }, [trips, documents]);
 
   const tone = (t: 'good' | 'warn' | 'bad') => (t === 'good' ? c.good : t === 'warn' ? '#C9860C' : c.bad);
   const toneSoft = (t: 'good' | 'warn' | 'bad') => (t === 'good' ? c.goodSoft : t === 'warn' ? c.amberSoft : c.badSoft);
@@ -107,14 +135,18 @@ export default function Avaliacao() {
             <Card style={{ marginHorizontal: spacing.lg, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
               <Ionicons name="information-circle" size={18} color={c.primary} style={{ marginTop: 1 }} />
               <Text style={{ flex: 1, fontSize: 11.5, color: c.muted, lineHeight: 17 }}>
-                A nota vem de regras (economia de diesel, eficiência de rota e margem dos fretes) — não de
-                opinião. O fator de condução (velocidade, freadas) entra quando o rastreador estiver enviando dados.
+                A nota vem de regras (segurança, conformidade, eficiência e resultado), não de opinião. Cada regra
+                só pesa quando tem dado — quem não tem rastreador não é punido por isso. A nota vale a partir de 5 viagens.
               </Text>
             </Card>
 
             <SectionHeader title="Ranking" />
             {ranking.map((d, i) => {
               const g = GRADE[d.grade];
+              const prov = d.provisional;
+              const scoreColor = prov ? c.muted2 : tone(g.tone);
+              const avail = d.factors.filter((f) => f.available);
+              const pending = d.factors.filter((f) => !f.available);
               return (
                 <Card key={d.driver} style={{ marginHorizontal: spacing.lg, marginBottom: 12, padding: 14 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -123,32 +155,59 @@ export default function Avaliacao() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: c.text }}>{d.driver}</Text>
-                      <Text style={{ fontSize: 11.5, color: c.muted }}>{d.trips} viagens · {Math.round(d.km)} km</Text>
+                      <Text style={{ fontSize: 11.5, color: c.muted }}>
+                        {d.trips} viagens · {Math.round(d.km)} km{prov ? ' · nota firma após 5 viagens' : ''}
+                      </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontFamily: font.display, fontSize: 26, color: tone(g.tone) }}>{d.score}</Text>
-                      <View style={{ backgroundColor: toneSoft(g.tone), paddingHorizontal: 9, paddingVertical: 3, borderRadius: 20 }}>
-                        <Text style={{ color: tone(g.tone), fontFamily: font.bodyBold, fontSize: 10.5 }}>{g.label}</Text>
-                      </View>
+                      <Text style={{ fontFamily: font.display, fontSize: 26, color: scoreColor }}>{d.score}</Text>
+                      {prov ? (
+                        <View style={{ backgroundColor: c.surface2, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 20 }}>
+                          <Text style={{ color: c.muted, fontFamily: font.bodyBold, fontSize: 10.5 }}>Em formação</Text>
+                        </View>
+                      ) : (
+                        <View style={{ backgroundColor: toneSoft(g.tone), paddingHorizontal: 9, paddingVertical: 3, borderRadius: 20 }}>
+                          <Text style={{ color: tone(g.tone), fontFamily: font.bodyBold, fontSize: 10.5 }}>{g.label}</Text>
+                        </View>
+                      )}
                     </View>
                   </View>
 
-                  {/* Fatores */}
-                  <View style={{ marginTop: 12, gap: 9 }}>
-                    {d.factors.map((f) => (
-                      <View key={f.key}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                          <Text style={{ fontSize: 12, color: f.available ? c.text : c.muted2, fontFamily: font.bodyBold }}>{f.label}</Text>
-                          <Text style={{ fontSize: 11, color: c.muted }}>{f.detail}</Text>
-                        </View>
-                        <View style={{ height: 6, borderRadius: 3, backgroundColor: c.surface2, overflow: 'hidden' }}>
-                          {f.available ? (
-                            <View style={{ width: `${Math.max(3, f.score)}%`, height: '100%', backgroundColor: barColor(f.score, c) }} />
-                          ) : null}
+                  {/* Fatores com dado, agrupados por pilar */}
+                  {PILLARS.map((p) => {
+                    const fs = avail.filter((f) => f.pillar === p);
+                    if (!fs.length) return null;
+                    return (
+                      <View key={p} style={{ marginTop: 12 }}>
+                        <Text style={{ fontSize: 10.5, color: c.muted2, fontFamily: font.bodyBold, letterSpacing: 0.4, marginBottom: 7, textTransform: 'uppercase' }}>
+                          {PILLAR_LABEL[p]}
+                        </Text>
+                        <View style={{ gap: 9 }}>
+                          {fs.map((f) => (
+                            <View key={f.key}>
+                              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                <Text style={{ fontSize: 12, color: c.text, fontFamily: font.bodyBold }}>{f.label}</Text>
+                                <Text style={{ fontSize: 11, color: c.muted }}>{f.detail}</Text>
+                              </View>
+                              <View style={{ height: 6, borderRadius: 3, backgroundColor: c.surface2, overflow: 'hidden' }}>
+                                <View style={{ width: `${Math.max(3, f.score)}%`, height: '100%', backgroundColor: barColor(f.score, c) }} />
+                              </View>
+                            </View>
+                          ))}
                         </View>
                       </View>
-                    ))}
-                  </View>
+                    );
+                  })}
+
+                  {/* Regras ainda sem dado (rastreador/cadastro) — resumo discreto */}
+                  {pending.length > 0 && (
+                    <View style={{ marginTop: 12, flexDirection: 'row', gap: 7, alignItems: 'flex-start' }}>
+                      <Ionicons name="hourglass-outline" size={13} color={c.muted2} style={{ marginTop: 1 }} />
+                      <Text style={{ flex: 1, fontSize: 11, color: c.muted2, lineHeight: 16 }}>
+                        Aguardando dados: {pending.map((f) => f.label).join(' · ')}
+                      </Text>
+                    </View>
+                  )}
 
                   {/* Destaques */}
                   {d.flags.length > 0 && (
