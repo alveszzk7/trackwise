@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { dbEnabled, dbListDrivers } from '@/services/db';
+import { autoLinkAll } from '@/services/driverLink';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +28,21 @@ export default function Usuarios() {
     [members, q],
   );
 
+  // Vínculo login ↔ cadastro de motorista (a viagem do motorista só entra na nota com ele).
+  const [linked, setLinked] = useState<Set<string> | null>(null);
+  const [linking, setLinking] = useState(false);
+  const loadLinks = useCallback(() => {
+    if (!dbEnabled) return;
+    dbListDrivers()
+      .then((ds) => setLinked(new Set(ds.map((d) => (d.email ?? '').toLowerCase()).filter(Boolean))))
+      .catch(() => setLinked(null));
+  }, []);
+  useEffect(() => { loadLinks(); }, [loadLinks, members]);
+  const unlinked = useMemo(
+    () => (linked ? members.filter((m) => m.role === 'operador' && m.status !== 'inativo' && !linked.has(m.email.toLowerCase())) : []),
+    [members, linked],
+  );
+
   // Acesso restrito ao Administrador (defesa em profundidade) — após os hooks.
   if (user?.role !== 'admin') {
     return (
@@ -40,8 +57,22 @@ export default function Usuarios() {
 
   const openNew = () => { setEditing(null); setSheetOpen(true); };
   const openEdit = (m: TeamMember) => { setEditing(m); setSheetOpen(true); };
-  const closeSheet = (msg?: string) => { setSheetOpen(false); setEditing(null); if (msg) flash(msg); };
-  const flash = (msg: string) => { setToastMsg(msg); setTimeout(() => setToastMsg(null), 2200); };
+  const closeSheet = (msg?: string) => { setSheetOpen(false); setEditing(null); if (msg) { flash(msg); loadLinks(); } };
+  const flash = (msg: string) => { setToastMsg(msg); setTimeout(() => setToastMsg(null), 2600); };
+
+  const linkAll = async () => {
+    setLinking(true);
+    try {
+      const r = await autoLinkAll(unlinked.map((m) => ({ name: m.name, email: m.email })));
+      const parts = [r.linked && `${r.linked} ligado(s) ao cadastro existente`, r.created && `${r.created} cadastro(s) criado(s)`].filter(Boolean);
+      flash(r.failed ? `${r.failed} não deu certo — tente de novo` : parts.length ? `${parts.join(' · ')} ✓` : 'Tudo vinculado ✓');
+    } catch {
+      flash('Sem conexão. Tente de novo.');
+    } finally {
+      setLinking(false);
+      loadLinks();
+    }
+  };
 
   const statusStyle = (s: MemberStatus) =>
     s === 'ativo' ? { fg: c.good, bg: c.goodSoft } : s === 'convidado' ? { fg: '#C9860C', bg: c.amberSoft } : { fg: c.muted, bg: c.surface2 };
@@ -78,6 +109,25 @@ export default function Usuarios() {
             </View>
           ))}
         </View>
+
+        {/* Motoristas sem vínculo com o cadastro: as viagens deles não entram na nota */}
+        {unlinked.length > 0 ? (
+          <View style={[styles.linkCard, { backgroundColor: c.amberSoft, borderColor: c.amber + '55' }]}>
+            <Ionicons name="link-outline" size={20} color="#9a6a00" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#7a5400', fontFamily: font.bodyBold, fontSize: 13 }}>
+                {unlinked.length} motorista{unlinked.length > 1 ? 's' : ''} sem vínculo
+              </Text>
+              <Text style={{ color: '#9a6a00', fontSize: 11.5, lineHeight: 16, marginTop: 2 }}>
+                Sem isso, as viagens que {unlinked.length > 1 ? 'eles lançam' : 'ele lança'} não entram na nota de avaliação. Liga pelo nome ou cria o cadastro.
+              </Text>
+            </View>
+            <Pressable onPress={linkAll} disabled={linking} accessibilityRole="button" accessibilityLabel="Vincular motoristas automaticamente"
+              style={[styles.linkBtn, { backgroundColor: '#9a6a00' }, linking && { opacity: 0.6 }]}>
+              <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12 }}>{linking ? 'Vinculando…' : 'Vincular'}</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {/* Busca */}
         <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.line }]}>
@@ -120,6 +170,13 @@ export default function Usuarios() {
                         <Text style={{ fontSize: 11, color: c.muted }} numberOfLines={1}>
                           {m.email}{m.vehicle ? ` · ${m.vehicle}` : ''}
                         </Text>
+                        {r === 'operador' && linked ? (
+                          linked.has(m.email.toLowerCase()) ? (
+                            <Text style={{ fontSize: 10.5, color: c.good, fontFamily: font.bodyBold, marginTop: 2 }}>✓ ligado ao cadastro de motorista</Text>
+                          ) : m.status !== 'inativo' ? (
+                            <Text style={{ fontSize: 10.5, color: '#C9860C', fontFamily: font.bodyBold, marginTop: 2 }}>sem vínculo · viagens fora da nota</Text>
+                          ) : null
+                        ) : null}
                       </View>
                       <View style={{ alignItems: 'flex-end', gap: 4 }}>
                         <View style={[styles.pill, { backgroundColor: ss.bg }]}>
@@ -167,4 +224,6 @@ const styles = StyleSheet.create({
   avatar: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
   toast: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 11, borderRadius: 14 },
+  linkCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: spacing.lg, marginTop: 14, borderWidth: 1, borderRadius: radius.lg, padding: 12 },
+  linkBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
 });

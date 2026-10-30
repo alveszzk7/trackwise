@@ -227,7 +227,7 @@ async function actAs(u) {
       const r = Math.random();
       if (r < 0.55) return op(u, 'UpdateVehiclePosition', { companyId: c, id: v, lat: rand(-23.7, -23.4), lng: rand(-46.8, -46.4), speedKmh: rand(0, 90), at: new Date().toISOString() });
       if (r < 0.75) {
-        const t = await op(u, 'AddTrip', { companyId: c, origin: 'Campinas', destination: 'Santos', date: today, status: 'concluida', distanceKm: 180, freightValue: 2100, vehicleId: v, driverId: pick(drivers[u.company]) });
+        const t = await op(u, 'AddMyTrip', { companyId: c, origin: 'Campinas', destination: 'Santos', date: today, status: 'concluida', distanceKm: 180, freightValue: 2100, vehicleId: v, });
         if (t.ok) await op(u, 'AddFuelEntry', { companyId: c, date: today, liters: 60, pricePerLiter: 6.19, totalCost: 371.4, vehicleId: v, tripId: t.data.trip_insert.id });
         return t;
       }
@@ -290,7 +290,7 @@ async function permissions() {
   check('Motorista não mexe no km do caminhão de outra empresa', !odoX.ok,
     (odoX.errors ?? []).map((e) => e.message.replace(/\s+/g, ' ')).join(' || ').slice(0, 240));
 
-  const cross = await op(motB, 'AddTrip', { companyId: B, origin: 'X', destination: 'Y', date: today, status: 'concluida', distanceKm: 10, freightValue: 1, vehicleId: vehicles.A[0] }, { tag: '(entre empresas) AddTrip c/ veículo de A' });
+  const cross = await op(motB, 'AddMyTrip', { companyId: B, origin: 'X', destination: 'Y', date: today, status: 'concluida', distanceKm: 10, freightValue: 1, vehicleId: vehicles.A[0] }, { tag: '(entre empresas) AddTrip c/ veículo de A' });
   if (cross.ok) {
     const leak = await op(adminB, 'ListTrips', { companyId: B, limit: 300 });
     const leaked = (leak.data?.trips ?? []).map((t) => t.vehicle?.plate).filter((p) => plates.A.includes(p));
@@ -363,7 +363,7 @@ async function races() {
   // Desligamento: admin desativa um motorista; a próxima ação dele já é barrada.
   const fired = members('A', 'operador')[8];
   await op(owner, 'UpsertMember', { companyId: companyId.A, email: fired.email, name: fired.name, role: 'operador', active: false });
-  const tryAfter = await op(fired, 'AddTrip', { companyId: companyId.A, origin: 'a', destination: 'b', date: today, status: 'concluida', distanceKm: 1, freightValue: 1 }, { tag: '(desativado) AddTrip' });
+  const tryAfter = await op(fired, 'AddMyTrip', { companyId: companyId.A, origin: 'a', destination: 'b', date: today, status: 'concluida', distanceKm: 1, freightValue: 1 }, { tag: '(desativado) AddTrip' });
   check('Pessoa desativada é barrada na hora (mesmo com o app aberto)', !tryAfter.ok, tryAfter.message.slice(0, 50));
 }
 

@@ -37,6 +37,12 @@ import {
   addTelemetryAlert,
   addVehicle,
   addTrip,
+  addMyTrip,
+  addDriver,
+  linkDriverEmail,
+  ensureMyDriver,
+  myDriver,
+  type AddMyTripVariables,
   addFuelEntry,
   logEvent,
   acceptPrivacy,
@@ -272,6 +278,36 @@ export async function dbMyTrips(limit = 500): Promise<DbMyTrip[]> {
 export async function dbListFuelEntries(limit = 50): Promise<DbFuelEntry[]> {
   const res = await listFuelEntries({ companyId: company(), limit });
   return res.data.fuelEntries;
+}
+
+/** Viagem lançada pela própria pessoa (motorista): o servidor só aceita o cadastro dela. */
+export async function dbAddMyTrip(vars: NoCompany<AddMyTripVariables>) {
+  const res = await addMyTrip({ ...vars, companyId: company() });
+  return res.data.trip_insert;
+}
+
+// ---- vínculo login ↔ cadastro de motorista --------------------------------------
+
+/** Cadastro de motorista ligado ao login de quem está usando (ou null). */
+export async function dbMyDriver(): Promise<{ id: string; name: string; vehicle?: { id: string; plate: string } | null } | null> {
+  const res = await myDriver({ companyId: company() });
+  return res.data.drivers[0] ?? null;
+}
+
+/** Cria o próprio cadastro de motorista (só se ainda não houver um com o e-mail). */
+export async function dbEnsureMyDriver(name: string) {
+  await ensureMyDriver({ companyId: company(), name });
+}
+
+/** Cadastro de motorista novo, opcionalmente já ligado a um login (admin/gestor). */
+export async function dbAddDriver(name: string, email?: string | null) {
+  const res = await addDriver({ companyId: company(), name, email: email?.trim().toLowerCase() || null });
+  return res.data.driver_insert;
+}
+
+/** Liga (ou desliga, com null) um cadastro de motorista a um login (admin/gestor). */
+export async function dbLinkDriverEmail(id: string, email: string | null) {
+  await linkDriverEmail({ companyId: company(), id, email: email?.trim().toLowerCase() || null });
 }
 
 export async function dbAddTrip(vars: NoCompany<AddTripVariables>) {

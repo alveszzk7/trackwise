@@ -94,8 +94,12 @@ type Vehicle @table @unique(fields: ["company", "plate"]) {
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
-type Driver @table {
+# `email` liga o cadastro do motorista ao LOGIN dele (Member.email): é assim que
+# a viagem que ele lança entra na nota dele e a que o gestor lança aparece no
+# histórico dele. Um e-mail por empresa.
+type Driver @table @unique(fields: ["company", "email"]) {
   name: String!
+  email: String # sempre em minúsculas
   initials: String
   score: Int # 0..100
   vehicle: Vehicle

@@ -6,6 +6,7 @@ import { useTheme, font, radius } from '@/theme/ThemeContext';
 import { Role, ROLE_CONFIG, useAuth } from '@/context/AuthContext';
 import { useUsers } from '@/context/UsersContext';
 import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META, initialsFrom } from '@/data/users';
+import { ensureDriverForMember } from '@/services/driverLink';
 
 const emailOk = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 
@@ -82,6 +83,11 @@ export function UserSheet({
     const err = editing ? await updateMember(editing.id, base) : await addMember({ ...base, lastActive: '—' });
     setSaving(false);
     if (err) { setErrors({ save: err }); return; }
+    // Motorista: liga o login ao cadastro de motorista (nota e histórico dele).
+    // Melhor esforço — se falhar, a Equipe mostra "Vincular" para tentar de novo.
+    if (role === 'operador' && status === 'ativo') {
+      await ensureDriverForMember({ name: base.name, email: base.email }).catch(() => null);
+    }
     if (editing) { onClose('Usuário atualizado ✓'); return; }
 
     // Cadastrar não avisa ninguém: oferece mandar o convite pronto (WhatsApp, e-mail…),

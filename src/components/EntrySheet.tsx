@@ -8,6 +8,8 @@ import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdB
 import { useEntries } from '@/context/EntriesContext';
 import { useAuth } from '@/context/AuthContext';
 import { CityField } from '@/components/CityField';
+import { dbAddMyTrip, dbListDrivers } from '@/services/db';
+import { getMyDriverId } from '@/services/driverLink';
 import { loadRecentCities, pushRecentCities } from '@/services/recentCities';
 
 export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'conta' | 'hodometro' | 'veiculo';
@@ -83,6 +85,9 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
   const [saving, setSaving] = useState(false);
 
   const [recentCities, setRecentCities] = useState<string[]>([]);
+  const [driverList, setDriverList] = useState<{ id: string; name: string }[]>([]);
+  // Quem pode escolher o motorista da viagem (o motorista só lança no próprio nome).
+  const picksDriver = user?.role === 'admin' || user?.role === 'gestor';
 
   useEffect(() => {
     if (kind === 'receita' || kind === 'despesa') setType(kind);
@@ -90,8 +95,11 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
     setErrors({});
     setReceipt(null);
     setSaving(false);
-    if (kind === 'viagem') loadRecentCities().then(setRecentCities);
-  }, [kind]);
+    if (kind === 'viagem') {
+      loadRecentCities().then(setRecentCities);
+      if (picksDriver) dbListDrivers().then((ds) => setDriverList(ds.map((d) => ({ id: d.id, name: d.name })))).catch(() => setDriverList([]));
+    }
+  }, [kind, picksDriver]);
 
   if (!kind) return null;
   const effectiveType = kind === 'receita' || kind === 'despesa' ? type : undefined;
@@ -195,7 +203,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
       } else if (kind === 'viagem') {
         const ki = num(fields.ki);
         const kf = num(fields.kf);
-        await dbAddTrip({
+        const trip = {
           origin: (fields.origin || '').trim(),
           destination: (fields.destination || '').trim(),
           date: todayISO(),
@@ -207,7 +215,11 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
           freightValue: num(fields.freight) / 100,
           tollCost: num(fields.toll) / 100 || undefined,
           vehicleId: await dbFindVehicleIdByPlate(fields.vehicle),
-        });
+        };
+        // Gestor/admin escolhe o motorista; o motorista lança no próprio nome
+        // (o servidor confere) — assim a viagem entra na nota e no histórico dele.
+        if (picksDriver) await dbAddTrip({ ...trip, driverId: fields.driverId || undefined });
+        else await dbAddMyTrip({ ...trip, driverId: (user ? await getMyDriverId(user) : null) ?? undefined });
         pushRecentCities(fields.destination, fields.origin);
       } else if (kind === 'abastecimento') {
         const liters = dec(fields.liters);
@@ -358,6 +370,21 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
                 <MoneyInput value={fields.toll} onChange={(v) => set('toll', v)} />
               </Field>
               <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
+              {picksDriver && driverList.length > 0 ? (
+                <Field label="Motorista">
+                  <View style={styles.quickCats}>
+                    {driverList.map((d) => {
+                      const on = fields.driverId === d.id;
+                      return (
+                        <Pressable key={d.id} onPress={() => set('driverId', on ? '' : d.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                          style={[styles.quickCat, { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : c.surface2 }]}>
+                          <Text style={{ fontSize: 12, fontFamily: font.bodyBold, color: on ? c.primary : c.muted }}>{d.name}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </Field>
+              ) : null}
               <View style={{ paddingHorizontal: 22, paddingBottom: 2 }}>
                 <CityField label="Origem" value={fields.origin ?? ''} onChange={(v) => set('origin', v)} recent={recentCities}
                   error={errors.origin} icon="radio-button-on-outline" placeholder="Cidade de saída" />

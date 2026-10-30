@@ -14,7 +14,8 @@ import { CityField } from '@/components/CityField';
 import { useAuth } from '@/context/AuthContext';
 import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
-import { dbAddTrip, dbEnabled, dbListVehicles, dbReportOdometer, dbUpdateVehicleOdometer } from '@/services/db';
+import { dbAddMyTrip, dbEnabled, dbListVehicles, dbReportOdometer, dbUpdateVehicleOdometer } from '@/services/db';
+import { getMyDriverId } from '@/services/driverLink';
 import { demoData } from '@/data/demo';
 import { matchCity, type City } from '@/services/cities';
 import { loadRecentCities, pushRecentCities } from '@/services/recentCities';
@@ -467,7 +468,10 @@ function FinishSheet({ open, trip, onCancel, onSaved }: { open: boolean; trip: A
     }
     setSaving(true);
     try {
-      await dbAddTrip({
+      // No nome de quem dirigiu: entra na nota e no histórico do motorista.
+      const driverId = user ? await getMyDriverId(user) : null;
+      await dbAddMyTrip({
+        driverId: driverId ?? undefined,
         origin: trip.origin,
         destination: trip.destination,
         date: localIso(trip.startedAt),

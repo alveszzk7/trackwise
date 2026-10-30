@@ -133,6 +133,34 @@ exports.addDriver = function addDriver(dcOrVars, vars) {
 }
 ;
 
+const linkDriverEmailRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'LinkDriverEmail', inputVars);
+}
+linkDriverEmailRef.operationName = 'LinkDriverEmail';
+exports.linkDriverEmailRef = linkDriverEmailRef;
+
+exports.linkDriverEmail = function linkDriverEmail(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(linkDriverEmailRef(dcInstance, inputVars));
+}
+;
+
+const ensureMyDriverRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'EnsureMyDriver', inputVars);
+}
+ensureMyDriverRef.operationName = 'EnsureMyDriver';
+exports.ensureMyDriverRef = ensureMyDriverRef;
+
+exports.ensureMyDriver = function ensureMyDriver(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(ensureMyDriverRef(dcInstance, inputVars));
+}
+;
+
 const addTelemetryAlertRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
@@ -242,6 +270,20 @@ exports.addTripRef = addTripRef;
 exports.addTrip = function addTrip(dcOrVars, vars) {
   const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
   return executeMutation(addTripRef(dcInstance, inputVars));
+}
+;
+
+const addMyTripRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'AddMyTrip', inputVars);
+}
+addMyTripRef.operationName = 'AddMyTrip';
+exports.addMyTripRef = addMyTripRef;
+
+exports.addMyTrip = function addMyTrip(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(addMyTripRef(dcInstance, inputVars));
 }
 ;
 
@@ -460,6 +502,21 @@ exports.listTrips = function listTrips(dcOrVars, varsOrOptions, options) {
   
   const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
   return executeQuery(listTripsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const myDriverRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'MyDriver', inputVars);
+}
+myDriverRef.operationName = 'MyDriver';
+exports.myDriverRef = myDriverRef;
+
+exports.myDriver = function myDriver(dcOrVars, varsOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
+  return executeQuery(myDriverRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
 

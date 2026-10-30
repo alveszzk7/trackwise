@@ -90,6 +90,7 @@ query ListDrivers($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
   drivers(where: { companyId: { eq: $companyId } }, orderBy: { score: DESC }) {
     id
     name
+    email
     score
     vehicle { plate }
   }
@@ -136,6 +137,19 @@ query ListTrips($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED
   }
 }
 
+# Cadastro de motorista ligado ao login de quem pergunta (qualquer cargo ativo).
+query MyDriver($companyId: UUID!) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+  }
+  drivers(where: { companyId: { eq: $companyId }, email: { eq_expr: "auth.token.email" } }, limit: 1) {
+    id
+    name
+    vehicle { id plate }
+  }
+}
+
 # Histórico do MOTORISTA: só as viagens que a própria pessoa lançou (ownerUid é
 # gravado pelo servidor com o auth.uid na criação — não dá para ver a de outro).
 # Sem frete: o motorista vê para onde foi, não a margem da empresa.
@@ -144,8 +158,15 @@ query MyTrips($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) 
     @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
     active @check(expr: "this == true", message: "Acesso desativado")
   }
+  # As que a pessoa lançou + as que o gestor lançou no nome dela (motorista
+  # ligado ao e-mail do login).
   trips(
-    where: { companyId: { eq: $companyId }, ownerUid: { eq_expr: "auth.uid" } }
+    where: {
+      _and: [
+        { companyId: { eq: $companyId } }
+        { _or: [{ ownerUid: { eq_expr: "auth.uid" } }, { driver: { email: { eq_expr: "auth.token.email" } } }] }
+      ]
+    }
     orderBy: [{ date: DESC }, { createdAt: DESC }]
     limit: $limit
   ) {

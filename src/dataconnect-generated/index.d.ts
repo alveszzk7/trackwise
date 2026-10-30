@@ -47,6 +47,7 @@ export interface AddDriverVariables {
   initials?: string | null;
   score?: number | null;
   vehicleId?: UUIDString | null;
+  email?: string | null;
 }
 
 export interface AddFinanceEntryData {
@@ -108,6 +109,28 @@ export interface AddMaintenancePlanVariables {
   label?: string | null;
   intervalKm?: number | null;
   intervalDays?: number | null;
+}
+
+export interface AddMyTripData {
+  trip_insert: Trip_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface AddMyTripVariables {
+  companyId: UUIDString;
+  origin: string;
+  destination: string;
+  date: DateString;
+  cargo?: string | null;
+  status: string;
+  distanceKm: number;
+  odometerStart?: number | null;
+  odometerEnd?: number | null;
+  freightValue: number;
+  tollCost?: number | null;
+  otherCost?: number | null;
+  vehicleId?: UUIDString | null;
+  driverId?: UUIDString | null;
 }
 
 export interface AddPayableData {
@@ -246,6 +269,16 @@ export interface Driver_Key {
   __typename?: 'Driver_Key';
 }
 
+export interface EnsureMyDriverData {
+  driver_insert: Driver_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface EnsureMyDriverVariables {
+  companyId: UUIDString;
+  name: string;
+}
+
 export interface FinanceEntry_Key {
   id: UUIDString;
   __typename?: 'FinanceEntry_Key';
@@ -280,6 +313,17 @@ export interface IssueLicenseVariables {
 export interface License_Key {
   code: string;
   __typename?: 'License_Key';
+}
+
+export interface LinkDriverEmailData {
+  driver_updateMany: number;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface LinkDriverEmailVariables {
+  companyId: UUIDString;
+  id: UUIDString;
+  email?: string | null;
 }
 
 export interface ListAuditLogsData {
@@ -331,6 +375,7 @@ export interface ListDriversData {
   drivers: ({
     id: UUIDString;
     name: string;
+    email?: string | null;
     score?: number | null;
     vehicle?: {
       plate: string;
@@ -588,6 +633,21 @@ export interface Member_Key {
   __typename?: 'Member_Key';
 }
 
+export interface MyDriverData {
+  drivers: ({
+    id: UUIDString;
+    name: string;
+    vehicle?: {
+      id: UUIDString;
+      plate: string;
+    } & Vehicle_Key;
+  } & Driver_Key)[];
+}
+
+export interface MyDriverVariables {
+  companyId: UUIDString;
+}
+
 export interface MyMembershipsData {
   members: ({
     role: string;
@@ -807,6 +867,30 @@ export const addDriverRef: AddDriverRef;
 export function addDriver(vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
 export function addDriver(dc: DataConnect, vars: AddDriverVariables): MutationPromise<AddDriverData, AddDriverVariables>;
 
+interface LinkDriverEmailRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: LinkDriverEmailVariables): MutationRef<LinkDriverEmailData, LinkDriverEmailVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: LinkDriverEmailVariables): MutationRef<LinkDriverEmailData, LinkDriverEmailVariables>;
+  operationName: string;
+}
+export const linkDriverEmailRef: LinkDriverEmailRef;
+
+export function linkDriverEmail(vars: LinkDriverEmailVariables): MutationPromise<LinkDriverEmailData, LinkDriverEmailVariables>;
+export function linkDriverEmail(dc: DataConnect, vars: LinkDriverEmailVariables): MutationPromise<LinkDriverEmailData, LinkDriverEmailVariables>;
+
+interface EnsureMyDriverRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: EnsureMyDriverVariables): MutationRef<EnsureMyDriverData, EnsureMyDriverVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: EnsureMyDriverVariables): MutationRef<EnsureMyDriverData, EnsureMyDriverVariables>;
+  operationName: string;
+}
+export const ensureMyDriverRef: EnsureMyDriverRef;
+
+export function ensureMyDriver(vars: EnsureMyDriverVariables): MutationPromise<EnsureMyDriverData, EnsureMyDriverVariables>;
+export function ensureMyDriver(dc: DataConnect, vars: EnsureMyDriverVariables): MutationPromise<EnsureMyDriverData, EnsureMyDriverVariables>;
+
 interface AddTelemetryAlertRef {
   /* Allow users to create refs without passing in DataConnect */
   (vars: AddTelemetryAlertVariables): MutationRef<AddTelemetryAlertData, AddTelemetryAlertVariables>;
@@ -902,6 +986,18 @@ export const addTripRef: AddTripRef;
 
 export function addTrip(vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
 export function addTrip(dc: DataConnect, vars: AddTripVariables): MutationPromise<AddTripData, AddTripVariables>;
+
+interface AddMyTripRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: AddMyTripVariables): MutationRef<AddMyTripData, AddMyTripVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: AddMyTripVariables): MutationRef<AddMyTripData, AddMyTripVariables>;
+  operationName: string;
+}
+export const addMyTripRef: AddMyTripRef;
+
+export function addMyTrip(vars: AddMyTripVariables): MutationPromise<AddMyTripData, AddMyTripVariables>;
+export function addMyTrip(dc: DataConnect, vars: AddMyTripVariables): MutationPromise<AddMyTripData, AddMyTripVariables>;
 
 interface AddFuelEntryRef {
   /* Allow users to create refs without passing in DataConnect */
@@ -1082,6 +1178,18 @@ export const listTripsRef: ListTripsRef;
 
 export function listTrips(vars: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
 export function listTrips(dc: DataConnect, vars: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+
+interface MyDriverRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MyDriverVariables): QueryRef<MyDriverData, MyDriverVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MyDriverVariables): QueryRef<MyDriverData, MyDriverVariables>;
+  operationName: string;
+}
+export const myDriverRef: MyDriverRef;
+
+export function myDriver(vars: MyDriverVariables, options?: ExecuteQueryOptions): QueryPromise<MyDriverData, MyDriverVariables>;
+export function myDriver(dc: DataConnect, vars: MyDriverVariables, options?: ExecuteQueryOptions): QueryPromise<MyDriverData, MyDriverVariables>;
 
 interface MyTripsRef {
   /* Allow users to create refs without passing in DataConnect */
