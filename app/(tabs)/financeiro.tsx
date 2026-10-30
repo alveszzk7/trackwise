@@ -1,105 +1,132 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, Pressable, StyleSheet, Alert, ActivityIndicator, TextInput, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { Card, SectionHeader, EmptyState } from '@/components/ui';
-import { Donut, CashflowChart, CashPoint, Sparkline } from '@/components/Charts';
+import { Donut, CashflowChart } from '@/components/Charts';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { SkeletonCard, SkeletonList } from '@/components/Skeleton';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
-import { useReady } from '@/hooks/useReady';
 import { useEntries } from '@/context/EntriesContext';
-import { dbEnabled, dbListFinanceEntries } from '@/services/db';
-import { financeProjection, forecastCashflow, brl, brlK } from '@/services/projections';
+import { useAuth } from '@/context/AuthContext';
+import { dbEnabled, dbListFinanceEntries, dbListPayables } from '@/services/db';
+import { brl, brlK } from '@/services/projections';
 import { exportFinanceReport } from '@/services/report';
-import { financeKpis, financeCashflow, financeCategories, financeTransactions, financeExpenseTotal } from '@/data/finance';
+import {
+  addMonths, balanceUntil, categoryBreakdown, changePct, groupByDay, isoDate, monthLabel, monthOf,
+  monthlySeries, payablesSummary, plateFromNote, summarizeMonth, type CashPayable, type CashTx,
+} from '@/services/cash';
 
-type TxItem = { id: string; title: string; date: string; value: string; positive: boolean; status: string; pending?: boolean };
-
-type Period = '6' | '3' | '12';
 type Filter = 'todas' | 'entradas' | 'saidas';
+const PAGE = 30;
 
-const MONTHS_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-/** ISO "2026-08-31" -> "31 ago" (sem problemas de fuso). */
-function fmtDate(iso: string): string {
-  const [, m, d] = iso.split('-').map(Number);
-  return m ? `${String(d).padStart(2, '0')} ${MONTHS_ABBR[m - 1]}` : iso;
-}
-
-export default function Financeiro() {
+export default function Caixa() {
   const { c } = useTheme();
-  const ready = useReady();
-  const { entries, dbRev } = useEntries();
   const router = useRouter();
+  const { user, canDo } = useAuth();
+  const { entries, dbRev } = useEntries();
+  const canEdit = canDo('finance.edit');
+
+  const today = isoDate(new Date());
+  const thisMonth = monthOf(today);
+  const [ym, setYm] = useState(thisMonth);
+
+  const [dbTx, setDbTx] = useState<CashTx[]>([]);
+  const [payables, setPayables] = useState<CashPayable[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const [sheet, setSheet] = useState<EntryKind | null>(null);
-  const [period, setPeriod] = useState<Period>('6');
+  const [toast, setToast] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('todas');
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(PAGE);
   const [exporting, setExporting] = useState(false);
-  const [dbTx, setDbTx] = useState<TxItem[] | null>(null);
-  const proj = financeProjection();
 
-  // Lê as movimentações do Data Connect (com fallback pro mock se offline/sem Firebase).
-  useEffect(() => {
-    if (!dbEnabled) { setDbTx(null); return; }
-    let alive = true;
-    dbListFinanceEntries(100)
-      .then((rows) => {
-        if (!alive) return;
-        setDbTx(rows.map((e) => ({
-          id: e.id,
-          title: e.category,
-          date: fmtDate(e.date),
-          value: (e.kind === 'receita' ? '+ ' : '- ') + brl(e.amount),
-          positive: e.kind === 'receita',
-          status: 'Pago',
-        })));
-      })
-      .catch(() => { if (alive) setDbTx(null); }); // fallback: mantém o mock
-    return () => { alive = false; };
-  }, [dbRev]);
+  // Lê tudo do banco: lançamentos e contas. Sem banco = vazio (nada de exemplo).
+  const load = useCallback(async () => {
+    if (!dbEnabled) { setLoading(false); setRefreshing(false); return; }
+    setError(null);
+    try {
+      const [rows, ps] = await Promise.all([dbListFinanceEntries(2000), dbListPayables(500)]);
+      setDbTx(rows.map((e) => ({
+        id: e.id,
+        kind: e.kind === 'receita' ? 'receita' : 'despesa',
+        category: e.category,
+        amount: e.amount,
+        date: String(e.date).slice(0, 10),
+        note: e.note ?? null,
+      })));
+      setPayables(ps.map((p) => ({
+        id: p.id,
+        kind: p.kind === 'receber' ? 'receber' : 'pagar',
+        description: p.description,
+        amount: p.amount,
+        dueDate: String(p.dueDate).slice(0, 10),
+        paidAt: p.paidAt ? String(p.paidAt).slice(0, 10) : null,
+      })));
+    } catch {
+      setError('Não foi possível carregar o caixa. Verifique a internet e puxe para atualizar.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-  // Série do gráfico: meses realizados + projeção pela tendência.
-  const chartData = useMemo<CashPoint[]>(() => {
-    const s = financeCashflow[period];
-    const base: CashPoint[] = s.labels.map((label, i) => ({ label, inc: s.inc[i], exp: s.exp[i] }));
-    const f = forecastCashflow(s.labels, s.inc, s.exp, period === '3' ? 2 : 3);
-    const proj: CashPoint[] = f.labels.map((label, i) => ({ label, inc: f.inc[i], exp: f.exp[i], projected: true }));
-    return [...base, ...proj];
-  }, [period]);
+  useEffect(() => { load(); }, [load, dbRev]);
 
-  // Totais do período realizado (para o resumo abaixo do gráfico).
-  const totals = useMemo(() => {
-    const s = financeCashflow[period];
-    const inc = s.inc.reduce((a, b) => a + b, 0);
-    const exp = s.exp.reduce((a, b) => a + b, 0);
-    const res = inc - exp;
-    return { inc, exp, res, margin: inc ? (res / inc) * 100 : 0 };
-  }, [period]);
-
-  const allTx: TxItem[] = useMemo(() => {
-    const locais: TxItem[] = entries.map((e) => ({
+  // Lançamentos feitos offline ainda na fila do aparelho entram na conta na hora.
+  const allTx = useMemo<CashTx[]>(() => {
+    const local: CashTx[] = entries.map((e) => ({
       id: e.id,
-      title: e.category + (e.vehicle ? ` · ${e.vehicle}` : ''),
-      date: e.date,
-      value: (e.type === 'receita' ? '+ ' : '- ') + brl(e.amount),
-      positive: e.type === 'receita',
-      status: e.pendingSync ? 'Não sincronizado' : 'Pago',
+      kind: e.type,
+      category: e.category,
+      amount: e.amount,
+      date: e.isoDate ?? isoDate(new Date(e.createdAt)),
+      note: e.vehicle ? `${e.category} · ${e.vehicle}` : null,
       pending: e.pendingSync,
     }));
-    return [...locais, ...(dbTx ?? financeTransactions)];
+    return [...local, ...dbTx];
   }, [entries, dbTx]);
 
-  const tx = useMemo(
-    () => allTx.filter((t) => (filter === 'todas' ? true : filter === 'entradas' ? t.positive : !t.positive)),
-    [allTx, filter],
-  );
+  const month = useMemo(() => summarizeMonth(allTx, ym), [allTx, ym]);
+  const prev = useMemo(() => summarizeMonth(allTx, addMonths(ym, -1)), [allTx, ym]);
+  const balance = useMemo(() => balanceUntil(allTx, ym), [allTx, ym]);
+  const series = useMemo(() => monthlySeries(allTx, ym, 6), [allTx, ym]);
+  const hasSeries = series.some((p) => p.inc > 0 || p.exp > 0);
+  const cats = useMemo(() => categoryBreakdown(allTx, ym), [allTx, ym]);
+  const pay = useMemo(() => payablesSummary(payables, today), [payables, today]);
+  const resultDelta = changePct(month.result, prev.result);
+  const isCurrent = ym === thisMonth;
+  const forecast = balance + pay.monthToReceive - pay.monthToPay;
+
+  const monthTx = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return allTx.filter((t) => {
+      if (monthOf(t.date) !== ym) return false;
+      if (filter === 'entradas' && t.kind !== 'receita') return false;
+      if (filter === 'saidas' && t.kind !== 'despesa') return false;
+      if (!term) return true;
+      return [t.category, t.note ?? ''].some((v) => v.toLowerCase().includes(term));
+    });
+  }, [allTx, ym, filter, q]);
+  const shown = monthTx.slice(0, limit);
+  const days = useMemo(() => groupByDay(shown, today), [shown, today]);
+
+  useEffect(() => { setLimit(PAGE); }, [ym, filter, q]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const doExport = async () => {
     setExporting(true);
     try {
-      await exportFinanceReport();
+      await exportFinanceReport({ ym, txs: allTx, payables, today, companyName: user?.companyName });
     } catch {
       Alert.alert('Ops', 'Não foi possível gerar o relatório.');
     } finally {
@@ -107,218 +134,330 @@ export default function Financeiro() {
     }
   };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ResponsiveScroll>
-        {!ready ? (
-          <View style={{ paddingHorizontal: spacing.lg, paddingTop: 6, gap: 14 }}>
+  const closeSheet = (msg?: string) => {
+    setSheet(null);
+    if (msg) { setToast(msg); load(); } // contas não passam pela fila; recarrega
+  };
+
+  const header = (
+    <View style={styles.header}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.eyebrow}>FINANCEIRO</Text>
+        <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text }}>Caixa</Text>
+      </View>
+      <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doExport} disabled={exporting}
+        accessibilityRole="button" accessibilityLabel={`Exportar PDF do caixa de ${monthLabel(ym)}`} accessibilityState={{ busy: exporting }}>
+        {exporting ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="download-outline" size={19} color={c.text} />}
+      </Pressable>
+    </View>
+  );
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        <ResponsiveScroll>
+          {header}
+          <View style={{ paddingHorizontal: spacing.lg, gap: 14 }}>
             <SkeletonCard lines={3} />
             <SkeletonCard lines={2} />
             <SkeletonList rows={4} />
           </View>
-        ) : (
-        <View>
-        <View style={styles.header}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.eyebrow}>FINANCEIRO</Text>
-            <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text }}>Fluxo de caixa</Text>
-          </View>
-          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => setSheet('receita')}
-            accessibilityRole="button" accessibilityLabel="Novo lançamento" accessibilityHint="Abre o formulário para registrar uma receita ou despesa">
-            <Ionicons name="add" size={20} color={c.primary} />
+        </ResponsiveScroll>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ResponsiveScroll refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.primary} />}>
+        {header}
+
+        {/* Mês */}
+        <View style={[styles.monthNav, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <Pressable onPress={() => setYm(addMonths(ym, -1))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Mês anterior" style={styles.monthArrow}>
+            <Ionicons name="chevron-back" size={20} color={c.text} />
           </Pressable>
-          <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doExport} disabled={exporting}
-            accessibilityRole="button" accessibilityLabel="Exportar relatório financeiro em PDF"
-            accessibilityHint="Gera um PDF do fluxo de caixa e abre o compartilhamento"
-            accessibilityState={{ disabled: exporting, busy: exporting }}>
-            {exporting ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="download-outline" size={19} color={c.text} />}
+          <Pressable onPress={() => setYm(thisMonth)} disabled={isCurrent} accessibilityRole="button" accessibilityLabel={isCurrent ? monthLabel(ym) : 'Voltar para o mês atual'} style={{ flex: 1, alignItems: 'center' }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 15, color: c.text, textTransform: 'capitalize' }}>{monthLabel(ym)}</Text>
+            {!isCurrent ? <Text style={{ fontSize: 10.5, color: c.primary, fontFamily: font.bodyBold }}>toque para voltar ao mês atual</Text> : null}
+          </Pressable>
+          <Pressable onPress={() => setYm(addMonths(ym, 1))} disabled={isCurrent} hitSlop={10} accessibilityRole="button" accessibilityLabel="Próximo mês" style={[styles.monthArrow, isCurrent && { opacity: 0.25 }]}>
+            <Ionicons name="chevron-forward" size={20} color={c.text} />
           </Pressable>
         </View>
 
-        {/* Saldo */}
-        <View style={{ paddingHorizontal: spacing.lg, marginTop: 4 }}>
-          <LinearGradient colors={['#0B1E3F', '#14315F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.balance}>
-            <View style={styles.balanceGlow} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.balLabel}>SALDO EM CAIXA · REALIZADO</Text>
-                <Text style={styles.balValue}>{financeKpis.balance}</Text>
-                <View style={styles.toPayPill}>
-                  <Ionicons name="alert-circle-outline" size={13} color="#FFB020" />
-                  <Text style={{ color: '#FFD98A', fontFamily: font.bodyBold, fontSize: 11.5 }}>A pagar em set · {financeKpis.toPayMonth}</Text>
-                </View>
-              </View>
-              <View style={{ paddingTop: 6 }}>
-                <Sparkline values={financeCashflow['6'].inc} color="#FFB020" width={92} height={44} />
-              </View>
+        {error ? (
+          <Card style={{ marginHorizontal: spacing.lg, marginBottom: 12 }}>
+            <EmptyState icon="cloud-offline-outline" title="Sem conexão" subtitle={error} actionLabel="Tentar de novo" onAction={() => { setLoading(true); load(); }} />
+          </Card>
+        ) : null}
+
+        {/* Resultado do mês */}
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <LinearGradient colors={['#0B1E3F', '#14315F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+            <View style={styles.heroGlow} />
+            <Text style={styles.heroLabel}>RESULTADO DO MÊS</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 6 }}>
+              <Text style={[styles.heroValue, { color: month.result < 0 ? '#FF8A80' : '#fff' }]} numberOfLines={1} adjustsFontSizeToFit>
+                {brl(month.result)}
+              </Text>
             </View>
-            <View style={styles.balSplit}>
-              <View style={styles.balCol}>
-                <View style={styles.dotRow}><View style={[styles.dot, { backgroundColor: '#5dffa8' }]} /><Text style={styles.balColLbl}>Entradas</Text></View>
-                <Text style={styles.balColVal}>{financeKpis.revenue}</Text>
-              </View>
-              <View style={styles.balDivider} />
-              <View style={styles.balCol}>
-                <View style={styles.dotRow}><View style={[styles.dot, { backgroundColor: '#FF6B60' }]} /><Text style={styles.balColLbl}>Saídas</Text></View>
-                <Text style={styles.balColVal}>{financeKpis.expense}</Text>
-              </View>
-              <View style={styles.balDivider} />
-              <View style={styles.balCol}>
-                <View style={styles.dotRow}><View style={[styles.dot, { backgroundColor: '#FFB020' }]} /><Text style={styles.balColLbl}>Pendente</Text></View>
-                <Text style={styles.balColVal}>{financeKpis.toPayTotal}</Text>
-              </View>
+            <Text style={{ color: '#a9bef0', fontSize: 11.5, marginTop: 4 }}>
+              {month.count === 0
+                ? 'Nenhum lançamento neste mês'
+                : resultDelta == null
+                  ? `margem de ${month.margin.toFixed(0)}%`
+                  : `${resultDelta >= 0 ? '▲' : '▼'} ${Math.abs(resultDelta).toFixed(0)}% vs. mês anterior · margem ${month.margin.toFixed(0)}%`}
+            </Text>
+
+            <View style={styles.heroSplit}>
+              <HeroCol dot="#5dffa8" label="Entradas" value={brl(month.inc)} />
+              <View style={styles.heroDiv} />
+              <HeroCol dot="#FF6B60" label="Saídas" value={brl(month.exp)} />
+            </View>
+            <View style={styles.heroFoot}>
+              <Ionicons name="wallet-outline" size={14} color="#9fb4e6" />
+              <Text style={{ color: '#cfdcff', fontSize: 12, fontFamily: font.bodyBold }}>
+                Saldo acumulado {isCurrent ? 'hoje' : `até ${monthLabel(ym).split(' ')[0]}`}: {brl(balance)}
+              </Text>
             </View>
           </LinearGradient>
         </View>
 
-        {/* Entradas, saídas e projeção */}
-        <SectionHeader title="Entradas, saídas e projeção" />
-        <Card style={{ marginHorizontal: spacing.lg }}>
-          <View style={{ padding: 12, paddingBottom: 6 }}>
-            <View style={[styles.seg, { backgroundColor: c.surface2, borderColor: c.line }]}>
-              {([['3', 'Trimestre'], ['6', '6 meses'], ['12', 'Ano']] as [Period, string][]).map(([k, l]) => {
-                const on = k === period;
-                return (
-                  <Pressable key={k} onPress={() => setPeriod(k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Período: ${l}`} style={[styles.segBtn, on && { backgroundColor: c.bg }]}>
-                    <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: on ? c.primary : c.muted }}>{l}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+        {/* Ações rápidas */}
+        {canEdit ? (
+          <View style={styles.actions}>
+            <QuickAction icon="arrow-up" label="Receita" color={c.good} soft={c.goodSoft} onPress={() => setSheet('receita')} />
+            <QuickAction icon="arrow-down" label="Despesa" color={c.bad} soft={c.badSoft} onPress={() => setSheet('despesa')} />
+            <QuickAction icon="calendar-outline" label="Conta" color="#C9860C" soft={c.amberSoft} onPress={() => setSheet('conta')} />
           </View>
-          <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
-            <CashflowChart data={chartData} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 10 }}>
-              <Legend color={c.good} label="Entradas" />
-              <Legend color={c.bad} label="Saídas" />
-              <Legend color={c.primary} label="Resultado" />
-              <Legend color={c.muted2} label="Projeção" />
-            </View>
-          </View>
+        ) : null}
 
-          {/* Resumo do período */}
-          <View style={[styles.summary, { borderTopColor: c.line }]}>
-            <SummaryCell label="Entradas" value={brlK(totals.inc)} color={c.good} />
-            <View style={[styles.sumDiv, { backgroundColor: c.line }]} />
-            <SummaryCell label="Saídas" value={brlK(totals.exp)} color={c.bad} />
-            <View style={[styles.sumDiv, { backgroundColor: c.line }]} />
-            <SummaryCell label="Resultado" value={brlK(totals.res)} color={totals.res >= 0 ? c.good : c.bad} />
-            <View style={[styles.sumDiv, { backgroundColor: c.line }]} />
-            <SummaryCell label="Margem" value={`${totals.margin.toFixed(0)}%`} color={c.primary} />
+        {toast ? (
+          <View style={[styles.toast, { backgroundColor: c.goodSoft, borderColor: c.good + '55' }]}>
+            <Ionicons name="checkmark-circle" size={16} color={c.good} />
+            <Text style={{ color: c.text, fontFamily: font.bodyBold, fontSize: 12.5 }}>{toast}</Text>
           </View>
-        </Card>
+        ) : null}
 
-        {/* Projeção de saldo */}
-        <SectionHeader title="Projeção de saldo" />
-        <Card style={{ marginHorizontal: spacing.lg, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="trending-up" size={22} color={c.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1, color: c.muted }}>PRÓXIMOS 30 DIAS</Text>
-            <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text, marginTop: 1 }}>{brl(proj.projected)}</Text>
-            <Text style={{ fontSize: 11, color: c.muted, marginTop: 1 }}>média dos meses · base para IA</Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ fontFamily: font.bodyBold, fontSize: 14, color: proj.up ? c.good : c.bad }}>
-              {proj.up ? '▲' : '▼'} {Math.abs(proj.trendPct).toFixed(1)}%
-            </Text>
-          </View>
-        </Card>
-
-        {/* Contas a pagar (mês) */}
-        <Pressable
-          onPress={() => router.push('/contas' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir contas a pagar e a receber"
-          style={({ pressed }) => [{ paddingHorizontal: spacing.lg, marginTop: 18 }, pressed && { opacity: 0.7 }]}
-        >
-          <View style={[styles.forecast, { backgroundColor: c.amberSoft, borderColor: c.amber + '55' }]}>
-            <View style={[styles.forecastIcon, { backgroundColor: c.amber }]}>
-              <Ionicons name="calendar-outline" size={18} color="#3a2a00" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: '#9a6a00' }}>CONTAS A PAGAR E RECEBER</Text>
-              <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text, marginTop: 1 }}>{financeKpis.toPayMonth}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={c.muted2} />
-          </View>
+        {/* Contas a pagar e receber */}
+        <SectionHeader title="Contas a pagar e receber" action="Ver todas" onAction={() => router.push('/contas')} />
+        <Pressable onPress={() => router.push('/contas')} accessibilityRole="button" accessibilityLabel="Abrir contas a pagar e a receber"
+          style={({ pressed }) => [{ marginHorizontal: spacing.lg }, pressed && { opacity: 0.8 }]}>
+          <Card>
+            {payables.length === 0 ? (
+              <View style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={[styles.cIcon, { backgroundColor: c.amberSoft }]}><Ionicons name="calendar-outline" size={18} color="#C9860C" /></View>
+                <Text style={{ flex: 1, color: c.muted, fontSize: 12.5, lineHeight: 18 }}>
+                  Cadastre contas a pagar e a receber para ver vencimentos e a previsão do fim do mês.
+                </Text>
+              </View>
+            ) : (
+              <>
+                {pay.overdueCount > 0 ? (
+                  <View style={[styles.alert, { backgroundColor: c.badSoft }]}>
+                    <Ionicons name="alert-circle" size={16} color={c.bad} />
+                    <Text style={{ flex: 1, color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5 }}>
+                      {pay.overdueCount} conta(s) vencida(s) · {brl(pay.overdueAmount)}
+                    </Text>
+                  </View>
+                ) : pay.dueSoonCount > 0 ? (
+                  <View style={[styles.alert, { backgroundColor: c.amberSoft }]}>
+                    <Ionicons name="time-outline" size={16} color="#C9860C" />
+                    <Text style={{ flex: 1, color: '#9a6a00', fontFamily: font.bodyBold, fontSize: 12.5 }}>
+                      {pay.dueSoonCount} conta(s) vencem nos próximos 7 dias
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.cRow}>
+                  <Cell label="A pagar" value={brlK(pay.toPay)} color={c.bad} />
+                  <View style={[styles.cDiv, { backgroundColor: c.line }]} />
+                  <Cell label="A receber" value={brlK(pay.toReceive)} color={c.good} />
+                  {isCurrent ? (
+                    <>
+                      <View style={[styles.cDiv, { backgroundColor: c.line }]} />
+                      <Cell label="Previsto fim do mês" value={brlK(forecast)} color={forecast >= 0 ? c.primary : c.bad} />
+                    </>
+                  ) : null}
+                </View>
+              </>
+            )}
+          </Card>
         </Pressable>
 
-        {/* Despesas por categoria */}
-        <SectionHeader title="Para onde vai o dinheiro" />
-        <Card style={{ marginHorizontal: spacing.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18 }}>
-            <View style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }}>
-              <Donut data={financeCategories} centerTop="" centerBottom="" />
-              <View style={{ position: 'absolute', alignItems: 'center' }}>
-                <Text style={{ fontFamily: font.displayBold, fontSize: 14, color: c.text }}>{brlK(financeExpenseTotal)}</Text>
-                <Text style={{ fontSize: 10, color: c.muted }}>saídas</Text>
+        {/* Evolução */}
+        {hasSeries ? (
+          <>
+            <SectionHeader title="Últimos 6 meses" />
+            <Card style={{ marginHorizontal: spacing.lg, padding: 14 }}>
+              <CashflowChart data={series.map((p) => ({ label: p.label, inc: p.inc, exp: p.exp }))} />
+              <View style={{ flexDirection: 'row', gap: 14, marginTop: 10 }}>
+                <Legend color={c.good} label="Entradas" />
+                <Legend color={c.bad} label="Saídas" />
+                <Legend color={c.primary} label="Resultado" />
               </View>
-            </View>
-            <View style={{ flex: 1, gap: 11 }}>
-              {financeCategories.map((e) => (
-                <View key={e.name}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: e.color }} />
-                    <Text style={{ fontSize: 12, color: c.text, fontFamily: font.body, flex: 1 }} numberOfLines={1}>{e.name}</Text>
-                    <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: c.text }}>{brlK(e.value)}</Text>
-                  </View>
-                  <View style={[styles.catTrack, { backgroundColor: c.surface2 }]}>
-                    <View style={{ width: `${e.pct}%`, height: '100%', borderRadius: 3, backgroundColor: e.color }} />
+            </Card>
+          </>
+        ) : null}
+
+        {/* Para onde foi o dinheiro */}
+        {cats.length > 0 ? (
+          <>
+            <SectionHeader title="Para onde foi o dinheiro" />
+            <Card style={{ marginHorizontal: spacing.lg }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18 }}>
+                <View style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }}>
+                  <Donut data={cats} centerTop="" centerBottom="" />
+                  <View style={{ position: 'absolute', alignItems: 'center' }}>
+                    <Text style={{ fontFamily: font.displayBold, fontSize: 14, color: c.text }}>{brlK(month.exp)}</Text>
+                    <Text style={{ fontSize: 10, color: c.muted }}>saídas</Text>
                   </View>
                 </View>
-              ))}
-            </View>
-          </View>
-        </Card>
+                <View style={{ flex: 1, gap: 11 }}>
+                  {cats.map((e) => (
+                    <Pressable key={e.name} onPress={() => { setFilter('saidas'); setQ(e.name === 'Outros' ? '' : e.name); }} accessibilityRole="button" accessibilityLabel={`Ver saídas de ${e.name}`}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: e.color }} />
+                        <Text style={{ fontSize: 12, color: c.text, flex: 1 }} numberOfLines={1}>{e.name}</Text>
+                        <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: c.text }}>{brlK(e.value)}</Text>
+                        <Text style={{ fontSize: 10.5, color: c.muted, width: 32, textAlign: 'right' }}>{e.pct}%</Text>
+                      </View>
+                      <View style={[styles.catTrack, { backgroundColor: c.surface2 }]}>
+                        <View style={{ width: `${e.pct}%`, height: '100%', borderRadius: 3, backgroundColor: e.color }} />
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </Card>
+          </>
+        ) : null}
 
         {/* Movimentações */}
-        <SectionHeader title="Movimentações" action={exporting ? 'Gerando…' : 'Exportar PDF'} onAction={doExport} />
+        <SectionHeader title={`Movimentações (${monthTx.length})`} action={exporting ? 'Gerando…' : 'Exportar PDF'} onAction={doExport} />
+        <View style={{ paddingHorizontal: spacing.lg, marginBottom: 10 }}>
+          <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.line }]}>
+            <Ionicons name="search" size={16} color={c.muted2} />
+            <TextInput value={q} onChangeText={setQ} placeholder="Buscar categoria ou placa…" placeholderTextColor={c.muted2}
+              autoCapitalize="none" style={{ flex: 1, color: c.text, fontFamily: font.bodyBold, fontSize: 13.5, paddingVertical: 10 }} />
+            {q ? (
+              <Pressable onPress={() => setQ('')} hitSlop={8} accessibilityLabel="Limpar busca"><Ionicons name="close-circle" size={17} color={c.muted2} /></Pressable>
+            ) : null}
+          </View>
+        </View>
         <View style={styles.chips}>
           {(['todas', 'entradas', 'saidas'] as Filter[]).map((f) => {
             const on = f === filter;
             const label = f === 'todas' ? 'Todas' : f === 'entradas' ? 'Entradas' : 'Saídas';
             return (
-              <Pressable key={f} onPress={() => setFilter(f)} style={[styles.chip, { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : 'transparent' }]}>
+              <Pressable key={f} onPress={() => setFilter(f)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                style={[styles.chip, { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : 'transparent' }]}>
                 <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? c.primary : c.muted }}>{label}</Text>
               </Pressable>
             );
           })}
         </View>
-        <Card style={{ marginHorizontal: spacing.lg, marginBottom: 8 }}>
-          {tx.length === 0 ? (
-            <EmptyState icon="receipt-outline" title="Nada por aqui" subtitle={filter === 'entradas' ? 'Nenhuma entrada no período.' : filter === 'saidas' ? 'Nenhuma saída no período.' : 'Nenhuma movimentação registrada.'} actionLabel="Novo lançamento" onAction={() => setSheet('receita')} />
-          ) : (
-            tx.map((t, i) => (
-              <View key={t.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
-                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.positive ? c.goodSoft : c.badSoft, alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name={t.positive ? 'arrow-up' : 'arrow-down'} size={18} color={t.positive ? c.good : c.bad} />
+
+        {monthTx.length === 0 ? (
+          <Card style={{ marginHorizontal: spacing.lg, marginBottom: 16 }}>
+            <EmptyState
+              icon="receipt-outline"
+              title={q || filter !== 'todas' ? 'Nada encontrado' : 'Nenhuma movimentação'}
+              subtitle={q || filter !== 'todas' ? 'Tente outro filtro ou busca.' : `Ainda não há lançamentos em ${monthLabel(ym)}.`}
+              actionLabel={canEdit && !q && filter === 'todas' ? 'Lançar receita ou despesa' : undefined}
+              onAction={canEdit && !q && filter === 'todas' ? () => setSheet('despesa') : undefined}
+            />
+          </Card>
+        ) : (
+          <View style={{ marginBottom: 16 }}>
+            {days.map((d) => (
+              <View key={d.date} style={{ marginBottom: 10 }}>
+                <View style={styles.dayHead}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: c.muted }}>{d.label}</Text>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: d.net >= 0 ? c.good : c.bad }}>
+                    {d.net >= 0 ? '+' : '−'} {brl(Math.abs(d.net))}
+                  </Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }} numberOfLines={1}>{t.title}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <Text style={{ fontSize: 11, color: c.muted }}>{t.date}</Text>
-                    {t.pending ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.amberSoft, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 20 }}>
-                        <Ionicons name="cloud-upload-outline" size={10} color="#C9860C" />
-                        <Text style={{ fontSize: 9.5, color: '#C9860C', fontFamily: font.bodyBold }}>a sincronizar</Text>
+                <Card style={{ marginHorizontal: spacing.lg }}>
+                  {d.items.map((t, i) => {
+                    const plate = plateFromNote(t.note);
+                    const inc = t.kind === 'receita';
+                    return (
+                      <View key={t.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
+                        <View style={[styles.txIcon, { backgroundColor: inc ? c.goodSoft : c.badSoft }]}>
+                          <Ionicons name={inc ? 'arrow-up' : 'arrow-down'} size={17} color={inc ? c.good : c.bad} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }} numberOfLines={1}>{t.category}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                            {plate ? (
+                              <View style={[styles.plate, { backgroundColor: c.surface2 }]}>
+                                <Text style={{ fontSize: 10, color: c.muted, fontFamily: font.bodyBold, letterSpacing: 0.4 }}>{plate}</Text>
+                              </View>
+                            ) : null}
+                            {t.pending ? (
+                              <View style={[styles.plate, { backgroundColor: c.amberSoft, flexDirection: 'row', gap: 3, alignItems: 'center' }]}>
+                                <Ionicons name="cloud-upload-outline" size={10} color="#C9860C" />
+                                <Text style={{ fontSize: 9.5, color: '#C9860C', fontFamily: font.bodyBold }}>a sincronizar</Text>
+                              </View>
+                            ) : null}
+                            {!plate && !t.pending ? <Text style={{ fontSize: 11, color: c.muted }}>{inc ? 'Entrada' : 'Saída'}</Text> : null}
+                          </View>
+                        </View>
+                        <Text style={{ fontFamily: font.display, fontSize: 13.5, color: inc ? c.good : c.text }}>
+                          {inc ? '+' : '−'} {brl(t.amount)}
+                        </Text>
                       </View>
-                    ) : t.status && t.status !== 'Pago' ? (
-                      <Text style={{ fontSize: 11, color: c.muted }}>· {t.status}</Text>
-                    ) : null}
-                  </View>
-                </View>
-                <Text style={{ fontFamily: font.display, fontSize: 13.5, color: t.positive ? c.good : c.text }}>{t.value}</Text>
+                    );
+                  })}
+                </Card>
               </View>
-            ))
-          )}
-        </Card>
-        </View>
+            ))}
+            {monthTx.length > shown.length ? (
+              <Pressable onPress={() => setLimit((l) => l + PAGE)} style={[styles.more, { borderColor: c.line, backgroundColor: c.surface }]} accessibilityRole="button">
+                <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 13 }}>
+                  Mostrar mais ({monthTx.length - shown.length})
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         )}
       </ResponsiveScroll>
 
-      <EntrySheet kind={sheet} onClose={() => setSheet(null)} />
+      <EntrySheet kind={sheet} onClose={closeSheet} />
+    </View>
+  );
+}
+
+function HeroCol({ dot, label, value }: { dot: string; label: string; value: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot }} />
+        <Text style={{ fontSize: 10.5, color: '#a9bef0' }}>{label}</Text>
+      </View>
+      <Text style={{ fontFamily: font.display, fontSize: 14.5, color: '#fff', marginTop: 3 }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    </View>
+  );
+}
+
+function QuickAction({ icon, label, color, soft, onPress }: { icon: any; label: string; color: string; soft: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Lançar ${label.toLowerCase()}`}
+      style={({ pressed }) => [styles.qa, { backgroundColor: c.surface, borderColor: c.line }, pressed && { opacity: 0.75 }]}>
+      <View style={[styles.qaIcon, { backgroundColor: soft }]}><Ionicons name={icon} size={18} color={color} /></View>
+      <Text style={{ fontFamily: font.bodyBold, fontSize: 12.5, color: c.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Cell({ label, value, color }: { label: string; value: string; color: string }) {
+  const { c } = useTheme();
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+      <Text style={{ fontFamily: font.display, fontSize: 15, color }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={{ fontSize: 10, color: c.muted, fontFamily: font.bodyBold, textAlign: 'center' }}>{label}</Text>
     </View>
   );
 }
@@ -333,47 +472,42 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-function SummaryCell({ label, value, color }: { label: string; value: string; color: string }) {
-  const { c } = useTheme();
-  return (
-    <View accessible accessibilityRole="text" accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Text style={{ fontFamily: font.display, fontSize: 13.5, color }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <Text style={{ fontSize: 9.5, color: c.muted, fontFamily: font.bodyBold, letterSpacing: 0.3 }}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 10 },
   eyebrow: { fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1.5, color: '#8aa0d6' },
   iconBtn: { width: 42, height: 42, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 
-  balance: { borderRadius: radius.xl, padding: 20, overflow: 'hidden' },
-  balanceGlow: { position: 'absolute', right: -50, top: -60, width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,176,32,0.16)' },
-  balLabel: { fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1, color: '#9fb4e6' },
-  balValue: { fontFamily: font.displayBold, fontSize: 30, color: '#fff', marginTop: 6, letterSpacing: -0.5 },
-  toPayPill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
-  balSplit: { flexDirection: 'row', alignItems: 'center', marginTop: 18, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingVertical: 12 },
-  balCol: { flex: 1, alignItems: 'center' },
-  balDivider: { width: 1, height: 30, backgroundColor: 'rgba(255,255,255,0.12)' },
-  dotRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  balColLbl: { fontSize: 10.5, color: '#a9bef0' },
-  balColVal: { fontFamily: font.display, fontSize: 13.5, color: '#fff', marginTop: 3 },
+  monthNav: { flexDirection: 'row', alignItems: 'center', marginHorizontal: spacing.lg, marginBottom: 12, borderWidth: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 6 },
+  monthArrow: { width: 38, height: 34, alignItems: 'center', justifyContent: 'center' },
 
-  seg: { flexDirection: 'row', gap: 4, borderRadius: 12, borderWidth: 1, padding: 4 },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
+  hero: { borderRadius: radius.xl, padding: 20, overflow: 'hidden' },
+  heroGlow: { position: 'absolute', right: -50, top: -60, width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(93,255,168,0.10)' },
+  heroLabel: { fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1, color: '#9fb4e6' },
+  heroValue: { fontFamily: font.displayBold, fontSize: 32, letterSpacing: -0.5, flexShrink: 1 },
+  heroSplit: { flexDirection: 'row', alignItems: 'center', marginTop: 16, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingVertical: 12 },
+  heroDiv: { width: 1, height: 30, backgroundColor: 'rgba(255,255,255,0.12)' },
+  heroFoot: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 },
 
-  summary: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, paddingVertical: 14, paddingHorizontal: 8 },
-  sumDiv: { width: 1, height: 26 },
+  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: spacing.lg, marginTop: 14 },
+  qa: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderRadius: 14, paddingVertical: 11 },
+  qaIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 
-  forecast: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, borderWidth: 1, padding: 14 },
-  forecastIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: spacing.lg, marginTop: 12, borderWidth: 1, borderRadius: 12, padding: 11 },
+
+  alert: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 12, marginBottom: 0, borderRadius: 10, padding: 10 },
+  cRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6 },
+  cDiv: { width: 1, height: 28 },
+  cIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 
   catTrack: { height: 5, borderRadius: 3, marginTop: 6, overflow: 'hidden' },
 
-  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5 },
 
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  dayHead: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.lg + 4, marginBottom: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  txIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  plate: { paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 6 },
+  more: { marginHorizontal: spacing.lg, borderWidth: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
 });

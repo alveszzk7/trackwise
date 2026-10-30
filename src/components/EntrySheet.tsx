@@ -19,8 +19,20 @@ const TITLES: Record<EntryKind, string> = {
   veiculo: 'Cadastrar veículo',
 };
 
-/** Data de hoje em ISO (YYYY-MM-DD), formato exigido pelo banco. */
-const todayISO = () => new Date().toISOString().slice(0, 10);
+/** Data de hoje em ISO (YYYY-MM-DD) no fuso do aparelho. Não usar toISOString:
+ *  ele é UTC e, depois das 21h no Brasil, já devolve o dia seguinte. */
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** Hoje em DD/MM/AAAA (valor inicial do campo Data). */
+const todayBR = () => todayISO().split('-').reverse().join('/');
+
+/** Categorias mais usadas — um toque e mantém o "Para onde foi o dinheiro" organizado. */
+const QUICK_CATEGORIES: Record<'receita' | 'despesa', string[]> = {
+  receita: ['Frete', 'Adiantamento de frete', 'Outras receitas'],
+  despesa: ['Diesel', 'Pedágio', 'Manutenção', 'Pneus', 'Salários', 'Seguro', 'Impostos', 'Alimentação', 'Outras despesas'],
+};
 
 /** "24/09/2026" -> "2026-09-24". Devolve null se a data for inválida. */
 export function parseBrDate(v?: string): string | null {
@@ -105,6 +117,9 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
     if (effectiveType) {
       if (num(fields.amount) <= 0) e.amount = 'Informe um valor maior que zero.';
+      const iso = parseBrDate(fields.date ?? todayBR());
+      if (!iso) e.date = 'Data inválida. Use DD/MM/AAAA.';
+      else if (iso > todayISO()) e.date = 'Data no futuro: para algo que ainda vai acontecer, cadastre uma Conta.';
     }
     if (kind === 'viagem') {
       const ki = num(fields.ki);
@@ -155,9 +170,11 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
         }
       } else if (effectiveType) {
         const valor = num(fields.amount) / 100;
-        const cat = fields.category || (effectiveType === 'receita' ? 'Receita' : 'Despesa');
-        const date = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-        addEntry({ type: effectiveType, amount: valor, category: cat, vehicle: fields.vehicle, date });
+        const cat = (fields.category || '').trim() || (effectiveType === 'receita' ? 'Outras receitas' : 'Outras despesas');
+        const isoDate = parseBrDate(fields.date ?? todayBR())!;
+        const date = isoDate.split('-').reverse().slice(0, 2).join('/');
+        const vehicle = (fields.vehicle || '').trim().toUpperCase() || undefined;
+        addEntry({ type: effectiveType, amount: valor, category: cat, vehicle, date, isoDate });
       } else if (kind === 'veiculo') {
         await dbAddVehicle({
           plate: fields.plate.trim().toUpperCase(),
@@ -242,10 +259,24 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
                 <MoneyInput value={fields.amount} onChange={(v) => set('amount', v)} error={!!errors.amount} />
               </Field>
               <Field label={type === 'receita' ? 'Origem' : 'Categoria'}>
-                <Input value={fields.category} onChangeText={(v) => set('category', v)} placeholder={type === 'receita' ? 'Frete concluído' : 'Combustível'} />
+                <View style={styles.quickCats}>
+                  {QUICK_CATEGORIES[type].map((qc) => {
+                    const on = (fields.category || '').trim().toLowerCase() === qc.toLowerCase();
+                    return (
+                      <Pressable key={qc} onPress={() => set('category', qc)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                        style={[styles.quickCat, { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : c.surface2 }]}>
+                        <Text style={{ fontSize: 12, fontFamily: font.bodyBold, color: on ? c.primary : c.muted }}>{qc}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Input value={fields.category} onChangeText={(v) => set('category', v)} placeholder="ou digite outra" />
+              </Field>
+              <Field label="Data" error={errors.date}>
+                <Input value={fields.date ?? todayBR()} onChangeText={(v) => set('date', maskDate(v))} placeholder="DD/MM/AAAA" keyboardType="number-pad" maxLength={10} error={!!errors.date} />
               </Field>
               <Field label="Veículo (opcional)">
-                <Input value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" />
+                <Input value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" autoCapitalize="characters" />
               </Field>
               <View style={{ paddingHorizontal: 22, paddingBottom: 14 }}>
                 <Text style={{ fontSize: 11.5, fontFamily: font.bodyBold, color: c.muted, marginBottom: 7 }}>
@@ -448,5 +479,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.displayBold, fontSize: 18, marginHorizontal: 22, marginBottom: 12 },
   typeToggle: { flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingBottom: 16 },
   receiptBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderRadius: 14, paddingVertical: 14 },
+  quickCats: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 9 },
+  quickCat: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20, borderWidth: 1.5 },
   submit: { marginHorizontal: 22, marginTop: 8, borderRadius: 15, paddingVertical: 15, alignItems: 'center' },
 });

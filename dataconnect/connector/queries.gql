@@ -101,12 +101,13 @@ query ListFinanceEntries($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL
     active @check(expr: "this == true", message: "Acesso desativado")
     role @check(expr: "this in ['admin', 'financeiro']", message: "Só administrador e financeiro veem o caixa")
   }
-  financeEntries(where: { companyId: { eq: $companyId } }, orderBy: { date: DESC }, limit: $limit) {
+  financeEntries(where: { companyId: { eq: $companyId } }, orderBy: [{ date: DESC }, { createdAt: DESC }], limit: $limit) {
     id
     kind
     category
     amount
     date
+    note
   }
 }
 

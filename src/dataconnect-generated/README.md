@@ -828,6 +828,7 @@ export interface ListFinanceEntriesData {
     category: string;
     amount: number;
     date: DateString;
+    note?: string | null;
   } & FinanceEntry_Key)[];
 }
 ```

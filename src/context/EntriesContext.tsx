@@ -14,7 +14,10 @@ export type LocalEntry = {
   amount: number; // em reais
   category: string;
   vehicle?: string;
-  date: string;
+  date: string; // rótulo curto para exibição
+  /** Data do lançamento (AAAA-MM-DD) escolhida pela pessoa. Lançamentos antigos
+   *  na fila não têm — aí vale o dia em que foram criados. */
+  isoDate?: string;
   createdAt: number;
   pendingSync: boolean;
 };
@@ -29,6 +32,12 @@ type EntriesValue = {
 
 const Ctx = createContext<EntriesValue | null>(null);
 const KEY = '@trackwise/entries';
+
+/** AAAA-MM-DD no fuso do aparelho (toISOString é UTC e erra o dia à noite). */
+function localIso(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 export function EntriesProvider({ children }: { children: React.ReactNode }) {
   const { online } = useNetwork();
@@ -63,7 +72,7 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
   const pushToDb = async (item: LocalEntry): Promise<boolean> => {
     if (!dbEnabled) return false;
     try {
-      const iso = new Date(item.createdAt).toISOString().slice(0, 10);
+      const iso = item.isoDate ?? localIso(item.createdAt);
       await dbAddFinanceEntry({
         kind: item.type,
         category: item.category,
