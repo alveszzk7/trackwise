@@ -91,7 +91,7 @@ export const OWNER_EMAIL = 'kauealves584@gmail.com';
  * para gestor, financeiro ou motorista). É só a tela que muda — o servidor
  * continua usando o cargo real da pessoa, então isso nunca dá mais acesso.
  */
-export const PREVIEW_EMAILS: string[] = [OWNER_EMAIL]; // + e-mail do Vinicius (em minúsculas)
+export const PREVIEW_EMAILS: string[] = [OWNER_EMAIL, 'vinicius.freira1@alunos.unis.edu.br']; // sempre em minúsculas
 
 /** Resultado de uma tentativa de login (a tela de login mostra a mensagem certa). */
 export type AuthResult = 'ok' | 'invalid' | 'no-access' | 'verify-email' | 'error';
