@@ -86,6 +86,13 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
 /** Dono da empresa: na primeira entrada, cria a empresa e vira administrador. */
 export const OWNER_EMAIL = 'kauealves584@gmail.com';
 
+/**
+ * Fase de testes: só estes logins podem usar "Ver como" (trocar a VISÃO do app
+ * para gestor, financeiro ou motorista). É só a tela que muda — o servidor
+ * continua usando o cargo real da pessoa, então isso nunca dá mais acesso.
+ */
+export const PREVIEW_EMAILS: string[] = [OWNER_EMAIL]; // + e-mail do Vinicius (em minúsculas)
+
 /** Resultado de uma tentativa de login (a tela de login mostra a mensagem certa). */
 export type AuthResult = 'ok' | 'invalid' | 'no-access' | 'verify-email' | 'error';
 
@@ -145,12 +152,20 @@ type AuthValue = {
   needsPrivacy: boolean;
   /** Registra no servidor o aceite da versão atual da Política de Privacidade. */
   acceptPrivacy: () => Promise<void>;
+  /** Cargo REAL no banco (o `user.role` pode estar trocado pelo "Ver como"). */
+  realRole: Role | null;
+  /** true para os logins de teste (PREVIEW_EMAILS). */
+  canPreview: boolean;
+  /** Cargo simulado no "Ver como" (null = visão normal). */
+  previewRole: Role | null;
+  setPreviewRole: (role: Role | null) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
 const AuthCtx = createContext<AuthValue | null>(null);
 const STORAGE_KEY = '@trackwise/user';
 const ACTIVE_KEY = '@trackwise/lastActive';
+const PREVIEW_KEY = '@trackwise/previewRole';
 
 /** Espera o Firebase restaurar a sessão salva (onAuthStateChanged dispara 1x). */
 function waitForFirebaseUser(): Promise<FirebaseUser | null> {
@@ -164,8 +179,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [previewRole, setPreview] = useState<Role | null>(null);
   const userRef = useRef<User | null>(null);
-  userRef.current = user;
+  userRef.current = user; // sempre o usuário REAL (tempo de sessão usa o cargo real)
 
   const persist = useCallback(async (u: User | null) => {
     setDbCompany(u?.companyId ?? null);
@@ -175,8 +191,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u));
       await AsyncStorage.setItem(ACTIVE_KEY, String(Date.now()));
     } else {
-      await AsyncStorage.multiRemove([STORAGE_KEY, ACTIVE_KEY]);
+      // Saiu: o "Ver como" não pode sobrar para o próximo login no aparelho.
+      setPreview(null);
+      await AsyncStorage.multiRemove([STORAGE_KEY, ACTIVE_KEY, PREVIEW_KEY]);
     }
+  }, []);
+
+  // "Ver como" sobrevive a fechar o app (útil nos testes); some ao sair da conta.
+  useEffect(() => {
+    AsyncStorage.getItem(PREVIEW_KEY)
+      .then((v) => { if (v && isRole(v)) setPreview(v); })
+      .catch(() => {});
   }, []);
 
   const endSession = useCallback(async (reason: string | null) => {
@@ -308,13 +333,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [endSession]);
 
+  const canPreview = !!user && PREVIEW_EMAILS.includes(user.email.toLowerCase());
+  const activePreview = canPreview && previewRole && previewRole !== user?.role ? previewRole : null;
+  // O app inteiro (abas, telas, permissões de tela) enxerga o cargo efetivo.
+  const viewUser = useMemo<User | null>(
+    () => (user && activePreview ? { ...user, role: activePreview } : user),
+    [user, activePreview],
+  );
+
   const value = useMemo<AuthValue>(
     () => ({
-      user,
+      user: viewUser,
       ready,
-      config: user ? ROLE_CONFIG[user.role] : null,
-      can: (section) => canAccess(user?.role, section),
-      canDo: (cap) => canDo(user?.role, cap),
+      config: viewUser ? ROLE_CONFIG[viewUser.role] : null,
+      can: (section) => canAccess(viewUser?.role, section),
+      canDo: (cap) => canDo(viewUser?.role, cap),
+      realRole: user?.role ?? null,
+      canPreview,
+      previewRole: activePreview,
+      setPreviewRole: async (role) => {
+        const next = role && role !== user?.role ? role : null;
+        setPreview(next);
+        try {
+          if (next) await AsyncStorage.setItem(PREVIEW_KEY, next);
+          else await AsyncStorage.removeItem(PREVIEW_KEY);
+        } catch { /* só conveniência de teste */ }
+      },
       notice,
       clearNotice: () => setNotice(null),
       // Login Google: troca o id_token do Google por sessão do Firebase.
@@ -411,7 +455,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Encerra TAMBÉM a sessão do Firebase.
       signOut: async () => endSession(null),
     }),
-    [user, ready, notice, finishSignIn, persist, endSession],
+    [user, viewUser, ready, notice, finishSignIn, persist, endSession, canPreview, activePreview],
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

@@ -15,6 +15,7 @@ import { UsersProvider } from '@/context/UsersContext';
 import { NetworkProvider } from '@/context/NetworkContext';
 import { EntriesProvider } from '@/context/EntriesContext';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { PreviewBanner } from '@/components/PreviewBanner';
 import { useOTAUpdates } from '@/hooks/useOTAUpdates';
 import { usePush } from '@/hooks/usePush';
 import { useDueRemindersBootstrap } from '@/hooks/useDueReminders';
@@ -64,6 +65,7 @@ function RootNavigator() {
         <Stack.Screen name="licencas" options={{ animation: 'slide_from_right' }} />
       </Stack>
       <OfflineBanner />
+      <PreviewBanner />
     </>
   );
 }

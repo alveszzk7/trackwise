@@ -20,7 +20,7 @@ const RBAC: { role: Role; icon: any; desc: string }[] = [
 
 export default function Perfil() {
   const { c, isDark, toggle } = useTheme();
-  const { user, signOut, setAvatar, canDo } = useAuth();
+  const { user, signOut, setAvatar, canDo, canPreview, realRole, setPreviewRole } = useAuth();
   const router = useRouter();
   const [photoSheet, setPhotoSheet] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -148,6 +148,36 @@ export default function Perfil() {
           {checking ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="chevron-forward" size={16} color={c.muted2} />}
         </Pressable>
       </Card>
+
+      {canPreview && realRole ? (
+        <>
+          <SectionHeader title="Modo de teste · Ver como" />
+          <Card style={{ marginHorizontal: spacing.lg }}>
+            <Text style={{ fontSize: 11.5, color: c.muted, lineHeight: 17, paddingHorizontal: 16, paddingTop: 12 }}>
+              Troca só a visão do app para testar cada perfil. Seu acesso real continua sendo {ROLE_CONFIG[realRole].name}.
+            </Text>
+            {RBAC.map((r, i) => {
+              const on = user.role === r.role;
+              return (
+                <Pressable key={r.role} onPress={async () => { await setPreviewRole(r.role); router.replace('/(tabs)'); }}
+                  accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Ver como ${ROLE_CONFIG[r.role].name}`}
+                  style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
+                  <View style={[styles.rIcon, { backgroundColor: on ? c.primarySoft : c.surface2 }]}>
+                    <Ionicons name={r.icon} size={17} color={on ? c.primary : c.text} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>
+                      {ROLE_CONFIG[r.role].name}{r.role === realRole ? ' · seu perfil real' : ''}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: c.muted }}>{r.desc}</Text>
+                  </View>
+                  {on ? <Ionicons name="checkmark-circle" size={19} color={c.primary} /> : null}
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
+      ) : null}
 
       <SectionHeader title="Privacidade e segurança" />
       <Card style={{ marginHorizontal: spacing.lg }}>
