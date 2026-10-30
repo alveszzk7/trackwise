@@ -69,11 +69,13 @@ const DRIVERS = [
 
 /** Rotas usuais (km, frete base R$, pedágio R$). */
 const LANES = [
-  { o: 'São Paulo', d: 'Rio de Janeiro', km: 430, freight: 5200, toll: 210 },
-  { o: 'São Paulo', d: 'Belo Horizonte', km: 590, freight: 6400, toll: 160 },
-  { o: 'Campinas', d: 'Curitiba', km: 500, freight: 5800, toll: 240 },
-  { o: 'São Paulo', d: 'Goiânia', km: 920, freight: 9800, toll: 310 },
-  { o: 'Santos', d: 'São Paulo', km: 80, freight: 1600, toll: 60 },
+  { o: 'São Paulo, SP', d: 'Rio de Janeiro, RJ', km: 430, freight: 5200, toll: 210 },
+  { o: 'São Paulo, SP', d: 'Belo Horizonte, MG', km: 590, freight: 6400, toll: 160 },
+  { o: 'Campinas, SP', d: 'Curitiba, PR', km: 500, freight: 5800, toll: 240 },
+  { o: 'São Paulo, SP', d: 'Goiânia, GO', km: 920, freight: 9800, toll: 310 },
+  { o: 'Santos, SP', d: 'São Paulo, SP', km: 80, freight: 1600, toll: 60 },
+  { o: 'Curitiba, PR', d: 'Joinville, SC', km: 130, freight: 2200, toll: 40 },
+  { o: 'Uberlândia, MG', d: 'Ribeirão Preto, SP', km: 290, freight: 3900, toll: 90 },
 ];
 
 const DIESEL = 6.19; // R$/L

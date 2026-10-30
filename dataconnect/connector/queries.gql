@@ -136,6 +136,29 @@ query ListTrips($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED
   }
 }
 
+# Histórico do MOTORISTA: só as viagens que a própria pessoa lançou (ownerUid é
+# gravado pelo servidor com o auth.uid na criação — não dá para ver a de outro).
+# Sem frete: o motorista vê para onde foi, não a margem da empresa.
+query MyTrips($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
+  member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+    @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+    active @check(expr: "this == true", message: "Acesso desativado")
+  }
+  trips(
+    where: { companyId: { eq: $companyId }, ownerUid: { eq_expr: "auth.uid" } }
+    orderBy: [{ date: DESC }, { createdAt: DESC }]
+    limit: $limit
+  ) {
+    id
+    date
+    origin
+    destination
+    distanceKm
+    status
+    vehicle { plate }
+  }
+}
+
 query ListFuelEntries($companyId: UUID!, $limit: Int) @auth(level: USER_EMAIL_VERIFIED) {
   member(key: { companyId: $companyId, email_expr: "auth.token.email" })
     @redact @check(expr: "this != null", message: "Sem acesso a esta empresa") {

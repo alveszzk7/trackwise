@@ -15,6 +15,8 @@ import {
   listFinanceEntries,
   listTelemetryAlerts,
   listTrips,
+  myTrips,
+  type MyTripsData,
   listFuelEntries,
   listPayables,
   addPayable,
@@ -256,6 +258,14 @@ export async function dbFindVehicleIdByPlate(plate?: string | null): Promise<str
 
 export async function dbListTrips(limit = 50): Promise<DbTrip[]> {
   const res = await listTrips({ companyId: company(), limit });
+  return res.data.trips;
+}
+
+export type DbMyTrip = MyTripsData['trips'][number];
+
+/** Viagens que a PRÓPRIA pessoa lançou (histórico do motorista; qualquer cargo). */
+export async function dbMyTrips(limit = 500): Promise<DbMyTrip[]> {
+  const res = await myTrips({ companyId: company(), limit });
   return res.data.trips;
 }
 

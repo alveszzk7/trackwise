@@ -16,6 +16,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListDrivers*](#listdrivers)
   - [*ListFinanceEntries*](#listfinanceentries)
   - [*ListTrips*](#listtrips)
+  - [*MyTrips*](#mytrips)
   - [*ListFuelEntries*](#listfuelentries)
   - [*ListTelemetryAlerts*](#listtelemetryalerts)
   - [*ListDocuments*](#listdocuments)
@@ -1017,6 +1018,128 @@ const ref = listTripsRef({ companyId: ..., limit: ..., });
 // You can also pass in a `DataConnect` instance to the `QueryRef` function.
 const dataConnect = getDataConnect(connectorConfig);
 const ref = listTripsRef(dataConnect, listTripsVars);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.trips);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.trips);
+});
+```
+
+## MyTrips
+You can execute the `MyTrips` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+myTrips(vars: MyTripsVariables, options?: ExecuteQueryOptions): QueryPromise<MyTripsData, MyTripsVariables>;
+
+interface MyTripsRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MyTripsVariables): QueryRef<MyTripsData, MyTripsVariables>;
+}
+export const myTripsRef: MyTripsRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+myTrips(dc: DataConnect, vars: MyTripsVariables, options?: ExecuteQueryOptions): QueryPromise<MyTripsData, MyTripsVariables>;
+
+interface MyTripsRef {
+  ...
+  (dc: DataConnect, vars: MyTripsVariables): QueryRef<MyTripsData, MyTripsVariables>;
+}
+export const myTripsRef: MyTripsRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the myTripsRef:
+```typescript
+const name = myTripsRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `MyTrips` query requires an argument of type `MyTripsVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface MyTripsVariables {
+  companyId: UUIDString;
+  limit?: number | null;
+}
+```
+### Return Type
+Recall that executing the `MyTrips` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `MyTripsData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface MyTripsData {
+  trips: ({
+    id: UUIDString;
+    date: DateString;
+    origin: string;
+    destination: string;
+    distanceKm: number;
+    status: string;
+    vehicle?: {
+      plate: string;
+    };
+  } & Trip_Key)[];
+}
+```
+### Using `MyTrips`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, myTrips, MyTripsVariables } from '@firebasegen/default-connector';
+
+// The `MyTrips` query requires an argument of type `MyTripsVariables`:
+const myTripsVars: MyTripsVariables = {
+  companyId: ..., 
+  limit: ..., // optional
+};
+
+// Call the `myTrips()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await myTrips(myTripsVars);
+// Variables can be defined inline as well.
+const { data } = await myTrips({ companyId: ..., limit: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await myTrips(dataConnect, myTripsVars);
+
+console.log(data.trips);
+
+// Or, you can use the `Promise` API.
+myTrips(myTripsVars).then((response) => {
+  const data = response.data;
+  console.log(data.trips);
+});
+```
+
+### Using `MyTrips`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, myTripsRef, MyTripsVariables } from '@firebasegen/default-connector';
+
+// The `MyTrips` query requires an argument of type `MyTripsVariables`:
+const myTripsVars: MyTripsVariables = {
+  companyId: ..., 
+  limit: ..., // optional
+};
+
+// Call the `myTripsRef()` function to get a reference to the query.
+const ref = myTripsRef(myTripsVars);
+// Variables can be defined inline as well.
+const ref = myTripsRef({ companyId: ..., limit: ..., });
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = myTripsRef(dataConnect, myTripsVars);
 
 // Call `executeQuery()` on the reference to execute the query.
 // You can use the `await` keyword to wait for the promise to resolve.

@@ -297,6 +297,7 @@ function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
       {/* Jornada real com avisos de parada (substitui o cartão de veículo fictício). */}
       <DriveCard />
 
+      <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Minhas viagens" desc="Cidades por onde passei e km rodados" onPress={() => router.push('/minhas-viagens')} />
       <BigButton icon="map-outline" bg={c.primarySoft} fg={c.primary} title="Lançar viagem já feita" desc="Origem, destino e hodômetro" onPress={() => onOpen('viagem')} />
       <BigButton icon="navigate" bg={c.primarySoft} fg={c.primary} title="Rastrear pelo celular" desc="Compartilha sua posição no mapa da frota" onPress={() => router.push('/rastrear' as any)} />
       <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />

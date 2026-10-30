@@ -7,8 +7,8 @@
  * Dados do controlador: preencha com os dados da empresa cliente que contrata o
  * app (é ela a controladora dos dados dos funcionários e motoristas).
  */
-export const PRIVACY_VERSION = '2026-10-27.2';
-export const PRIVACY_UPDATED_AT = '27 de outubro de 2026';
+export const PRIVACY_VERSION = '2026-10-30.1';
+export const PRIVACY_UPDATED_AT = '30 de outubro de 2026';
 
 export const CONTROLLER = {
   name: 'Elevon Tech',
@@ -33,7 +33,8 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
     title: '2. Dados que tratamos',
     body: [
       '• Cadastro e acesso: nome, e-mail, perfil de acesso (administrador, gestor, financeiro ou motorista), foto de perfil (opcional, fica só no seu aparelho) e registros de entrada e saída do app.',
-      '• Localização: posição do veículo (latitude, longitude, velocidade, data e hora), enviada pelo rastreador instalado no caminhão ou pelo celular do motorista quando o modo motorista está ligado.',
+      '• Localização: posição do veículo (latitude, longitude, velocidade, data e hora), enviada pelo rastreador instalado no caminhão ou pelo celular do motorista quando o modo motorista ou uma viagem está ativa.',
+      '• Histórico de viagens: cidades de saída e chegada, datas, km e caminhão de cada viagem — o motorista vê o próprio histórico.',
       '• Jornada: horários de direção e de pausa do motorista, para os avisos de descanso.',
       '• Operação: viagens, abastecimentos, hodômetro, manutenção, documentos de veículos e motoristas (CNH, CRLV, ANTT etc. — número e validade) e alertas de telemetria.',
       '• Financeiro: lançamentos de receita e despesa, contas a pagar e a receber. As fotos de comprovantes que você anexar ficam só no seu aparelho.',
@@ -58,7 +59,9 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
     body: [
       '• Google Firebase (Google Cloud, servidores em São Paulo — southamerica-east1): login, banco de dados e notificações.',
       '• Expo (EAS): entrega das atualizações do aplicativo; recebe só dados técnicos do aparelho (versão do app e do sistema, endereço IP) para baixar a atualização.',
-      '• Google Maps: exibição do mapa da frota.',
+      '• Google Maps: exibição do mapa da frota e do mapa da viagem (trânsito ao vivo).',
+      '• Serviço de rotas (OSRM / OpenStreetMap, servidores na Europa): quando o motorista inicia uma viagem, recebe só as coordenadas de saída e de chegada para calcular o caminho pela estrada — sem nome, e-mail ou placa. A transferência internacional segue as garantias do art. 33 da LGPD.',
+      '• Geolocalização do celular (Google/Apple): transforma o GPS no nome da cidade de saída e a cidade escolhida em coordenadas.',
       '• xAI (Grok) ou Google (Gemini): só quando você usa o assistente de IA ou a avaliação por IA — recebe o texto da pergunta ou os números da avaliação, sem e-mail nem documentos. Esses serviços podem processar dados fora do Brasil, com as garantias do art. 33 da LGPD.',
       '• Fornecedor do rastreador (ex.: Hinova): posição do veículo, quando a empresa contrata esse serviço.',
       '• Autoridades públicas, quando houver ordem judicial ou obrigação legal.',

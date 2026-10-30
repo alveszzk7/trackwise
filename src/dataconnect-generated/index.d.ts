@@ -601,6 +601,25 @@ export interface MyMembershipsData {
   })[];
 }
 
+export interface MyTripsData {
+  trips: ({
+    id: UUIDString;
+    date: DateString;
+    origin: string;
+    destination: string;
+    distanceKm: number;
+    status: string;
+    vehicle?: {
+      plate: string;
+    };
+  } & Trip_Key)[];
+}
+
+export interface MyTripsVariables {
+  companyId: UUIDString;
+  limit?: number | null;
+}
+
 export interface Payable_Key {
   id: UUIDString;
   __typename?: 'Payable_Key';
@@ -1063,6 +1082,18 @@ export const listTripsRef: ListTripsRef;
 
 export function listTrips(vars: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
 export function listTrips(dc: DataConnect, vars: ListTripsVariables, options?: ExecuteQueryOptions): QueryPromise<ListTripsData, ListTripsVariables>;
+
+interface MyTripsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MyTripsVariables): QueryRef<MyTripsData, MyTripsVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MyTripsVariables): QueryRef<MyTripsData, MyTripsVariables>;
+  operationName: string;
+}
+export const myTripsRef: MyTripsRef;
+
+export function myTrips(vars: MyTripsVariables, options?: ExecuteQueryOptions): QueryPromise<MyTripsData, MyTripsVariables>;
+export function myTrips(dc: DataConnect, vars: MyTripsVariables, options?: ExecuteQueryOptions): QueryPromise<MyTripsData, MyTripsVariables>;
 
 interface ListFuelEntriesRef {
   /* Allow users to create refs without passing in DataConnect */
