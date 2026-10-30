@@ -7,44 +7,75 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { Card, SectionHeader, KpiCard, Hero, StatusPill } from '@/components/ui';
-import { CashflowChart, CashPoint, Sparkline } from '@/components/Charts';
-import { forecastCashflow, brl } from '@/services/projections';
+import { CashflowChart, Sparkline } from '@/components/Charts';
+import { brl } from '@/services/projections';
 import { useFleetCosts } from '@/hooks/useFleetCosts';
 import { useAlerts } from '@/hooks/useAlerts';
-import { useHomeStats } from '@/hooks/useHomeStats';
+import { useHomeStats, type TrackingStats } from '@/hooks/useHomeStats';
+import { useEntries } from '@/context/EntriesContext';
 import { DriveCard } from '@/components/DriveCard';
 import { TruckIcon } from '@/components/TruckIcon';
 import { Avatar } from '@/components/Avatar';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
-import { kpis, vehicles, m2m, operational } from '@/data/mock';
-import { financeKpis, financeCashflow } from '@/data/finance';
-import { unreadCount } from '@/data/notifications';
+import {
+  addMonths, balanceUntil, changePct, fromLocalEntry, isoDate, monthLabel, monthOf, monthlySeries,
+  payablesSummary, summarizeMonth,
+} from '@/services/cash';
 
 const TODAY = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+
+/** "▲ 12% vs. mês ant." — null quando não há mês anterior para comparar. */
+const vsPrev = (now: number, before: number) => {
+  const p = changePct(now, before);
+  return p == null ? null : { text: `${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(0)}% vs. mês ant.`, up: p >= 0 };
+};
+
+/** "agora", "8 min", "3 h", "2 dias". */
+function ago(iso: string): string {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (min < 1) return 'agora';
+  if (min < 60) return `${min} min`;
+  if (min < 1440) return `${Math.round(min / 60)} h`;
+  const d = Math.round(min / 1440);
+  return `${d} dia${d > 1 ? 's' : ''}`;
+}
 
 export default function Home() {
   const { c } = useTheme();
   const { user, can } = useAuth();
   const router = useRouter();
+  const { entries } = useEntries();
   const [range, setRange] = useState<'3' | '6' | '12'>('6');
   const [sheet, setSheet] = useState<EntryKind | null>(null);
-
-  const chartData = useMemo<CashPoint[]>(() => {
-    const s = financeCashflow[range];
-    const base: CashPoint[] = s.labels.map((label, i) => ({ label, inc: s.inc[i], exp: s.exp[i] }));
-    const f = forecastCashflow(s.labels, s.inc, s.exp, range === '3' ? 2 : 3);
-    const proj: CashPoint[] = f.labels.map((label, i) => ({ label, inc: f.inc[i], exp: f.exp[i], projected: true }));
-    return [...base, ...proj];
-  }, [range]);
 
   const isDriverRole = user?.role === 'operador';
   const alerts = useAlerts({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
   const stats = useHomeStats({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
   const kmFmt = (n: number) => `${Math.round(n).toLocaleString('pt-BR')} km`;
-  const costlyRows = stats.costly.length > 0
-    ? stats.costly.map((v) => ({ key: v.plate, plate: v.plate, model: v.model, sub: `${brl(v.costPerKm)}/km · ${Math.round(v.km)} km`, right: brl(v.totalCost), id: undefined as string | undefined }))
-    : vehicles.slice(0, 3).map((v) => ({ key: v.id, plate: v.plate, model: v.model, sub: `${v.costPerKm}/km · ${v.kmMonth} km`, right: v.totalCost, id: v.id as string | undefined }));
+
+  // Mesmas contas do Caixa: banco + fila offline do aparelho.
+  const today = isoDate(new Date());
+  const ym = monthOf(today);
+  const fin = useMemo(() => {
+    const txs = [...entries.map(fromLocalEntry), ...stats.txs];
+    const month = summarizeMonth(txs, ym);
+    const prev = summarizeMonth(txs, addMonths(ym, -1));
+    const six = monthlySeries(txs, ym, 6);
+    return {
+      has: txs.length > 0,
+      month,
+      prev,
+      balance: balanceUntil(txs, ym),
+      pay: payablesSummary(stats.payables, today),
+      six,
+      series: monthlySeries(txs, ym, Number(range)),
+    };
+  }, [entries, stats.txs, stats.payables, ym, today, range]);
+  const hasChart = fin.series.some((p) => p.inc > 0 || p.exp > 0);
+  const incTrend = vsPrev(fin.month.inc, fin.prev.inc);
+  const expTrend = vsPrev(fin.month.exp, fin.prev.exp);
+  const dash = (v: string) => (stats.loading ? '—' : v);
 
   if (!user) return null;
   const isDriver = user.role === 'operador';
@@ -69,8 +100,6 @@ export default function Home() {
             <Ionicons name="notifications-outline" size={20} color={c.text} />
             {alerts.total > 0 ? (
               <View style={[styles.dot, { backgroundColor: c.bad, borderColor: c.surface }]} />
-            ) : unreadCount > 0 ? (
-              <View style={[styles.dot, { backgroundColor: c.amber, borderColor: c.surface }]} />
             ) : null}
           </Pressable>
         </View>
@@ -82,46 +111,60 @@ export default function Home() {
             <AlertsCard a={alerts} canFinance={can('finance')} canFleet={can('fleet')} />
 
             {can('finance') && (
-              <View style={{ paddingHorizontal: spacing.lg }}>
+              <Pressable onPress={() => router.push('/(tabs)/financeiro')} accessibilityRole="button" accessibilityLabel={`Saldo em caixa ${brl(fin.balance)}. Abrir o Caixa`}
+                style={({ pressed }) => [{ paddingHorizontal: spacing.lg }, pressed && { opacity: 0.85 }]}>
                 <Hero>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.heroLabel}>Saldo em caixa · realizado</Text>
-                      <Text style={styles.heroBalance}>{financeKpis.balance}</Text>
-                      <Text style={styles.heroSub}>A pagar em set · {financeKpis.toPayMonth}</Text>
+                      <Text style={[styles.heroBalance, fin.balance < 0 && { color: '#FF8A80' }]} numberOfLines={1} adjustsFontSizeToFit>
+                        {dash(brl(fin.balance))}
+                      </Text>
+                      <Text style={[styles.heroSub, fin.pay.overdueCount > 0 && { color: '#FFB4AE', fontFamily: font.bodyBold }]}>
+                        {stats.loading ? ' '
+                          : stats.financeError ? 'Sem conexão — puxe o Caixa para atualizar'
+                          : fin.pay.overdueCount > 0 ? `⚠ ${fin.pay.overdueCount} conta(s) vencida(s) · ${brl(fin.pay.overdueAmount)}`
+                          : fin.pay.monthToPay > 0 ? `A pagar até o fim do mês · ${brl(fin.pay.monthToPay)}`
+                          : !fin.has ? 'Lance a primeira receita ou despesa'
+                          : 'Nenhuma conta a pagar este mês'}
+                      </Text>
                     </View>
-                    <View style={{ paddingTop: 4 }}>
-                      <Sparkline values={financeCashflow['6'].inc} color="#8fd0ff" width={88} height={42} />
-                    </View>
+                    {fin.six.some((p) => p.inc > 0 || p.exp > 0) ? (
+                      <View style={{ paddingTop: 4 }}>
+                        <Sparkline values={fin.six.map((p) => p.inc - p.exp)} color="#8fd0ff" width={88} height={42} />
+                      </View>
+                    ) : null}
                   </View>
                   <View style={{ flexDirection: 'row', gap: 22, marginTop: 16 }}>
-                    <MiniStat label="Entradas" value={financeKpis.revenue} />
-                    <MiniStat label="Saídas" value={financeKpis.expense} />
-                    <MiniStat label="Pendente" value={financeKpis.toPayTotal} />
+                    <MiniStat label={`Entradas · ${monthLabel(ym).split(' ')[0]}`} value={dash(brl(fin.month.inc))} />
+                    <MiniStat label="Saídas" value={dash(brl(fin.month.exp))} />
+                    <MiniStat label="Resultado" value={dash(brl(fin.month.result))} />
                   </View>
                 </Hero>
-              </View>
+              </Pressable>
             )}
 
             {/* KPIs */}
             <View style={styles.grid}>
               {can('finance') && (
                 <>
-                  <KpiCard label="Entradas (pagas)" value={stats.hasFinance ? brl(stats.revenue) : financeKpis.revenue} trend={stats.hasFinance ? undefined : 'Jul + Ago'} trendUp
+                  <KpiCard label="Entradas no mês" value={dash(brl(fin.month.inc))} trend={incTrend?.text} trendUp={incTrend?.up ?? true}
                     icon={<Badge bg={c.goodSoft} fg={c.good} name="trending-up" />}
-                    spark={<Sparkline values={financeCashflow['6'].inc} color={c.good} width={52} height={22} />} />
-                  <KpiCard label="Saídas (pagas)" value={stats.hasFinance ? brl(stats.expense) : financeKpis.expense} trend={stats.hasFinance ? undefined : 'Jul + Ago'}
+                    spark={<Sparkline values={fin.six.map((p) => p.inc)} color={c.good} width={52} height={22} />} />
+                  {/* Saída que sobe é ruim: a seta fica vermelha quando aumenta. */}
+                  <KpiCard label="Saídas no mês" value={dash(brl(fin.month.exp))} trend={expTrend?.text} trendUp={expTrend ? !expTrend.up : true}
                     icon={<Badge bg={c.badSoft} fg={c.bad} name="trending-down" />}
-                    spark={<Sparkline values={financeCashflow['6'].exp} color={c.bad} width={52} height={22} />} />
+                    spark={<Sparkline values={fin.six.map((p) => p.exp)} color={c.bad} width={52} height={22} />} />
                 </>
               )}
               {can('fleet') && (
                 <>
-                  <KpiCard label="Rodados no mês" value={stats.hasFleet && stats.kmMonth > 0 ? kmFmt(stats.kmMonth) : kpis.kmMonth}
-                    trend={stats.hasFleet && stats.kmMonth > 0 ? `${stats.tripsMonth} viage${stats.tripsMonth === 1 ? 'm' : 'ns'}` : '▲ 24 viagens'} trendUp
+                  <KpiCard label="Rodados no mês" value={dash(kmFmt(stats.kmMonth))}
+                    trend={stats.loading ? undefined : `${stats.tripsMonth} viage${stats.tripsMonth === 1 ? 'm' : 'ns'}`} trendUp
                     icon={<Badge bg={c.primarySoft} fg={c.primary} name="speedometer" />}
-                    spark={<Sparkline values={operational.kmPerDay.values} color={c.primary} width={52} height={22} />} />
-                  <KpiCard label="Veículos ativos" value={stats.hasFleet ? String(stats.vehiclesActive) : kpis.vehiclesActive}
+                    spark={<Sparkline values={stats.kmLast7} color={c.primary} width={52} height={22} />} />
+                  <KpiCard label="Veículos ativos" value={dash(String(stats.vehiclesActive))}
+                    trend={stats.loading || !stats.vehiclesTotal ? undefined : `de ${stats.vehiclesTotal} na frota`} trendUp
                     icon={
                       <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.amberSoft, alignItems: 'center', justifyContent: 'center' }}>
                         <TruckIcon size={20} color="#C9860C" />
@@ -140,13 +183,23 @@ export default function Home() {
                     <Segmented value={range} onChange={setRange} />
                   </View>
                   <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
-                    <CashflowChart data={chartData} height={172} />
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
-                      <MiniLegend color={c.good} label="Entradas" />
-                      <MiniLegend color={c.bad} label="Saídas" />
-                      <MiniLegend color={c.primary} label="Resultado" />
-                      <MiniLegend color={c.muted2} label="Projeção" />
-                    </View>
+                    {hasChart ? (
+                      <>
+                        <CashflowChart data={fin.series.map((p) => ({ label: p.label, inc: p.inc, exp: p.exp }))} height={172} />
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+                          <MiniLegend color={c.good} label="Entradas" />
+                          <MiniLegend color={c.bad} label="Saídas" />
+                          <MiniLegend color={c.primary} label="Resultado" />
+                        </View>
+                      </>
+                    ) : (
+                      <View style={{ alignItems: 'center', paddingVertical: 26, gap: 6 }}>
+                        <Ionicons name="bar-chart-outline" size={26} color={c.muted2} />
+                        <Text style={{ fontSize: 12.5, color: c.muted, textAlign: 'center' }}>
+                          {stats.loading ? 'Carregando…' : 'Sem lançamentos no período. O gráfico aparece com a primeira receita ou despesa.'}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 </Card>
                 <RealCostsCard />
@@ -162,49 +215,37 @@ export default function Home() {
               {can('fleet') && <Qa icon="water-outline" bg={c.amberSoft} fg="#C9860C" label="Abastecer" onPress={() => setSheet('abastecimento')} />}
               {can('fleet') && <Qa icon="cloud-upload-outline" bg={c.primarySoft} fg={c.primary} label="CT-e" onPress={() => router.push('/importar-cte' as any)} />}            </View>
 
-            {/* M2M ao vivo */}
-            {can('fleet') && (
+            {/* Rastreamento ao vivo (última posição real de cada veículo) */}
+            {can('fleet') && stats.tracking && (
               <>
-                <SectionHeader title="Trackwise M2M · ao vivo" action="Painel" onAction={() => router.push('/(tabs)/m2m')} />
-                <View style={{ paddingHorizontal: spacing.lg }}>
-                  <LinearGradient colors={[c.m2mFrom, c.m2mTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.m2m}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons name="radio-outline" size={20} color="#eafff6" />
-                      <Text style={{ color: '#eafff6', fontFamily: font.bodyBold, fontSize: 14 }}>Conectividade da frota</Text>
-                      <View style={styles.liveTag}>
-                        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#5dffa8' }} />
-                        <Text style={{ color: '#eafff6', fontFamily: font.bodyBold, fontSize: 10.5 }}>AO VIVO</Text>
-                      </View>
-                    </View>
-                    <Text style={{ color: '#eafff6', fontFamily: font.display, fontSize: 15, marginTop: 12 }}>
-                      {m2m.online} veículos online
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
-                      <MiniStat label="Dados hoje" value={m2m.dataToday} light />
-                      <MiniStat label="SIMs ativos" value={m2m.activeSims} light />
-                      <MiniStat label="Latência" value={m2m.latency} light />
-                    </View>
-                  </LinearGradient>
-                </View>
+                <SectionHeader title="Rastreamento ao vivo" action="Mapa" onAction={() => router.push('/(tabs)/m2m')} />
+                <TrackingCard t={stats.tracking} onSetup={() => router.push('/(tabs)/frota')} />
               </>
             )}
 
             {/* Top veículos */}
-            {can('fleet') && (
+            {can('fleet') && !stats.loading && (
               <>
                 <SectionHeader title="Veículos mais custosos" action={stats.costly.length > 0 ? 'Rentabilidade' : 'Frota'} onAction={() => router.push((stats.costly.length > 0 ? '/rentabilidade' : '/(tabs)/frota') as any)} />
-                <Card style={{ marginHorizontal: spacing.lg }}>
-                  {costlyRows.map((v, i) => (
-                    <Pressable key={v.key} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}
-                      onPress={() => router.push((v.id ? `/veiculo/${v.id}` : '/rentabilidade') as any)}>
+                <Card style={{ marginHorizontal: spacing.lg, marginBottom: 16 }}>
+                  {stats.costly.length === 0 ? (
+                    <View style={[styles.row, { gap: 12 }]}>
+                      <Ionicons name="analytics-outline" size={20} color={c.muted2} />
+                      <Text style={{ flex: 1, fontSize: 12.5, color: c.muted, lineHeight: 18 }}>
+                        Registre viagens com abastecimento para ver quanto cada veículo custa por km.
+                      </Text>
+                    </View>
+                  ) : stats.costly.map((v, i) => (
+                    <Pressable key={v.plate} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}
+                      onPress={() => router.push('/rentabilidade' as any)} accessibilityRole="button">
                       <View style={[styles.rank, { backgroundColor: c.surface2 }]}>
                         <Text style={{ fontFamily: font.display, color: c.muted }}>{i + 1}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }}>{v.plate}{v.model ? ` · ${v.model}` : ''}</Text>
-                        <Text style={{ fontSize: 11, color: c.muted }}>{v.sub}</Text>
+                        <Text style={{ fontSize: 11, color: c.muted }}>{brl(v.costPerKm)}/km · {Math.round(v.km).toLocaleString('pt-BR')} km</Text>
                       </View>
-                      <Text style={{ fontFamily: font.display, color: c.text }}>{v.right}</Text>
+                      <Text style={{ fontFamily: font.display, color: c.text }}>{brl(v.totalCost)}</Text>
                     </Pressable>
                   ))}
                 </Card>
@@ -278,6 +319,51 @@ function AlertsCard({ a, canFinance, canFleet }: { a: ReturnType<typeof useAlert
           );
         })}
       </Card>
+    </View>
+  );
+}
+
+/** Rastreamento real: quantos rastreadores mandaram posição nos últimos 15 min. */
+function TrackingCard({ t, onSetup }: { t: TrackingStats; onSetup: () => void }) {
+  const { c } = useTheme();
+  const live = t.online > 0;
+  const stopped = t.online - t.moving;
+  const noSignal = t.withDevice - t.online;
+  return (
+    <View style={{ paddingHorizontal: spacing.lg }}>
+      <LinearGradient colors={[c.m2mFrom, c.m2mTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.m2m}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Ionicons name="radio-outline" size={20} color="#eafff6" />
+          <Text style={{ color: '#eafff6', fontFamily: font.bodyBold, fontSize: 14 }}>Frota conectada</Text>
+          <View style={styles.liveTag}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: live ? '#5dffa8' : '#9fb4c8' }} />
+            <Text style={{ color: '#eafff6', fontFamily: font.bodyBold, fontSize: 10.5 }}>{live ? 'AO VIVO' : 'SEM SINAL'}</Text>
+          </View>
+        </View>
+
+        {t.withDevice === 0 ? (
+          <Pressable onPress={onSetup} accessibilityRole="button" accessibilityLabel="Vincular rastreador na frota">
+            <Text style={{ color: '#eafff6', fontFamily: font.display, fontSize: 15, marginTop: 12 }}>Nenhum rastreador conectado</Text>
+            <Text style={{ color: '#c9f5e2', fontSize: 12, marginTop: 4, lineHeight: 17 }}>
+              Vincule o IMEI do rastreador ao veículo na Frota, ou ative “Rastrear pelo celular” no app do motorista. ›
+            </Text>
+          </Pressable>
+        ) : (
+          <>
+            <Text style={{ color: '#eafff6', fontFamily: font.display, fontSize: 15, marginTop: 12 }}>
+              {t.online} de {t.withDevice} rastreador{t.withDevice > 1 ? 'es' : ''} online
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
+              <MiniStat label="Em movimento" value={String(t.moving)} light />
+              <MiniStat label="Parados" value={String(stopped)} light />
+              <MiniStat label="Sem sinal" value={String(noSignal)} light />
+            </View>
+            {t.lastSeenAt ? (
+              <Text style={{ color: '#c9f5e2', fontSize: 11, marginTop: 10 }}>Última posição recebida há {ago(t.lastSeenAt)}</Text>
+            ) : null}
+          </>
+        )}
+      </LinearGradient>
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import {
-  addMonths, balanceUntil, categoryBreakdown, changePct, daysBetween, groupByDay, monthLabel,
+  addDaysIso, fromDbPayable, fromLocalEntry, addMonths, balanceUntil, categoryBreakdown, changePct, daysBetween, groupByDay, monthLabel,
   monthlySeries, payablesSummary, plateFromNote, summarizeMonth, type CashTx, type CashPayable,
 } from '../cash';
 
@@ -87,6 +87,25 @@ describe('payablesSummary', () => {
     expect(s).toMatchObject({ toPay: 3000, toReceive: 5000, overdueCount: 1, overdueAmount: 1000, dueSoonCount: 2 });
     expect(s.monthToPay).toBe(1000); // só o que vence até o fim do mês
     expect(s.monthToReceive).toBe(5000);
+  });
+});
+
+describe('conversores e datas extras', () => {
+  it('soma dias atravessando o mês', () => {
+    expect(addDaysIso('2026-10-30', 3)).toBe('2026-11-02');
+    expect(addDaysIso('2026-03-01', -1)).toBe('2026-02-28');
+  });
+  it('lançamento local usa a data escolhida e marca como pendente', () => {
+    const t = fromLocalEntry({ id: 'x', type: 'despesa', category: 'Diesel', amount: 50, vehicle: 'RTK-2F19', isoDate: '2026-10-01', createdAt: Date.now(), pendingSync: true });
+    expect(t).toMatchObject({ date: '2026-10-01', pending: true, note: 'Diesel · RTK-2F19' });
+  });
+  it('lançamento local antigo (sem isoDate) cai no dia de criação', () => {
+    const created = new Date(2026, 9, 15, 23, 30).getTime(); // 23h30 local: não pode virar dia 16
+    expect(fromLocalEntry({ id: 'y', type: 'receita', category: 'Frete', amount: 1, createdAt: created, pendingSync: false }).date).toBe('2026-10-15');
+  });
+  it('conta do banco normaliza tipo e datas', () => {
+    expect(fromDbPayable({ id: 'p', kind: 'receber', description: 'X', amount: 9, dueDate: '2026-11-05', paidAt: null }))
+      .toMatchObject({ kind: 'receber', dueDate: '2026-11-05', paidAt: null });
   });
 });
 

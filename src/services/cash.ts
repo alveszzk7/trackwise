@@ -38,6 +38,12 @@ export function isoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** Soma `delta` dias a uma data ISO. */
+export function addDaysIso(iso: string, delta: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return isoDate(new Date(y, m - 1, d + delta));
+}
+
 /** "AAAA-MM" do mês de uma data ISO. */
 export const monthOf = (iso: string) => iso.slice(0, 7);
 
@@ -78,6 +84,46 @@ export function plateFromNote(note?: string | null): string | null {
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+// ---- conversores (banco / fila offline -> formato do caixa) ------------------
+// Caixa e Home usam os mesmos, então os números das duas telas sempre batem.
+
+/** Lançamento vindo do banco (ListFinanceEntries). */
+export function fromDbEntry(e: { id: string; kind: string; category: string; amount: number; date: string; note?: string | null }): CashTx {
+  return {
+    id: e.id,
+    kind: e.kind === 'receita' ? 'receita' : 'despesa',
+    category: e.category,
+    amount: e.amount,
+    date: String(e.date).slice(0, 10),
+    note: e.note ?? null,
+  };
+}
+
+/** Lançamento ainda na fila do aparelho (EntriesContext). */
+export function fromLocalEntry(e: { id: string; type: CashKind; category: string; amount: number; vehicle?: string; isoDate?: string; createdAt: number; pendingSync: boolean }): CashTx {
+  return {
+    id: e.id,
+    kind: e.type,
+    category: e.category,
+    amount: e.amount,
+    date: e.isoDate ?? isoDate(new Date(e.createdAt)),
+    note: e.vehicle ? `${e.category} · ${e.vehicle}` : null,
+    pending: e.pendingSync,
+  };
+}
+
+/** Conta vinda do banco (ListPayables). */
+export function fromDbPayable(p: { id: string; kind: string; description: string; amount: number; dueDate: string; paidAt?: string | null }): CashPayable {
+  return {
+    id: p.id,
+    kind: p.kind === 'receber' ? 'receber' : 'pagar',
+    description: p.description,
+    amount: p.amount,
+    dueDate: String(p.dueDate).slice(0, 10),
+    paidAt: p.paidAt ? String(p.paidAt).slice(0, 10) : null,
+  };
+}
 
 export type MonthSummary = { inc: number; exp: number; result: number; margin: number; count: number };
 

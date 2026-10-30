@@ -15,8 +15,9 @@ import { dbEnabled, dbListFinanceEntries, dbListPayables } from '@/services/db';
 import { brl, brlK } from '@/services/projections';
 import { exportFinanceReport } from '@/services/report';
 import {
-  addMonths, balanceUntil, categoryBreakdown, changePct, groupByDay, isoDate, monthLabel, monthOf,
-  monthlySeries, payablesSummary, plateFromNote, summarizeMonth, type CashPayable, type CashTx,
+  addMonths, balanceUntil, categoryBreakdown, changePct, fromDbEntry, fromDbPayable, fromLocalEntry, groupByDay,
+  isoDate, monthLabel, monthOf, monthlySeries, payablesSummary, plateFromNote, summarizeMonth,
+  type CashPayable, type CashTx,
 } from '@/services/cash';
 
 type Filter = 'todas' | 'entradas' | 'saidas';
@@ -52,22 +53,8 @@ export default function Caixa() {
     setError(null);
     try {
       const [rows, ps] = await Promise.all([dbListFinanceEntries(2000), dbListPayables(500)]);
-      setDbTx(rows.map((e) => ({
-        id: e.id,
-        kind: e.kind === 'receita' ? 'receita' : 'despesa',
-        category: e.category,
-        amount: e.amount,
-        date: String(e.date).slice(0, 10),
-        note: e.note ?? null,
-      })));
-      setPayables(ps.map((p) => ({
-        id: p.id,
-        kind: p.kind === 'receber' ? 'receber' : 'pagar',
-        description: p.description,
-        amount: p.amount,
-        dueDate: String(p.dueDate).slice(0, 10),
-        paidAt: p.paidAt ? String(p.paidAt).slice(0, 10) : null,
-      })));
+      setDbTx(rows.map(fromDbEntry));
+      setPayables(ps.map(fromDbPayable));
     } catch {
       setError('Não foi possível carregar o caixa. Verifique a internet e puxe para atualizar.');
     } finally {
@@ -79,18 +66,7 @@ export default function Caixa() {
   useEffect(() => { load(); }, [load, dbRev]);
 
   // Lançamentos feitos offline ainda na fila do aparelho entram na conta na hora.
-  const allTx = useMemo<CashTx[]>(() => {
-    const local: CashTx[] = entries.map((e) => ({
-      id: e.id,
-      kind: e.type,
-      category: e.category,
-      amount: e.amount,
-      date: e.isoDate ?? isoDate(new Date(e.createdAt)),
-      note: e.vehicle ? `${e.category} · ${e.vehicle}` : null,
-      pending: e.pendingSync,
-    }));
-    return [...local, ...dbTx];
-  }, [entries, dbTx]);
+  const allTx = useMemo<CashTx[]>(() => [...entries.map(fromLocalEntry), ...dbTx], [entries, dbTx]);
 
   const month = useMemo(() => summarizeMonth(allTx, ym), [allTx, ym]);
   const prev = useMemo(() => summarizeMonth(allTx, addMonths(ym, -1)), [allTx, ym]);
