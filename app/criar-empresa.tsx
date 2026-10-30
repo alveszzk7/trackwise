@@ -39,6 +39,7 @@ export default function CriarEmpresa() {
   const [showPw, setShowPw] = useState(false);
 
   const [name, setName] = useState('');
+  const [adminName, setAdminName] = useState('');
   const [cnpj, setCnpj] = useState('');
   const [code, setCode] = useState('');
 
@@ -66,10 +67,11 @@ export default function CriarEmpresa() {
 
   const doCreateCompany = async () => {
     setError('');
+    if (!adminName.trim()) { setError('Informe o seu nome.'); return; }
     if (!name.trim()) { setError('Informe o nome da empresa.'); return; }
     if (!code.trim()) { setError('Informe o código de ativação.'); return; }
     setBusy(true);
-    const r = await createCompany(email, pw, { name, cnpj, code });
+    const r = await createCompany(email, pw, { name, cnpj, code, adminName });
     setBusy(false);
     if (r === 'ok') { router.replace('/(tabs)'); return; }
     setError(CREATE_COMPANY_MESSAGES[r]);
@@ -206,6 +208,16 @@ export default function CriarEmpresa() {
                     <Pressable onPress={() => setShowPw((s) => !s)} hitSlop={10}>
                       <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={C.muted2} />
                     </Pressable>
+                  </InputRow>
+
+                  <FieldLabel style={{ marginTop: 14 }}>Seu nome</FieldLabel>
+                  <InputRow icon="person-outline">
+                    <TextInput
+                      value={adminName} onChangeText={setAdminName}
+                      placeholder="Como sua equipe vai te ver" placeholderTextColor={C.muted2}
+                      autoCapitalize="words"
+                      style={styles.input}
+                    />
                   </InputRow>
 
                   <FieldLabel style={{ marginTop: 14 }}>Nome da empresa</FieldLabel>

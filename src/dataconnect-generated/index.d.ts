@@ -213,6 +213,7 @@ export interface CreateCompanyVariables {
   name: string;
   cnpj?: string | null;
   code: string;
+  adminName?: string | null;
 }
 
 export interface DeleteDocumentData {
@@ -605,6 +606,17 @@ export interface Payable_Key {
   __typename?: 'Payable_Key';
 }
 
+export interface ReportOdometerData {
+  vehicle_updateMany: number;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface ReportOdometerVariables {
+  companyId: UUIDString;
+  id: UUIDString;
+  odometerKm: number;
+}
+
 export interface SetVehicleDeviceData {
   vehicle_updateMany: number;
   auditLog_insert: AuditLog_Key;
@@ -895,6 +907,18 @@ export const updateVehicleOdometerRef: UpdateVehicleOdometerRef;
 
 export function updateVehicleOdometer(vars: UpdateVehicleOdometerVariables): MutationPromise<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
 export function updateVehicleOdometer(dc: DataConnect, vars: UpdateVehicleOdometerVariables): MutationPromise<UpdateVehicleOdometerData, UpdateVehicleOdometerVariables>;
+
+interface ReportOdometerRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: ReportOdometerVariables): MutationRef<ReportOdometerData, ReportOdometerVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: ReportOdometerVariables): MutationRef<ReportOdometerData, ReportOdometerVariables>;
+  operationName: string;
+}
+export const reportOdometerRef: ReportOdometerRef;
+
+export function reportOdometer(vars: ReportOdometerVariables): MutationPromise<ReportOdometerData, ReportOdometerVariables>;
+export function reportOdometer(dc: DataConnect, vars: ReportOdometerVariables): MutationPromise<ReportOdometerData, ReportOdometerVariables>;
 
 interface UpdateVehiclePositionRef {
   /* Allow users to create refs without passing in DataConnect */

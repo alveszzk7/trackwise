@@ -41,6 +41,8 @@ export type User = {
   companyName: string;
   /** Versão da Política de Privacidade aceita (LGPD). Diferente da atual = pede aceite. */
   privacyVersion?: string | null;
+  /** Todas as empresas em que a pessoa está ativa (para trocar no Perfil). */
+  companies?: { id: string; name: string; role: Role }[];
 };
 
 type RoleConfig = {
@@ -146,7 +148,7 @@ type AuthValue = {
   /** Primeiro acesso: cria a conta com a senha escolhida e manda o link de confirmação. */
   createPassword: (email: string, password: string) => Promise<CreatePasswordResult>;
   /** Cadastro self-service: entra com a conta já criada e abre a empresa (com código de ativação). */
-  createCompany: (email: string, password: string, data: { name: string; cnpj?: string; code: string }) => Promise<CreateCompanyResult>;
+  createCompany: (email: string, password: string, data: { name: string; cnpj?: string; code: string; adminName?: string }) => Promise<CreateCompanyResult>;
   setAvatar: (uri: string | null) => Promise<void>;
   /** true quando a pessoa ainda precisa aceitar a versão atual da política. */
   needsPrivacy: boolean;
@@ -159,6 +161,8 @@ type AuthValue = {
   /** Cargo simulado no "Ver como" (null = visão normal). */
   previewRole: Role | null;
   setPreviewRole: (role: Role | null) => Promise<void>;
+  /** Troca para outra empresa em que a pessoa também está (Perfil → Empresa). */
+  switchCompany: (companyId: string) => Promise<boolean>;
   /** Modo demonstração (só logins de teste): telas usam dados fictícios em memória. */
   demoMode: boolean;
   setDemoMode: (on: boolean) => Promise<void>;
@@ -170,6 +174,11 @@ const STORAGE_KEY = '@trackwise/user';
 const ACTIVE_KEY = '@trackwise/lastActive';
 const PREVIEW_KEY = '@trackwise/previewRole';
 const DEMO_KEY = '@trackwise/demoMode';
+/** Última empresa escolhida por e-mail (fica mesmo após sair: é só preferência). */
+const companyKey = (email: string) => `@trackwise/lastCompany:${email}`;
+/** O servidor às vezes devolve UUID sem hífens: compara normalizado. */
+const sameId = (a?: string | null, b?: string | null) =>
+  !!a && !!b && a.replace(/-/g, '').toLowerCase() === b.replace(/-/g, '').toLowerCase();
 
 /** Espera o Firebase restaurar a sessão salva (onAuthStateChanged dispara 1x). */
 function waitForFirebaseUser(): Promise<FirebaseUser | null> {
@@ -196,6 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (u) {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u));
       await AsyncStorage.setItem(ACTIVE_KEY, String(Date.now()));
+      await AsyncStorage.setItem(companyKey(u.email), u.companyId);
     } else {
       // Saiu: "Ver como" e demonstração não podem sobrar para o próximo login.
       setPreview(null);
@@ -246,8 +256,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await dbClaimFoundingCompany();
       list = await dbMyMemberships();
     }
-    const m = list.find((x) => x.active && isRole(x.role));
-    if (!m) return { result: 'no-access' };
+    const actives = list.filter((x) => x.active && isRole(x.role));
+    if (!actives.length) return { result: 'no-access' };
+    // Quem está em mais de uma empresa entra na que estava usando (sessão atual
+    // ou a última escolhida neste aparelho) — não na que o servidor listar primeiro.
+    let preferred = userRef.current?.email === email ? userRef.current.companyId : null;
+    if (!preferred) preferred = await AsyncStorage.getItem(companyKey(email)).catch(() => null);
+    const m = actives.find((x) => sameId(x.company.id, preferred)) ?? actives[0];
 
     const name = m.name || fu.displayName || email.split('@')[0];
     return {
@@ -261,6 +276,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         companyId: m.company.id,
         companyName: m.company.name,
         privacyVersion: m.privacyVersion ?? null,
+        companies: actives.map((x) => ({ id: x.company.id, name: x.company.name, role: x.role as Role })),
       },
     };
   }, []);
@@ -369,6 +385,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           else await AsyncStorage.removeItem(PREVIEW_KEY);
         } catch { /* só conveniência de teste */ }
       },
+      switchCompany: async (id) => {
+        const fu = firebaseAuth?.currentUser;
+        if (!user || !fu || sameId(id, user.companyId)) return false;
+        try {
+          await AsyncStorage.setItem(companyKey(user.email), id);
+          // Confere no servidor (cargo e acesso podem ter mudado) antes de trocar.
+          userRef.current = { ...user, companyId: id };
+          const { result, user: next } = await resolveMember(fu);
+          if (result !== 'ok' || !next || !sameId(next.companyId, id)) { userRef.current = user; return false; }
+          await persist({ ...next, avatarUri: user.avatarUri ?? next.avatarUri });
+          logEvent('session.login', 'troca de empresa');
+          return true;
+        } catch {
+          userRef.current = user;
+          return false;
+        }
+      },
       demoMode: canPreview && demoPref,
       setDemoMode: async (on) => {
         setDemoPref(on);
@@ -447,7 +480,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               companyId: Crypto.randomUUID(),
               name: data.name.trim(),
               cnpj: data.cnpj?.trim() || null,
-              code: data.code.trim(),
+              code: data.code.trim().toUpperCase(),
+              adminName: data.adminName?.trim() || fu.displayName || null,
             });
           }
           const r = await finishSignIn(fu);
@@ -470,7 +504,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Encerra TAMBÉM a sessão do Firebase.
       signOut: async () => endSession(null),
     }),
-    [user, viewUser, ready, notice, finishSignIn, persist, endSession, canPreview, activePreview, demoPref],
+    [user, viewUser, ready, notice, finishSignIn, persist, endSession, canPreview, activePreview, demoPref, resolveMember],
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

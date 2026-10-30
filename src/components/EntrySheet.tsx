@@ -4,8 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
-import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate, dbListVehicles, dbUpdateVehicleOdometer } from '@/services/db';
+import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate, dbListVehicles, dbReportOdometer, dbUpdateVehicleOdometer } from '@/services/db';
 import { useEntries } from '@/context/EntriesContext';
+import { useAuth } from '@/context/AuthContext';
 
 export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'conta' | 'hodometro' | 'veiculo';
 
@@ -62,14 +63,16 @@ function saveError(err: unknown): string {
   const m = err instanceof Error ? err.message : String(err ?? '');
   if (/network|fetch|unavailable|timeout/i.test(m)) return 'Sem conexão. Verifique a internet e tente de novo.';
   if (/Sem empresa ativa/i.test(m)) return 'Sua sessão expirou. Entre novamente.';
-  const known = m.match(/(Sem acesso a esta empresa|Acesso desativado|Seu perfil não pode[^.\n"]*|Perfil sem permissão[^.\n"]*|Só [^.\n"]*)/);
-  return known ? known[1] : 'Não foi possível salvar. Tente de novo.';
+  if (/unique constraint|duplicate key/i.test(m) && /plate/i.test(m)) return 'Essa placa já está cadastrada na sua frota.';
+  const known = m.match(/(Sem acesso a esta empresa|Acesso desativado|Seu perfil não pode[^.\n"]*|Perfil sem permissão[^.\n"]*|Km muito acima[^\n"(]*|(?:Veículo|Motorista|Viagem) não encontrad[ao] nesta empresa|Só [^.\n"]*)/);
+  return known ? known[1].trim() : 'Não foi possível salvar. Tente de novo.';
 }
 
 export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose: (msg?: string) => void }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { addEntry } = useEntries();
+  const { user } = useAuth();
   const [type, setType] = useState<'receita' | 'despesa'>('receita');
   const [payKind, setPayKind] = useState<'pagar' | 'receber'>('pagar');
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -164,7 +167,9 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
           setErrors({ odo: `Deve ser maior que o último registro (${v.odometerKm.toLocaleString('pt-BR')} km).` });
           return;
         }
-        if ((await dbUpdateVehicleOdometer(v.id, km)) === 0) {
+        // Motorista usa a operação com limite de salto; gestor/admin, a completa.
+        const save = user?.role === 'operador' ? dbReportOdometer : dbUpdateVehicleOdometer;
+        if ((await save(v.id, km)) === 0) {
           setErrors({ odo: 'O km já foi atualizado por outra pessoa. Confira o valor.' });
           return;
         }

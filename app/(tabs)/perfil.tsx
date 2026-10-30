@@ -20,7 +20,15 @@ const RBAC: { role: Role; icon: any; desc: string }[] = [
 
 export default function Perfil() {
   const { c, isDark, toggle } = useTheme();
-  const { user, signOut, setAvatar, canDo, canPreview, realRole, setPreviewRole, demoMode, setDemoMode } = useAuth();
+  const { user, signOut, setAvatar, canDo, canPreview, realRole, setPreviewRole, demoMode, setDemoMode, switchCompany } = useAuth();
+  const [switching, setSwitching] = useState<string | null>(null);
+  const changeCompany = async (id: string) => {
+    setSwitching(id);
+    const ok = await switchCompany(id);
+    setSwitching(null);
+    if (ok) router.replace('/(tabs)');
+    else Alert.alert('Não foi possível trocar', 'Verifique a internet ou se o seu acesso a essa empresa ainda está ativo.');
+  };
   const router = useRouter();
   const [photoSheet, setPhotoSheet] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -148,6 +156,33 @@ export default function Perfil() {
           {checking ? <ActivityIndicator size="small" color={c.primary} /> : <Ionicons name="chevron-forward" size={16} color={c.muted2} />}
         </Pressable>
       </Card>
+
+      {(user.companies?.length ?? 0) > 1 ? (
+        <>
+          <SectionHeader title="Suas empresas" />
+          <Card style={{ marginHorizontal: spacing.lg }}>
+            {user.companies!.map((co, i) => {
+              const on = co.id === user.companyId;
+              return (
+                <Pressable key={co.id} disabled={on || !!switching} onPress={() => changeCompany(co.id)}
+                  accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Entrar na empresa ${co.name}`}
+                  style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
+                  <View style={[styles.rIcon, { backgroundColor: on ? c.primarySoft : c.surface2 }]}>
+                    <Ionicons name="business-outline" size={17} color={on ? c.primary : c.text} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }} numberOfLines={1}>{co.name}</Text>
+                    <Text style={{ fontSize: 11, color: c.muted }}>{ROLE_CONFIG[co.role].name}{on ? ' · em uso' : ''}</Text>
+                  </View>
+                  {switching === co.id ? <ActivityIndicator size="small" color={c.primary} />
+                    : on ? <Ionicons name="checkmark-circle" size={19} color={c.primary} />
+                    : <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 12 }}>Entrar</Text>}
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
+      ) : null}
 
       {canPreview && realRole ? (
         <>

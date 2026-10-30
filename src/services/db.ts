@@ -21,6 +21,7 @@ import {
   markPayablePaid,
   setVehicleDevice,
   updateVehicleOdometer,
+  reportOdometer,
   updateVehiclePosition,
   listMaintenancePlans,
   listMaintenanceOrders,
@@ -106,8 +107,8 @@ export async function dbClaimFoundingCompany() {
  * um código de ativação. O servidor valida o código (existe e não usado) e
  * marca como usado na mesma transação. O companyId é um UUID gerado no app.
  */
-export async function dbCreateCompany(v: { companyId: string; name: string; cnpj?: string | null; code: string }) {
-  await createCompany({ companyId: v.companyId, name: v.name, cnpj: v.cnpj ?? null, code: v.code });
+export async function dbCreateCompany(v: { companyId: string; name: string; cnpj?: string | null; code: string; adminName?: string | null }) {
+  await createCompany({ companyId: v.companyId, name: v.name, cnpj: v.cnpj ?? null, code: v.code, adminName: v.adminName ?? null });
 }
 
 // ---- licenças / códigos de ativação (só a conta dona do produto) ------------
@@ -192,6 +193,12 @@ export async function dbSetVehicleDevice(id: string, deviceId: string | null): P
 /** Grava o km atual do veículo. Devolve 0 se o km informado não for maior que o atual. */
 export async function dbUpdateVehicleOdometer(id: string, odometerKm: number): Promise<number> {
   const res = await updateVehicleOdometer({ companyId: company(), id, odometerKm });
+  return res.data.vehicle_updateMany;
+}
+
+/** Km informado pelo MOTORISTA (limite de 5.000 km de salto por registro, no servidor). */
+export async function dbReportOdometer(id: string, odometerKm: number): Promise<number> {
+  const res = await reportOdometer({ companyId: company(), id, odometerKm });
   return res.data.vehicle_updateMany;
 }
 

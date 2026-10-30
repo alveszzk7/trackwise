@@ -73,8 +73,11 @@ type AuditLog @table(name: "audit_log") {
 # ---------------------------------------------------------------------------
 # DADOS DA OPERAÇÃO — todos com `company` (escopo) e `ownerUid` (quem criou).
 # ---------------------------------------------------------------------------
-type Vehicle @table {
-  plate: String! @unique
+# Placa é única DENTRO da empresa (não no sistema todo): um caminhão vendido ou
+# terceirizado entre dois clientes pode estar cadastrado nos dois, e o erro não
+# revela a uma empresa que a placa existe em outra.
+type Vehicle @table @unique(fields: ["company", "plate"]) {
+  plate: String!
   model: String!
   year: String
   status: String! # on | off | mn

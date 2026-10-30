@@ -23,7 +23,9 @@
 # gravado — ninguém entra em empresa alheia. O código é marcado como usado na
 # mesma transação, então não dá para reaproveitar.
 # ---------------------------------------------------------------------------
-mutation CreateCompany($companyId: UUID!, $name: String!, $cnpj: String, $code: String!)
+# Nome do admin vem do formulário ($adminName), NUNCA de auth.token.name: conta
+# de e-mail+senha não tem "name" no token e a expressão quebrava a operação.
+mutation CreateCompany($companyId: UUID!, $name: String!, $cnpj: String, $code: String!, $adminName: String)
   @auth(level: USER_EMAIL_VERIFIED)
   @transaction {
   query @redact {
@@ -33,7 +35,7 @@ mutation CreateCompany($companyId: UUID!, $name: String!, $cnpj: String, $code: 
     }
   }
   company_insert(data: { id: $companyId, name: $name, cnpj: $cnpj })
-  member_insert(data: { companyId: $companyId, email_expr: "auth.token.email", name_expr: "auth.token.name", role: "admin", active: true })
+  member_insert(data: { companyId: $companyId, email_expr: "auth.token.email", name: $adminName, role: "admin", active: true })
   license_update(
     key: { code: $code }
     data: { used: true, companyId: $companyId, usedByEmail_expr: "auth.token.email", usedAt_expr: "request.time" }
@@ -117,6 +119,8 @@ mutation AddPayable($companyId: UUID!, $kind: String!, $description: String!, $c
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'financeiro']", message: "Só administrador e financeiro lançam contas")
     }
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
   }
   payable_insert(data: {
     companyId: $companyId, kind: $kind, description: $description, counterparty: $counterparty,
@@ -161,6 +165,8 @@ mutation AddDriver($companyId: UUID!, $name: String!, $initials: String, $score:
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor cadastram motoristas")
     }
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
   }
   driver_insert(data: { companyId: $companyId, name: $name, initials: $initials, score: $score, vehicleId: $vehicleId })
   auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "driver.add", source: "server", target: $name })
@@ -174,6 +180,8 @@ mutation AddTelemetryAlert($companyId: UUID!, $level: String!, $title: String!, 
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'gestor']", message: "Perfil sem permissão")
     }
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
   }
   telemetryAlert_insert(data: { companyId: $companyId, level: $level, title: $title, description: $description, vehicleId: $vehicleId })
   auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "alert.add", source: "server", target: $title, detail: $level })
@@ -187,6 +195,10 @@ mutation AddDocument($companyId: UUID!, $scope: String!, $type: String!, $label:
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor cadastram documentos")
     }
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
+    drivers(where: { id: { eq: $driverId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.driverId) || vars.driverId == null || this.size() == 1", message: "Motorista não encontrado nesta empresa") { id }
   }
   document_insert(data: {
     companyId: $companyId, scope: $scope, type: $type, label: $label, number: $number,
@@ -215,6 +227,8 @@ mutation AddMaintenancePlan($companyId: UUID!, $vehicleId: UUID, $type: String!,
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor criam planos")
     }
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
   }
   maintenancePlan_insert(data: {
     companyId: $companyId, vehicleId: $vehicleId, type: $type, label: $label,
@@ -231,6 +245,8 @@ mutation AddMaintenanceOrder($companyId: UUID!, $vehicleId: UUID, $type: String!
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'gestor']", message: "Só administrador e gestor registram serviços")
     }
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
   }
   maintenanceOrder_insert(data: {
     companyId: $companyId, vehicleId: $vehicleId, type: $type, date: $date,
@@ -277,6 +293,12 @@ mutation AddTrip(
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'gestor', 'operador']", message: "Perfil sem permissão para lançar viagens")
     }
+    # Veículo e motorista informados precisam ser DESTA empresa (sem isso, dava
+    # para vincular a viagem a um caminhão de outro cliente e ver a placa dele).
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
+    drivers(where: { id: { eq: $driverId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.driverId) || vars.driverId == null || this.size() == 1", message: "Motorista não encontrado nesta empresa") { id }
   }
   trip_insert(data: {
     companyId: $companyId, origin: $origin, destination: $destination, date: $date, cargo: $cargo,
@@ -296,6 +318,10 @@ mutation AddFuelEntry(
       active @check(expr: "this == true", message: "Acesso desativado")
       role @check(expr: "this in ['admin', 'gestor', 'operador']", message: "Perfil sem permissão para lançar abastecimentos")
     }
+    vehicles(where: { id: { eq: $vehicleId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.vehicleId) || vars.vehicleId == null || this.size() == 1", message: "Veículo não encontrado nesta empresa") { id }
+    trips(where: { id: { eq: $tripId }, companyId: { eq: $companyId } })
+      @check(expr: "!has(vars.tripId) || vars.tripId == null || this.size() == 1", message: "Viagem não encontrada nesta empresa") { id }
   }
   fuelEntry_insert(data: {
     companyId: $companyId, date: $date, liters: $liters, pricePerLiter: $pricePerLiter, totalCost: $totalCost,
@@ -326,6 +352,37 @@ mutation UpdateVehicleOdometer($companyId: UUID!, $id: UUID!, $odometerKm: Float
     data: { odometerKm: $odometerKm }
   )
   auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "vehicle.odometer", source: "server", entityId: $id, amount: $odometerKm })
+}
+
+# Hodômetro informado pelo MOTORISTA (o botão "Registrar hodômetro" da tela
+# dele). Mesmas regras do UpdateVehicleOdometer (só da empresa, nunca volta) e
+# um limite de salto: no máximo 5.000 km a mais por registro. Como o km nunca
+# pode voltar, um zero a mais digitado por engano travaria o caminhão — o
+# gestor (UpdateVehicleOdometer) continua podendo lançar saltos maiores.
+mutation ReportOdometer($companyId: UUID!, $id: UUID!, $odometerKm: Float!)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this in ['admin', 'gestor', 'operador']", message: "Perfil sem permissão para registrar hodômetro")
+    }
+    vehicles(where: { id: { eq: $id }, companyId: { eq: $companyId } })
+      @check(expr: "this.size() == 1", message: "Veículo não encontrado nesta empresa") {
+      odometerKm @check(expr: "this == null || vars.odometerKm - this <= 5000", message: "Km muito acima do último registro (mais de 5.000 km). Confira o valor ou peça ao gestor")
+    }
+  }
+  vehicle_updateMany(
+    where: {
+      _and: [
+        { id: { eq: $id } }
+        { companyId: { eq: $companyId } }
+        { _or: [{ odometerKm: { isNull: true } }, { odometerKm: { lt: $odometerKm } }] }
+      ]
+    }
+    data: { odometerKm: $odometerKm }
+  )
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "vehicle.odometer", source: "server", entityId: $id, amount: $odometerKm, detail: "motorista" })
 }
 
 # Posição pelo celular (modo motorista): qualquer membro ativo.

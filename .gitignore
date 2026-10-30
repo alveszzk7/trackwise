@@ -40,3 +40,8 @@ gradle-log*.txt
 
 # configurações locais do Claude Code (por máquina)
 .claude/settings.local.json
+
+# Teste de carga local (emuladores)
+loadtest/report.json
+*-debug.log
+dataconnect/.dataconnect/

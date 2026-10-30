@@ -162,20 +162,23 @@ export default function Login() {
                 ) : null}
 
                 <Pressable onPress={() => { setMode('first'); setNewSent(false); setNewError(''); setNewEmail(email); }}
-                  style={styles.firstBtn} accessibilityRole="button" accessibilityLabel="Primeiro acesso: criar minha senha">
-                  <Ionicons name="key-outline" size={17} color={C.text} />
-                  <Text style={styles.googleTxt}>Primeiro acesso? Criar minha senha</Text>
+                  style={styles.firstBtn} accessibilityRole="button" accessibilityLabel="Fui convidado: criar minha senha">
+                  <Ionicons name="mail-open-outline" size={17} color={C.text} />
+                  <Text style={styles.googleTxt}>Fui convidado · criar minha senha</Text>
                 </Pressable>
-
-                <Pressable onPress={() => router.push('/criar-empresa')}
-                  style={styles.firstBtn} accessibilityRole="button" accessibilityLabel="Criar conta da minha empresa">
-                  <Ionicons name="business-outline" size={17} color={C.text} />
-                  <Text style={styles.googleTxt}>Criar conta da minha empresa</Text>
-                </Pressable>
-
                 <Text style={styles.inviteHint}>
-                  Já é de uma empresa que usa o Trackwise? O acesso é por convite: peça ao administrador para cadastrar seu e-mail na Equipe.
+                  Motorista, gestor ou financeiro: o administrador da sua empresa cadastra seu e-mail na Equipe. Depois é só criar a senha com esse mesmo e-mail.
                 </Text>
+
+                {/* Ativar empresa: só para quem comprou o Trackwise (tem código). Fica
+                    separado e discreto para o convidado não entrar no caminho errado. */}
+                <View style={styles.ownerBox}>
+                  <Text style={styles.ownerTxt}>Comprou o Trackwise para a sua transportadora?</Text>
+                  <Pressable onPress={() => router.push('/criar-empresa')} hitSlop={8} accessibilityRole="button"
+                    accessibilityLabel="Ativar minha empresa com o código de ativação">
+                    <Text style={styles.link}>Ativar minha empresa com o código ›</Text>
+                  </Pressable>
+                </View>
                 <Pressable onPress={() => router.push('/privacidade')} hitSlop={8} style={{ alignSelf: 'center', marginTop: 12 }} accessibilityRole="link">
                   <Text style={[styles.inviteHint, { textDecorationLine: 'underline', marginTop: 0 }]}>Política de Privacidade (LGPD)</Text>
                 </Pressable>
@@ -346,6 +349,8 @@ const styles = StyleSheet.create({
   googleTxt: { color: C.text, fontFamily: font.bodyBold, fontSize: 14.5 },
   firstBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: C.cardBorder, borderRadius: 14, paddingVertical: 14, marginTop: 12 },
   inviteHint: { marginTop: 18, textAlign: 'center', fontSize: 12, color: C.muted2, lineHeight: 18 },
+  ownerBox: { marginTop: 22, paddingTop: 16, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.10)', alignItems: 'center', gap: 6 },
+  ownerTxt: { fontSize: 12, color: C.muted, textAlign: 'center' },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, backgroundColor: 'rgba(255,194,77,.12)', borderWidth: 1, borderColor: 'rgba(255,194,77,.35)', borderRadius: 14, padding: 12, marginBottom: 14 },
   noticeTxt: { flex: 1, color: '#FFE2A6', fontSize: 12.5, lineHeight: 18, fontFamily: font.bodyBold },
   okBadge: { width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(93,255,168,.14)', alignItems: 'center', justifyContent: 'center' },

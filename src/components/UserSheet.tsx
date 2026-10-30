@@ -1,13 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, ActivityIndicator, Alert, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, radius } from '@/theme/ThemeContext';
-import { Role, ROLE_CONFIG } from '@/context/AuthContext';
+import { Role, ROLE_CONFIG, useAuth } from '@/context/AuthContext';
 import { useUsers } from '@/context/UsersContext';
 import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META, initialsFrom } from '@/data/users';
 
 const emailOk = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
+
+/** Convite pronto para mandar por WhatsApp/e-mail (sem senha: cada um cria a sua). */
+export function inviteMessage(name: string, email: string, roleName: string, company?: string): string {
+  return [
+    `Olá, ${name.split(' ')[0]}! Você foi cadastrado(a) no Trackwise${company ? ` da ${company}` : ''} como ${roleName}.`,
+    '',
+    'Para entrar:',
+    '1. Abra o app Trackwise',
+    '2. Toque em "Fui convidado · criar minha senha"',
+    `3. Use este e-mail: ${email}`,
+    '4. Crie sua senha, confirme o e-mail pelo link que chegar e volte ao app para entrar.',
+    '',
+    'Se usar Google com esse mesmo e-mail, pode só tocar em "Entrar com Google".',
+  ].join('\n');
+}
 
 export function UserSheet({
   open,
@@ -21,6 +36,7 @@ export function UserSheet({
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { addMember, updateMember, removeMember } = useUsers();
+  const { user } = useAuth();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -66,7 +82,24 @@ export function UserSheet({
     const err = editing ? await updateMember(editing.id, base) : await addMember({ ...base, lastActive: '—' });
     setSaving(false);
     if (err) { setErrors({ save: err }); return; }
-    onClose(editing ? 'Usuário atualizado ✓' : `${base.email} já pode entrar no app ✓`);
+    if (editing) { onClose('Usuário atualizado ✓'); return; }
+
+    // Cadastrar não avisa ninguém: oferece mandar o convite pronto (WhatsApp, e-mail…),
+    // com o e-mail exato e o botão certo — sem isso a pessoa não sabe que foi convidada.
+    onClose(`${base.email} cadastrado ✓`);
+    Alert.alert(
+      'Avisar a pessoa?',
+      `Envie para ${base.name.split(' ')[0]} o passo a passo para entrar no app.`,
+      [
+        { text: 'Agora não', style: 'cancel' },
+        {
+          text: 'Enviar convite',
+          onPress: () => {
+            Share.share({ message: inviteMessage(base.name, base.email, ROLE_CONFIG[role].name, user?.companyName) }).catch(() => {});
+          },
+        },
+      ],
+    );
   };
 
   // Não apaga: desativa o acesso (mantém o histórico de quem lançou cada registro).

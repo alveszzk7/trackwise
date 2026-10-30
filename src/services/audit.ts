@@ -67,9 +67,21 @@ async function flushQueue() {
   }
 }
 
+// Teto de eventos por minuto: um defeito em loop no app não pode inundar o
+// registro e esconder o que importa (o servidor não tem limite de taxa).
+const MAX_PER_MINUTE = 30;
+let windowStart = 0;
+let inWindow = 0;
+function allowed(): boolean {
+  const now = Date.now();
+  if (now - windowStart > 60_000) { windowStart = now; inWindow = 0; }
+  inWindow += 1;
+  return inWindow <= MAX_PER_MINUTE;
+}
+
 /** Registra um evento do app. Fogo-e-esquece: nunca lança erro. */
 export function logEvent(action: AppEvent, target = '', detail = '') {
-  if (!dbEnabled || !companyId) return Promise.resolve();
+  if (!dbEnabled || !companyId || !allowed()) return Promise.resolve();
   const p: Pending = { action, target: target.slice(0, 200), detail: detail.slice(0, 1000), companyId };
   return send(p).catch(() => enqueue(p));
 }

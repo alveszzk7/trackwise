@@ -233,6 +233,18 @@ export function updateVehicleOdometer(dcOrVars, vars) {
   return executeMutation(updateVehicleOdometerRef(dcInstance, inputVars));
 }
 
+export const reportOdometerRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'ReportOdometer', inputVars);
+}
+reportOdometerRef.operationName = 'ReportOdometer';
+
+export function reportOdometer(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(reportOdometerRef(dcInstance, inputVars));
+}
+
 export const updateVehiclePositionRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
