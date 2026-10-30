@@ -7,28 +7,39 @@ import { useAuth, ROLE_CONFIG } from '@/context/AuthContext';
 import { font } from '@/theme/ThemeContext';
 
 /**
- * Aviso flutuante do "Ver como" (fase de testes): mostra qual visão está ativa
- * e volta para a visão real com um toque. Some quando não há simulação.
+ * Aviso flutuante da fase de testes: mostra se a tela está com dados de
+ * demonstração e/ou "vendo como" outro perfil, com um atalho para sair.
+ * Some quando nenhum dos dois está ativo.
  */
 export function PreviewBanner() {
-  const { previewRole, realRole, setPreviewRole } = useAuth();
+  const { previewRole, realRole, setPreviewRole, demoMode, setDemoMode } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  if (!previewRole || !realRole) return null;
+  if (!realRole || (!previewRole && !demoMode)) return null;
 
-  const exit = async () => {
-    await setPreviewRole(null);
-    router.replace('/(tabs)');
+  // "Ver como" tem prioridade no botão: é o que muda a navegação.
+  const label = previewRole
+    ? `${demoMode ? 'Demonstração · ' : ''}Vendo como ${ROLE_CONFIG[previewRole].name}`
+    : 'Dados de demonstração';
+  const action = previewRole ? 'Voltar' : 'Desligar';
+  const onPress = async () => {
+    if (previewRole) {
+      await setPreviewRole(null);
+      router.replace('/(tabs)');
+    } else {
+      await setDemoMode(false);
+    }
   };
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + 74 }]}>
       <View style={styles.pill}>
-        <Ionicons name="eye-outline" size={15} color="#3a2a00" />
-        <Text style={styles.txt} numberOfLines={1}>Vendo como {ROLE_CONFIG[previewRole].name}</Text>
-        <Pressable onPress={exit} hitSlop={10} accessibilityRole="button"
-          accessibilityLabel={`Voltar para a visão de ${ROLE_CONFIG[realRole].name}`} style={styles.btn}>
-          <Text style={styles.btnTxt}>Voltar</Text>
+        <Ionicons name={previewRole ? 'eye-outline' : 'flask-outline'} size={15} color="#3a2a00" />
+        <Text style={styles.txt} numberOfLines={1}>{label}</Text>
+        <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button"
+          accessibilityLabel={previewRole ? `Voltar para a visão de ${ROLE_CONFIG[realRole].name}` : 'Desligar dados de demonstração'}
+          style={styles.btn}>
+          <Text style={styles.btnTxt}>{action}</Text>
         </Pressable>
       </View>
     </View>

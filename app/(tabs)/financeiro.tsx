@@ -10,6 +10,8 @@ import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { SkeletonCard, SkeletonList } from '@/components/Skeleton';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { useEntries } from '@/context/EntriesContext';
+import { useDemoGuard } from '@/hooks/useDemoGuard';
+import { demoData } from '@/data/demo';
 import { useAuth } from '@/context/AuthContext';
 import { dbEnabled, dbListFinanceEntries, dbListPayables } from '@/services/db';
 import { brl, brlK } from '@/services/projections';
@@ -26,9 +28,10 @@ const PAGE = 30;
 export default function Caixa() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user, canDo } = useAuth();
+  const { user, canDo, demoMode } = useAuth();
   const { entries, dbRev } = useEntries();
   const canEdit = canDo('finance.edit');
+  const guard = useDemoGuard();
 
   const today = isoDate(new Date());
   const thisMonth = monthOf(today);
@@ -40,7 +43,8 @@ export default function Caixa() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [sheet, setSheet] = useState<EntryKind | null>(null);
+  const [sheet, setSheetRaw] = useState<EntryKind | null>(null);
+  const setSheet = (k: EntryKind) => guard(() => setSheetRaw(k));
   const [toast, setToast] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('todas');
   const [q, setQ] = useState('');
@@ -49,6 +53,16 @@ export default function Caixa() {
 
   // Lê tudo do banco: lançamentos e contas. Sem banco = vazio (nada de exemplo).
   const load = useCallback(async () => {
+    if (demoMode) {
+      // Demonstração (logins de teste): dados fictícios em memória, nada do banco.
+      const d = demoData();
+      setDbTx(d.txs);
+      setPayables(d.payables);
+      setError(null);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     if (!dbEnabled) { setLoading(false); setRefreshing(false); return; }
     setError(null);
     try {
@@ -61,12 +75,15 @@ export default function Caixa() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [demoMode]);
 
   useEffect(() => { load(); }, [load, dbRev]);
 
   // Lançamentos feitos offline ainda na fila do aparelho entram na conta na hora.
-  const allTx = useMemo<CashTx[]>(() => [...entries.map(fromLocalEntry), ...dbTx], [entries, dbTx]);
+  const allTx = useMemo<CashTx[]>(
+    () => (demoMode ? dbTx : [...entries.map(fromLocalEntry), ...dbTx]),
+    [entries, dbTx, demoMode],
+  );
 
   const month = useMemo(() => summarizeMonth(allTx, ym), [allTx, ym]);
   const prev = useMemo(() => summarizeMonth(allTx, addMonths(ym, -1)), [allTx, ym]);
@@ -102,7 +119,7 @@ export default function Caixa() {
   const doExport = async () => {
     setExporting(true);
     try {
-      await exportFinanceReport({ ym, txs: allTx, payables, today, companyName: user?.companyName });
+      await exportFinanceReport({ ym, txs: allTx, payables, today, companyName: demoMode ? 'DEMONSTRAÇÃO (dados fictícios)' : user?.companyName });
     } catch {
       Alert.alert('Ops', 'Não foi possível gerar o relatório.');
     } finally {
@@ -111,14 +128,14 @@ export default function Caixa() {
   };
 
   const closeSheet = (msg?: string) => {
-    setSheet(null);
+    setSheetRaw(null);
     if (msg) { setToast(msg); load(); } // contas não passam pela fila; recarrega
   };
 
   const header = (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.eyebrow}>FINANCEIRO</Text>
+        <Text style={styles.eyebrow}>{demoMode ? 'FINANCEIRO · DEMONSTRAÇÃO' : 'FINANCEIRO'}</Text>
         <Text style={{ fontFamily: font.displayBold, fontSize: 22, color: c.text }}>Caixa</Text>
       </View>
       <Pressable style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]} onPress={doExport} disabled={exporting}

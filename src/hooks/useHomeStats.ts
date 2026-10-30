@@ -3,6 +3,8 @@ import { dbEnabled, dbListFinanceEntries, dbListPayables, dbListTrips, dbListVeh
 import { rankVehicleProfit, type ProfitTrip } from '@/services/vehicleProfit';
 import { addDaysIso, fromDbEntry, fromDbPayable, isoDate, monthOf, type CashPayable, type CashTx } from '@/services/cash';
 import { useEntries } from '@/context/EntriesContext';
+import { useAuth } from '@/context/AuthContext';
+import { demoData } from '@/data/demo';
 
 export type CostlyVehicle = { plate: string; model: string; costPerKm: number; totalCost: number; km: number; margin: number };
 
@@ -40,19 +42,88 @@ const EMPTY: HomeStats = {
   kmLast7: [0, 0, 0, 0, 0, 0, 0], costly: [], tracking: null,
 };
 
+type FleetTrip = {
+  date?: string | null; distanceKm?: number | null; freightValue?: number | null; tollCost?: number | null; otherCost?: number | null;
+  vehicle?: { plate: string } | null; fuelEntries_on_trip?: ({ totalCost?: number | null; liters?: number | null } | null)[] | null;
+};
+type FleetVehicle = { id: string; plate: string; model: string; status: string; deviceId?: string | null };
+type FleetPosition = { id: string; lastSeenAt?: string | null; lastSpeedKmh?: number | null };
+
+/** Números da frota para a Home (função pura: dados reais e de demonstração passam por aqui). */
+export function fleetStats(trips: FleetTrip[], vehicles: FleetVehicle[], positions: FleetPosition[] | null, today: string, now = Date.now()) {
+  const ym = monthOf(today);
+  const monthTrips = trips.filter((t) => String(t.date ?? '').startsWith(ym));
+  const days = Array.from({ length: 7 }, (_, i) => addDaysIso(today, i - 6));
+  const kmOn = (d: string) => trips.filter((t) => String(t.date).slice(0, 10) === d).reduce((s, t) => s + (t.distanceKm ?? 0), 0);
+
+  const pt: ProfitTrip[] = trips.map((t) => ({
+    vehiclePlate: t.vehicle?.plate ?? null, distanceKm: t.distanceKm ?? 0, freightValue: t.freightValue ?? 0,
+    tollCost: t.tollCost ?? null, otherCost: t.otherCost ?? null,
+    fuelEntries_on_trip: (t.fuelEntries_on_trip ?? []).map((f) => ({ totalCost: f?.totalCost ?? 0, liters: f?.liters ?? 0 })),
+  }));
+  const modelByPlate = new Map(vehicles.map((v) => [v.plate, v.model]));
+  const costly = rankVehicleProfit(pt)
+    .slice()
+    .sort((a, b) => b.totalCost - a.totalCost)
+    .slice(0, 3)
+    .map((v) => ({ plate: v.plate, model: modelByPlate.get(v.plate) ?? '', costPerKm: v.costPerKm, totalCost: v.totalCost, km: v.km, margin: v.margin }));
+
+  let tracking: TrackingStats | null = null;
+  if (positions) {
+    const withDevice = new Set(vehicles.filter((v) => v.deviceId).map((v) => v.id));
+    let online = 0, moving = 0, last: string | null = null;
+    for (const p of positions) {
+      if (!p.lastSeenAt) continue;
+      withDevice.add(p.id);
+      if (!last || p.lastSeenAt > last) last = p.lastSeenAt;
+      if ((now - new Date(p.lastSeenAt).getTime()) / 60_000 <= ONLINE_MIN) {
+        online += 1;
+        if ((p.lastSpeedKmh ?? 0) > 5) moving += 1;
+      }
+    }
+    tracking = { total: positions.length, withDevice: withDevice.size, online, moving, lastSeenAt: last };
+  }
+
+  return {
+    vehiclesTotal: vehicles.length,
+    // "Ativos" = rodando (status on), não a frota inteira.
+    vehiclesActive: vehicles.filter((v) => v.status === 'on').length,
+    tripsMonth: monthTrips.length,
+    kmMonth: monthTrips.reduce((s, t) => s + (t.distanceKm ?? 0), 0),
+    kmLast7: days.map(kmOn),
+    costly,
+    hasFleet: trips.length > 0 || vehicles.length > 0,
+    tracking,
+  };
+}
+
 /**
  * Agregados REAIS para a home. Sem dado = zero/vazio (nunca número de exemplo).
+ * No modo demonstração (logins de teste) usa a frota fictícia em memória.
  * Recarrega quando um lançamento sobe para o banco (dbRev).
  */
 export function useHomeStats({ finance, fleet }: { finance: boolean; fleet: boolean }): HomeStats {
   const [state, setState] = useState<HomeStats>(EMPTY);
   const { dbRev } = useEntries();
+  const { demoMode } = useAuth();
 
   useEffect(() => {
+    const today = isoDate(new Date());
+
+    if (demoMode) {
+      const d = demoData(today);
+      setState({
+        ...EMPTY,
+        loading: false,
+        txs: finance ? d.txs : [],
+        payables: finance ? d.payables : [],
+        ...(fleet ? fleetStats(d.trips, d.vehicles, d.positions, today) : {}),
+      });
+      return;
+    }
+
     if (!dbEnabled || (!finance && !fleet)) { setState({ ...EMPTY, loading: false }); return; }
     let alive = true;
-    const today = isoDate(new Date());
-    const ym = monthOf(today);
 
     (async () => {
       const next: HomeStats = { ...EMPTY, loading: false };
@@ -73,52 +144,14 @@ export function useHomeStats({ finance, fleet }: { finance: boolean; fleet: bool
           dbListVehicles().catch(() => []),
           dbListVehiclePositions().catch(() => null),
         ]);
-        next.vehiclesTotal = vehicles.length;
-        // "Ativos" = rodando (status on), não a frota inteira.
-        next.vehiclesActive = vehicles.filter((v) => v.status === 'on').length;
-
-        const monthTrips = trips.filter((t) => (t.date ?? '').startsWith(ym));
-        next.tripsMonth = monthTrips.length;
-        next.kmMonth = monthTrips.reduce((s, t) => s + (t.distanceKm ?? 0), 0);
-
-        const days = Array.from({ length: 7 }, (_, i) => addDaysIso(today, i - 6));
-        next.kmLast7 = days.map((d) => trips.filter((t) => String(t.date).slice(0, 10) === d).reduce((s, t) => s + (t.distanceKm ?? 0), 0));
-
-        const pt: ProfitTrip[] = trips.map((t) => ({
-          vehiclePlate: t.vehicle?.plate ?? null, distanceKm: t.distanceKm, freightValue: t.freightValue,
-          tollCost: t.tollCost, otherCost: t.otherCost, fuelEntries_on_trip: t.fuelEntries_on_trip,
-        }));
-        const modelByPlate = new Map(vehicles.map((v) => [v.plate, v.model]));
-        next.costly = rankVehicleProfit(pt)
-          .slice()
-          .sort((a, b) => b.totalCost - a.totalCost)
-          .slice(0, 3)
-          .map((v) => ({ plate: v.plate, model: modelByPlate.get(v.plate) ?? '', costPerKm: v.costPerKm, totalCost: v.totalCost, km: v.km, margin: v.margin }));
-        next.hasFleet = trips.length > 0 || vehicles.length > 0;
-
-        if (positions) {
-          const now = Date.now();
-          const withDevice = new Set(vehicles.filter((v) => v.deviceId).map((v) => v.id));
-          let online = 0, moving = 0, last: string | null = null;
-          for (const p of positions) {
-            if (!p.lastSeenAt) continue;
-            withDevice.add(p.id);
-            if (!last || p.lastSeenAt > last) last = p.lastSeenAt;
-            const ageMin = (now - new Date(p.lastSeenAt).getTime()) / 60_000;
-            if (ageMin <= ONLINE_MIN) {
-              online += 1;
-              if ((p.lastSpeedKmh ?? 0) > 5) moving += 1;
-            }
-          }
-          next.tracking = { total: positions.length, withDevice: withDevice.size, online, moving, lastSeenAt: last };
-        }
+        Object.assign(next, fleetStats(trips, vehicles, positions, today));
       }
 
       if (alive) setState(next);
     })();
 
     return () => { alive = false; };
-  }, [finance, fleet, dbRev]);
+  }, [finance, fleet, dbRev, demoMode]);
 
   return state;
 }

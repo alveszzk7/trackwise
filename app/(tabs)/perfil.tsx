@@ -20,7 +20,7 @@ const RBAC: { role: Role; icon: any; desc: string }[] = [
 
 export default function Perfil() {
   const { c, isDark, toggle } = useTheme();
-  const { user, signOut, setAvatar, canDo, canPreview, realRole, setPreviewRole } = useAuth();
+  const { user, signOut, setAvatar, canDo, canPreview, realRole, setPreviewRole, demoMode, setDemoMode } = useAuth();
   const router = useRouter();
   const [photoSheet, setPhotoSheet] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -153,8 +153,23 @@ export default function Perfil() {
         <>
           <SectionHeader title="Modo de teste · Ver como" />
           <Card style={{ marginHorizontal: spacing.lg }}>
-            <Text style={{ fontSize: 11.5, color: c.muted, lineHeight: 17, paddingHorizontal: 16, paddingTop: 12 }}>
-              Troca só a visão do app para testar cada perfil. Seu acesso real continua sendo {ROLE_CONFIG[realRole].name}.
+            <Pressable onPress={() => setDemoMode(!demoMode)} accessibilityRole="switch" accessibilityState={{ checked: demoMode }}
+              accessibilityLabel="Dados de demonstração" style={styles.row}>
+              <View style={[styles.rIcon, { backgroundColor: demoMode ? c.amberSoft : c.surface2 }]}>
+                <Ionicons name="flask-outline" size={17} color={demoMode ? '#C9860C' : c.text} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>Dados de demonstração</Text>
+                <Text style={{ fontSize: 11, color: c.muted, lineHeight: 15 }}>
+                  {demoMode ? 'Ligado: Início, Caixa e Avaliação mostram uma frota fictícia (nada vai para o banco).' : 'Desligado: telas mostram seus dados reais.'}
+                </Text>
+              </View>
+              <View style={[styles.switch, { backgroundColor: demoMode ? '#C9860C' : c.line }]}>
+                <View style={[styles.knob, demoMode && { alignSelf: 'flex-end' }]} />
+              </View>
+            </Pressable>
+            <Text style={{ fontSize: 11.5, color: c.muted, lineHeight: 17, paddingHorizontal: 16, paddingTop: 10, borderTopColor: c.line, borderTopWidth: 1 }}>
+              Ver como: troca só a visão do app para testar cada perfil. Seu acesso real continua sendo {ROLE_CONFIG[realRole].name}.
             </Text>
             {RBAC.map((r, i) => {
               const on = user.role === r.role;
@@ -247,6 +262,8 @@ const styles = StyleSheet.create({
   camBadge: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
   rIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  switch: { width: 42, height: 24, borderRadius: 12, padding: 3, justifyContent: 'center' },
+  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
   logout: { marginHorizontal: spacing.lg, marginTop: 20, borderWidth: 1, borderRadius: 15, paddingVertical: 15, alignItems: 'center' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingBottom: 24 },
   opt: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 22, paddingVertical: 12 },

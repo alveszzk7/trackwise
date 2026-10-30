@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { dbEnabled, dbListTrips, dbListDocuments, type DbTrip, type DbDocument } from '@/services/db';
 import { rankDrivers, PILLAR_LABEL, type DriverEvaluation, type Grade, type Pillar, type DriverDocStatus } from '@/services/driverScore';
 import { aiEnabled } from '@/services/aiConfig';
+import { demoData } from '@/data/demo';
 import { generateDriverInsight, type DriverInsight } from '@/services/ai';
 
 const GRADE: Record<Grade, { label: string; tone: 'good' | 'warn' | 'bad' }> = {
@@ -40,7 +41,7 @@ function docStatusByDriver(docs: DbDocument[]): Record<string, DriverDocStatus> 
 export default function Avaliacao() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user, canDo } = useAuth();
+  const { user, canDo, demoMode } = useAuth();
   const allowed = canDo('analytics.drivers');
 
   const [trips, setTrips] = useState<DbTrip[] | null>(null);
@@ -60,6 +61,7 @@ export default function Avaliacao() {
   }, []);
 
   const load = useCallback(async () => {
+    if (demoMode) { setTrips(demoData().trips as unknown as DbTrip[]); setLoading(false); setRefreshing(false); return; }
     if (!dbEnabled) { setTrips([]); setLoading(false); setRefreshing(false); return; }
     try {
       setTrips(await dbListTrips(200));
@@ -75,7 +77,7 @@ export default function Avaliacao() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [demoMode]);
 
   useEffect(() => { if (allowed) load(); else setLoading(false); }, [allowed, load]);
 
@@ -93,9 +95,9 @@ export default function Avaliacao() {
         fuelEntries_on_trip: t.fuelEntries_on_trip,
       })),
       undefined, // telemetria entra quando o rastreador estiver enviando
-      docStatusByDriver(documents),
+      demoMode ? demoData().documents : docStatusByDriver(documents),
     );
-  }, [trips, documents]);
+  }, [trips, documents, demoMode]);
 
   const tone = (t: 'good' | 'warn' | 'bad') => (t === 'good' ? c.good : t === 'warn' ? '#C9860C' : c.bad);
   const toneSoft = (t: 'good' | 'warn' | 'bad') => (t === 'good' ? c.goodSoft : t === 'warn' ? c.amberSoft : c.badSoft);

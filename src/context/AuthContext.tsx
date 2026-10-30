@@ -159,6 +159,9 @@ type AuthValue = {
   /** Cargo simulado no "Ver como" (null = visão normal). */
   previewRole: Role | null;
   setPreviewRole: (role: Role | null) => Promise<void>;
+  /** Modo demonstração (só logins de teste): telas usam dados fictícios em memória. */
+  demoMode: boolean;
+  setDemoMode: (on: boolean) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -166,6 +169,7 @@ const AuthCtx = createContext<AuthValue | null>(null);
 const STORAGE_KEY = '@trackwise/user';
 const ACTIVE_KEY = '@trackwise/lastActive';
 const PREVIEW_KEY = '@trackwise/previewRole';
+const DEMO_KEY = '@trackwise/demoMode';
 
 /** Espera o Firebase restaurar a sessão salva (onAuthStateChanged dispara 1x). */
 function waitForFirebaseUser(): Promise<FirebaseUser | null> {
@@ -180,6 +184,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [previewRole, setPreview] = useState<Role | null>(null);
+  // Demonstração começa LIGADA para os logins de teste (até a pessoa desligar).
+  const [demoPref, setDemoPref] = useState(true);
   const userRef = useRef<User | null>(null);
   userRef.current = user; // sempre o usuário REAL (tempo de sessão usa o cargo real)
 
@@ -191,9 +197,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u));
       await AsyncStorage.setItem(ACTIVE_KEY, String(Date.now()));
     } else {
-      // Saiu: o "Ver como" não pode sobrar para o próximo login no aparelho.
+      // Saiu: "Ver como" e demonstração não podem sobrar para o próximo login.
       setPreview(null);
-      await AsyncStorage.multiRemove([STORAGE_KEY, ACTIVE_KEY, PREVIEW_KEY]);
+      setDemoPref(true);
+      await AsyncStorage.multiRemove([STORAGE_KEY, ACTIVE_KEY, PREVIEW_KEY, DEMO_KEY]);
     }
   }, []);
 
@@ -201,6 +208,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(PREVIEW_KEY)
       .then((v) => { if (v && isRole(v)) setPreview(v); })
+      .catch(() => {});
+    AsyncStorage.getItem(DEMO_KEY)
+      .then((v) => { if (v === '0') setDemoPref(false); })
       .catch(() => {});
   }, []);
 
@@ -359,6 +369,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           else await AsyncStorage.removeItem(PREVIEW_KEY);
         } catch { /* só conveniência de teste */ }
       },
+      demoMode: canPreview && demoPref,
+      setDemoMode: async (on) => {
+        setDemoPref(on);
+        try { await AsyncStorage.setItem(DEMO_KEY, on ? '1' : '0'); } catch { /* idem */ }
+      },
       notice,
       clearNotice: () => setNotice(null),
       // Login Google: troca o id_token do Google por sessão do Firebase.
@@ -455,7 +470,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Encerra TAMBÉM a sessão do Firebase.
       signOut: async () => endSession(null),
     }),
-    [user, viewUser, ready, notice, finishSignIn, persist, endSession, canPreview, activePreview],
+    [user, viewUser, ready, notice, finishSignIn, persist, endSession, canPreview, activePreview, demoPref],
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

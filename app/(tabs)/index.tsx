@@ -13,6 +13,7 @@ import { useFleetCosts } from '@/hooks/useFleetCosts';
 import { useAlerts } from '@/hooks/useAlerts';
 import { useHomeStats, type TrackingStats } from '@/hooks/useHomeStats';
 import { useEntries } from '@/context/EntriesContext';
+import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { DriveCard } from '@/components/DriveCard';
 import { TruckIcon } from '@/components/TruckIcon';
 import { Avatar } from '@/components/Avatar';
@@ -43,11 +44,13 @@ function ago(iso: string): string {
 
 export default function Home() {
   const { c } = useTheme();
-  const { user, can } = useAuth();
+  const { user, can, demoMode } = useAuth();
   const router = useRouter();
   const { entries } = useEntries();
+  const guard = useDemoGuard();
   const [range, setRange] = useState<'3' | '6' | '12'>('6');
-  const [sheet, setSheet] = useState<EntryKind | null>(null);
+  const [sheet, setSheetRaw] = useState<EntryKind | null>(null);
+  const setSheet = (k: EntryKind) => guard(() => setSheetRaw(k));
 
   const isDriverRole = user?.role === 'operador';
   const alerts = useAlerts({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
@@ -58,7 +61,7 @@ export default function Home() {
   const today = isoDate(new Date());
   const ym = monthOf(today);
   const fin = useMemo(() => {
-    const txs = [...entries.map(fromLocalEntry), ...stats.txs];
+    const txs = demoMode ? stats.txs : [...entries.map(fromLocalEntry), ...stats.txs];
     const month = summarizeMonth(txs, ym);
     const prev = summarizeMonth(txs, addMonths(ym, -1));
     const six = monthlySeries(txs, ym, 6);
@@ -71,7 +74,7 @@ export default function Home() {
       six,
       series: monthlySeries(txs, ym, Number(range)),
     };
-  }, [entries, stats.txs, stats.payables, ym, today, range]);
+  }, [entries, stats.txs, stats.payables, ym, today, range, demoMode]);
   const hasChart = fin.series.some((p) => p.inc > 0 || p.exp > 0);
   const incTrend = vsPrev(fin.month.inc, fin.prev.inc);
   const expTrend = vsPrev(fin.month.exp, fin.prev.exp);
@@ -255,7 +258,7 @@ export default function Home() {
         )}
       </ResponsiveScroll>
 
-      <EntrySheet kind={sheet} onClose={() => setSheet(null)} />
+      <EntrySheet kind={sheet} onClose={() => setSheetRaw(null)} />
     </View>
   );
 }
