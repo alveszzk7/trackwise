@@ -7,6 +7,8 @@ import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
 import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate, dbListVehicles, dbReportOdometer, dbUpdateVehicleOdometer } from '@/services/db';
 import { useEntries } from '@/context/EntriesContext';
 import { useAuth } from '@/context/AuthContext';
+import { CityField } from '@/components/CityField';
+import { loadRecentCities, pushRecentCities } from '@/services/recentCities';
 
 export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'conta' | 'hodometro' | 'veiculo';
 
@@ -80,12 +82,15 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
   const [receipt, setReceipt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [recentCities, setRecentCities] = useState<string[]>([]);
+
   useEffect(() => {
     if (kind === 'receita' || kind === 'despesa') setType(kind);
     setFields({});
     setErrors({});
     setReceipt(null);
     setSaving(false);
+    if (kind === 'viagem') loadRecentCities().then(setRecentCities);
   }, [kind]);
 
   if (!kind) return null;
@@ -203,6 +208,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
           tollCost: num(fields.toll) / 100 || undefined,
           vehicleId: await dbFindVehicleIdByPlate(fields.vehicle),
         });
+        pushRecentCities(fields.destination, fields.origin);
       } else if (kind === 'abastecimento') {
         const liters = dec(fields.liters);
         const total = num(fields.fuelTotal) / 100;
@@ -352,8 +358,12 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
                 <MoneyInput value={fields.toll} onChange={(v) => set('toll', v)} />
               </Field>
               <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
-              <Field label="Origem" error={errors.origin}><Input value={fields.origin} onChangeText={(v) => set('origin', v)} placeholder="Sete Lagoas/MG" error={!!errors.origin} /></Field>
-              <Field label="Destino" error={errors.destination}><Input value={fields.destination} onChangeText={(v) => set('destination', v)} placeholder="Santana/SP" error={!!errors.destination} /></Field>
+              <View style={{ paddingHorizontal: 22, paddingBottom: 2 }}>
+                <CityField label="Origem" value={fields.origin ?? ''} onChange={(v) => set('origin', v)} recent={recentCities}
+                  error={errors.origin} icon="radio-button-on-outline" placeholder="Cidade de saída" />
+                <CityField label="Destino" value={fields.destination ?? ''} onChange={(v) => set('destination', v)} recent={recentCities}
+                  error={errors.destination} icon="flag-outline" placeholder="Cidade de destino" />
+              </View>
               <Field label="Carga (opcional)"><Input value={fields.cargo} onChangeText={(v) => set('cargo', v)} placeholder="Cimento · 28t" /></Field>
               <Field label="Hodômetro inicial (km)" error={errors.ki}><Input keyboardType="numeric" value={fields.ki} onChangeText={(v) => set('ki', v)} placeholder="418320" error={!!errors.ki} /></Field>
               <Field label="Hodômetro final (km)" error={errors.kf}><Input keyboardType="numeric" value={fields.kf} onChangeText={(v) => set('kf', v)} placeholder="418728" error={!!errors.kf} /></Field>

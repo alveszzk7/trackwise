@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { loadActiveTrip, type ActiveTrip } from '@/services/activeTrip';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -266,12 +267,37 @@ export default function Home() {
 function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
   const { c } = useTheme();
   const router = useRouter();
+  const { user } = useAuth();
+  const [active, setActive] = useState<ActiveTrip | null>(null);
+
+  // Ao voltar para o início, confere se há viagem em andamento (fica no aparelho).
+  useFocusEffect(useCallback(() => {
+    if (!user) return;
+    loadActiveTrip(`${user.companyId}:${user.email.toLowerCase()}`).then(setActive);
+  }, [user]));
+
   return (
     <>
+      {active ? (
+        <Pressable onPress={() => router.push('/viagem')} accessibilityRole="button" accessibilityLabel={`Viagem em andamento para ${active.destination}. Abrir o mapa`}
+          style={({ pressed }) => [styles.activeTrip, { backgroundColor: c.good }, pressed && { opacity: 0.9 }]}>
+          <View style={styles.activeIcon}><Ionicons name="navigate" size={22} color={c.good} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#eafff3', fontSize: 11, fontFamily: font.bodyBold, letterSpacing: 0.6 }}>VIAGEM EM ANDAMENTO</Text>
+            <Text style={{ color: '#fff', fontFamily: font.display, fontSize: 15.5, marginTop: 2 }} numberOfLines={1}>
+              {active.origin.split(',')[0]} → {active.destination}
+            </Text>
+          </View>
+          <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 13 }}>Abrir mapa ›</Text>
+        </Pressable>
+      ) : (
+        <BigButton icon="navigate" bg={c.goodSoft} fg={c.good} title="Iniciar viagem" desc="Mapa com trânsito, Waze e Google Maps" onPress={() => router.push('/viagem')} />
+      )}
+
       {/* Jornada real com avisos de parada (substitui o cartão de veículo fictício). */}
       <DriveCard />
 
-      <BigButton icon="map-outline" bg={c.goodSoft} fg={c.good} title="Registrar viagem" desc="Origem, destino e hodômetro" onPress={() => onOpen('viagem')} />
+      <BigButton icon="map-outline" bg={c.primarySoft} fg={c.primary} title="Lançar viagem já feita" desc="Origem, destino e hodômetro" onPress={() => onOpen('viagem')} />
       <BigButton icon="navigate" bg={c.primarySoft} fg={c.primary} title="Rastrear pelo celular" desc="Compartilha sua posição no mapa da frota" onPress={() => router.push('/rastrear' as any)} />
       <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />
       <BigButton icon="receipt-outline" bg={c.amberSoft} fg="#C9860C" title="Lançar despesa" desc="Combustível, pedágio, manutenção" onPress={() => onOpen('despesa')} />
@@ -497,4 +523,6 @@ const styles = StyleSheet.create({
   rank: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   offbanner: { flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: spacing.lg, marginTop: 8, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
   bigBtn: { flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: spacing.lg, marginTop: 12, borderWidth: 1, borderRadius: radius.lg, padding: 18 },
+  activeTrip: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: spacing.lg, marginTop: 8, marginBottom: 4, borderRadius: radius.lg, padding: 16 },
+  activeIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });

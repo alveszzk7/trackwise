@@ -1,0 +1,487 @@
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View, Text, Pressable, StyleSheet, ActivityIndicator, TextInput, Linking, Alert, Modal, ScrollView,
+  KeyboardAvoidingView, Platform,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
+import { Card, ScreenHeader } from '@/components/ui';
+import { ResponsiveScroll } from '@/components/ResponsiveScroll';
+import { CityField } from '@/components/CityField';
+import { useAuth } from '@/context/AuthContext';
+import { useDemoGuard } from '@/hooks/useDemoGuard';
+import { useLocationTracking } from '@/hooks/useLocationTracking';
+import { dbAddTrip, dbEnabled, dbListVehicles, dbReportOdometer, dbUpdateVehicleOdometer } from '@/services/db';
+import { demoData } from '@/data/demo';
+import { matchCity, type City } from '@/services/cities';
+import { loadRecentCities, pushRecentCities } from '@/services/recentCities';
+import {
+  addLeg, clearActiveTrip, formatElapsed, googleMapsUrl, haversineKm, loadActiveTrip, saveActiveTrip, wazeUrl,
+  type ActiveTrip, type LatLng,
+} from '@/services/activeTrip';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// Mapa nativo só fora do Expo Go (mesma regra do mapa da frota).
+const NATIVE_MAPS = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+const TripMap = lazy(() => import('@/components/TripMap'));
+
+const LAST_VEHICLE = '@trackwise/lastVehicle';
+type Truck = { id: string; plate: string; model: string };
+
+const localIso = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const digits = (v?: string) => parseInt((v || '').replace(/\D/g, ''), 10) || 0;
+
+/** Coordenadas da cidade pelo geocoder do celular (melhor esforço, sem custo). */
+async function geocode(label: string): Promise<LatLng | null> {
+  try {
+    const Location = await import('expo-location');
+    const r = await Location.geocodeAsync(`${label}, Brasil`);
+    return r[0] ? { lat: r[0].latitude, lng: r[0].longitude } : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function Viagem() {
+  const { c } = useTheme();
+  const router = useRouter();
+  const { user, demoMode } = useAuth();
+  const guard = useDemoGuard();
+  const owner = user ? `${user.companyId}:${user.email.toLowerCase()}` : '';
+
+  const [trip, setTrip] = useState<ActiveTrip | null>(null);
+  const [booting, setBooting] = useState(true);
+
+  useEffect(() => {
+    if (!owner) return;
+    loadActiveTrip(owner).then((t) => { setTrip(t); setBooting(false); });
+  }, [owner]);
+
+  if (!user || booting) {
+    return <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={c.primary} /></View>;
+  }
+
+  return trip ? (
+    <TripRunning trip={trip} onChange={setTrip} onDone={() => { setTrip(null); router.replace('/(tabs)'); }} />
+  ) : (
+    <TripPlanner owner={owner} demoMode={demoMode} guard={guard} onStart={setTrip} onBack={() => router.back()} c={c} />
+  );
+}
+
+// =============================================================================
+// 1) Planejar: caminhão, origem e destino (com a cidade atual já sugerida)
+// =============================================================================
+function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
+  owner: string; demoMode: boolean; guard: (fn: () => void) => void; onStart: (t: ActiveTrip) => void; onBack: () => void; c: any;
+}) {
+  const [trucks, setTrucks] = useState<Truck[] | null>(null);
+  const [truck, setTruck] = useState<string | null>(null);
+  const [origin, setOrigin] = useState('');
+  const [dest, setDest] = useState('');
+  const [kmStart, setKmStart] = useState('');
+  const [recent, setRecent] = useState<string[]>([]);
+  const [here, setHere] = useState<City | null>(null);
+  const [errors, setErrors] = useState<{ origin?: string; dest?: string }>({});
+  const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    loadRecentCities().then((r) => alive && setRecent(r));
+    (async () => {
+      let list: Truck[] = [];
+      try {
+        list = demoMode ? demoData().vehicles : dbEnabled ? await dbListVehicles() : [];
+      } catch { /* offline: deixa sem caminhão (a viagem ainda pode começar) */ }
+      if (!alive) return;
+      setTrucks(list);
+      const last = await AsyncStorage.getItem(LAST_VEHICLE).catch(() => null);
+      setTruck(list.find((v) => v.id === last)?.id ?? (list.length === 1 ? list[0].id : null));
+    })();
+    // Cidade atual pelo GPS → vira o atalho "minha localização" e a origem padrão.
+    (async () => {
+      try {
+        const Location = await import('expo-location');
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') return;
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        const city = matchCity(g?.city ?? g?.subregion, g?.region) ?? matchCity(g?.subregion, g?.region);
+        if (alive && city) { setHere(city); setOrigin((o) => o || city.label); }
+      } catch { /* sem GPS: a pessoa escolhe na lista */ }
+    })();
+    return () => { alive = false; };
+  }, [demoMode]);
+
+  const start = () => {
+    const e: typeof errors = {};
+    if (!origin) e.origin = 'Escolha a cidade de saída.';
+    if (!dest) e.dest = 'Escolha a cidade de destino.';
+    if (origin && dest && origin === dest) e.dest = 'O destino é igual à origem.';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+
+    guard(async () => {
+      setStarting(true);
+      const v = trucks?.find((x) => x.id === truck) ?? null;
+      const [originAt, destAt] = await Promise.all([geocode(origin), geocode(dest)]);
+      const t: ActiveTrip = {
+        owner, vehicleId: v?.id ?? null, plate: v?.plate ?? null, origin, destination: dest,
+        startedAt: Date.now(), kmStart: digits(kmStart) || null, gpsKm: 0, originAt, destAt,
+      };
+      await saveActiveTrip(t);
+      if (v) await AsyncStorage.setItem(LAST_VEHICLE, v.id).catch(() => {});
+      await pushRecentCities(dest, origin);
+      setStarting(false);
+      onStart(t);
+    });
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ResponsiveScroll>
+        <ScreenHeader
+          eyebrow="MOTORISTA"
+          title="Iniciar viagem"
+          subtitle="Escolha de onde sai e para onde vai"
+          right={
+            <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}
+              style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.line }]}>
+              <Ionicons name="close" size={18} color={c.text} />
+            </Pressable>
+          }
+        />
+
+        <Card style={{ marginHorizontal: spacing.lg, padding: 16 }}>
+          <CityField label="Saindo de" value={origin} onChange={setOrigin} recent={recent} here={here} error={errors.origin}
+            icon="radio-button-on-outline" placeholder="Cidade de saída" />
+          <CityField label="Indo para" value={dest} onChange={setDest} recent={recent} error={errors.dest}
+            icon="flag-outline" placeholder="Cidade de destino" />
+
+          <Text style={[styles.label, { color: c.muted }]}>Caminhão</Text>
+          {trucks === null ? (
+            <ActivityIndicator color={c.primary} style={{ alignSelf: 'flex-start', marginBottom: 12 }} />
+          ) : trucks.length === 0 ? (
+            <Text style={{ color: c.muted, fontSize: 12.5, marginBottom: 12 }}>Nenhum caminhão cadastrado — a viagem é salva sem placa.</Text>
+          ) : (
+            <View style={styles.trucks}>
+              {trucks.map((v) => {
+                const on = v.id === truck;
+                return (
+                  <Pressable key={v.id} onPress={() => setTruck(on ? null : v.id)} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                    style={[styles.truck, { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : c.surface2 }]}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: on ? c.primary : c.text }}>{v.plate}</Text>
+                    <Text style={{ fontSize: 10.5, color: c.muted }} numberOfLines={1}>{v.model}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          <Text style={[styles.label, { color: c.muted }]}>Km do painel agora (opcional)</Text>
+          <TextInput value={kmStart} onChangeText={(t) => setKmStart(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Ex.: 184500"
+            placeholderTextColor={c.muted2} style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
+        </Card>
+
+        <View style={{ paddingHorizontal: spacing.lg, marginTop: 16, marginBottom: 24 }}>
+          <Pressable onPress={start} disabled={starting} accessibilityRole="button" accessibilityLabel="Iniciar viagem e abrir o mapa"
+            style={({ pressed }) => [styles.cta, { backgroundColor: c.good }, (starting || pressed) && { opacity: 0.85 }]}>
+            {starting ? <ActivityIndicator color="#fff" /> : (
+              <>
+                <Ionicons name="navigate" size={20} color="#fff" />
+                <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 16 }}>Iniciar viagem</Text>
+              </>
+            )}
+          </Pressable>
+          <Text style={{ color: c.muted2, fontSize: 11.5, textAlign: 'center', marginTop: 10, lineHeight: 17 }}>
+            Abre o mapa com o trânsito ao vivo e envia a posição do caminhão para a central enquanto o app estiver aberto.
+          </Text>
+        </View>
+      </ResponsiveScroll>
+    </KeyboardAvoidingView>
+  );
+}
+
+// =============================================================================
+// 2) Em viagem: mapa em tela cheia + Waze/Google Maps + encerrar
+// =============================================================================
+function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (t: ActiveTrip) => void; onDone: () => void }) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { status, last, start, stop } = useLocationTracking();
+  const [follow, setFollow] = useState(true);
+  const [recenterKey, setRecenterKey] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const [closing, setClosing] = useState(false);
+  const prevFix = useRef<LatLng | null>(null);
+  const tripRef = useRef(trip);
+  tripRef.current = trip;
+
+  // Liga o GPS (também quando o app foi fechado e reaberto). Sem caminhão, o GPS
+  // roda só para o mapa e os km — não envia posição para a central.
+  useEffect(() => {
+    start(trip.vehicleId ?? '');
+    return () => stop();
+  }, [trip.vehicleId, start, stop]);
+
+  // Relógio da viagem.
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Soma a distância percorrida pelo GPS e guarda no aparelho de vez em quando.
+  useEffect(() => {
+    if (!last) return;
+    const p = { lat: last.lat, lng: last.lng };
+    const gpsKm = addLeg(tripRef.current.gpsKm, prevFix.current, p);
+    prevFix.current = p;
+    if (gpsKm !== tripRef.current.gpsKm) {
+      const next = { ...tripRef.current, gpsKm };
+      onChange(next);
+      saveActiveTrip(next);
+    }
+  }, [last, onChange]);
+
+  const me = last ? { lat: last.lat, lng: last.lng } : null;
+  const remaining = me && trip.destAt ? haversineKm(me, trip.destAt) : null;
+  const speed = last?.speedKmh != null ? Math.round(last.speedKmh) : null;
+
+  const open = async (url: string, app: string) => {
+    try { await Linking.openURL(url); } catch { Alert.alert(`Não foi possível abrir o ${app}`, 'Confira se o app está instalado.'); }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0B1E3F' }}>
+      {NATIVE_MAPS ? (
+        <Suspense fallback={<View style={StyleSheet.absoluteFill} />}>
+          <TripMap me={me} origin={trip.originAt} dest={trip.destAt} originLabel={trip.origin} destLabel={trip.destination}
+            follow={follow} recenterKey={recenterKey} onUserPan={() => setFollow(false)} />
+        </Suspense>
+      ) : (
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 32 }]}>
+          <Ionicons name="map-outline" size={42} color="#5B78FF" />
+          <Text style={{ color: '#cfdcff', textAlign: 'center', marginTop: 10, fontSize: 13 }}>
+            O mapa aparece no app instalado (não no Expo Go). Use o Waze ou o Google Maps abaixo.
+          </Text>
+        </View>
+      )}
+
+      {/* Topo: rota e números da viagem */}
+      <View style={[styles.top, { top: insets.top + 8, backgroundColor: c.surface, borderColor: c.line }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={[styles.dot, { backgroundColor: c.good }]} />
+          <Text style={[styles.place, { color: c.text }]} numberOfLines={1}>{trip.origin}</Text>
+        </View>
+        <View style={[styles.lineV, { backgroundColor: c.line }]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={[styles.dot, { backgroundColor: c.bad }]} />
+          <Text style={[styles.place, { color: c.text }]} numberOfLines={1}>{trip.destination}</Text>
+        </View>
+        <View style={[styles.stats, { borderTopColor: c.line }]}>
+          <Stat label="Velocidade" value={speed != null ? `${speed} km/h` : '—'} c={c} />
+          <Stat label="Em viagem" value={formatElapsed(now - trip.startedAt)} c={c} />
+          <Stat label="Rodados (GPS)" value={`${Math.round(trip.gpsKm)} km`} c={c} />
+          {remaining != null ? <Stat label="Até o destino*" value={`${Math.round(remaining)} km`} c={c} /> : null}
+        </View>
+        {status === 'denied' ? (
+          <Text style={{ color: c.bad, fontSize: 11.5, fontFamily: font.bodyBold, marginTop: 8 }}>
+            Localização negada: libere nas configurações para o mapa seguir o caminhão.
+          </Text>
+        ) : remaining != null ? (
+          <Text style={{ color: c.muted2, fontSize: 10.5, marginTop: 6 }}>* em linha reta · a rota real pela estrada está no Waze/Google Maps</Text>
+        ) : null}
+      </View>
+
+      {/* Centralizar no caminhão */}
+      {NATIVE_MAPS && !follow ? (
+        <Pressable onPress={() => { setFollow(true); setRecenterKey((k) => k + 1); }} accessibilityRole="button" accessibilityLabel="Centralizar no caminhão"
+          style={[styles.recenter, { bottom: insets.bottom + 196, backgroundColor: c.surface, borderColor: c.line }]}>
+          <Ionicons name="locate" size={22} color={c.primary} />
+        </Pressable>
+      ) : null}
+
+      {/* Base: navegação e encerrar */}
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + 12, backgroundColor: c.surface, borderColor: c.line }]}>
+        <Text style={{ color: c.muted, fontSize: 11.5, textAlign: 'center', marginBottom: 10 }}>
+          Trânsito ao vivo no mapa · acidentes, radares e obras: abra no Waze
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable onPress={() => open(wazeUrl(trip.destination, trip.destAt), 'Waze')} accessibilityRole="button" accessibilityLabel={`Navegar até ${trip.destination} no Waze`}
+            style={({ pressed }) => [styles.nav, { backgroundColor: '#33CCFF' }, pressed && { opacity: 0.85 }]}>
+            <Ionicons name="navigate-circle" size={22} color="#0B1E3F" />
+            <Text style={[styles.navTxt, { color: '#0B1E3F' }]}>Waze</Text>
+          </Pressable>
+          <Pressable onPress={() => open(googleMapsUrl(trip.destination), 'Google Maps')} accessibilityRole="button" accessibilityLabel={`Navegar até ${trip.destination} no Google Maps`}
+            style={({ pressed }) => [styles.nav, { backgroundColor: c.primary }, pressed && { opacity: 0.85 }]}>
+            <Ionicons name="map" size={20} color="#fff" />
+            <Text style={[styles.navTxt, { color: '#fff' }]}>Google Maps</Text>
+          </Pressable>
+        </View>
+        <Pressable onPress={() => setClosing(true)} accessibilityRole="button" accessibilityLabel="Encerrar viagem"
+          style={({ pressed }) => [styles.end, { borderColor: c.bad }, pressed && { opacity: 0.8 }]}>
+          <Ionicons name="flag" size={18} color={c.bad} />
+          <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 15 }}>Encerrar viagem</Text>
+        </Pressable>
+      </View>
+
+      <FinishSheet open={closing} trip={trip} onCancel={() => setClosing(false)}
+        onSaved={async () => { stop(); await clearActiveTrip(); setClosing(false); onDone(); }} />
+    </View>
+  );
+}
+
+function Stat({ label, value, c }: { label: string; value: string; c: any }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      <Text style={{ fontFamily: font.display, fontSize: 14.5, color: c.text }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={{ fontSize: 9.5, color: c.muted, fontFamily: font.bodyBold }}>{label}</Text>
+    </View>
+  );
+}
+
+// =============================================================================
+// 3) Encerrar: km final, distância (sugerida pelo GPS) e frete opcional
+// =============================================================================
+function FinishSheet({ open, trip, onCancel, onSaved }: { open: boolean; trip: ActiveTrip; onCancel: () => void; onSaved: () => void }) {
+  const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { user, demoMode } = useAuth();
+  const [kmEnd, setKmEnd] = useState('');
+  const [dist, setDist] = useState('');
+  const [freight, setFreight] = useState('');
+  const [toll, setToll] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // Distância sugerida: pelo painel (se informou os dois km) ou pelo GPS.
+  const suggested = useMemo(() => {
+    const end = digits(kmEnd);
+    if (trip.kmStart && end > trip.kmStart) return end - trip.kmStart;
+    return Math.round(trip.gpsKm);
+  }, [kmEnd, trip.kmStart, trip.gpsKm]);
+
+  useEffect(() => { if (open) { setError(''); setDist(''); } }, [open]);
+
+  const save = useCallback(async () => {
+    setError('');
+    const distanceKm = digits(dist) || suggested;
+    const end = digits(kmEnd);
+    if (distanceKm <= 0) { setError('Informe a distância percorrida (ou o km do painel no início e no fim).'); return; }
+    if (trip.kmStart && end && end <= trip.kmStart) { setError(`O km final deve ser maior que o inicial (${trip.kmStart.toLocaleString('pt-BR')}).`); return; }
+    if (demoMode) {
+      Alert.alert('Demonstração', 'Com os dados de demonstração ligados a viagem não é salva no banco.');
+      onSaved();
+      return;
+    }
+    setSaving(true);
+    try {
+      await dbAddTrip({
+        origin: trip.origin,
+        destination: trip.destination,
+        date: localIso(trip.startedAt),
+        status: 'concluida',
+        distanceKm,
+        odometerStart: trip.kmStart ?? undefined,
+        odometerEnd: end || undefined,
+        freightValue: digits(freight) / 100,
+        tollCost: digits(toll) ? digits(toll) / 100 : undefined,
+        vehicleId: trip.vehicleId ?? undefined,
+      });
+      // Km do painel também atualiza o hodômetro do caminhão (manutenção por km).
+      if (trip.vehicleId && end) {
+        const saveOdo = user?.role === 'operador' ? dbReportOdometer : dbUpdateVehicleOdometer;
+        await saveOdo(trip.vehicleId, end).catch(() => 0);
+      }
+      setSaving(false);
+      onSaved();
+    } catch (e) {
+      setSaving(false);
+      const m = e instanceof Error ? e.message : '';
+      setError(/network|fetch|unavailable|timeout/i.test(m)
+        ? 'Sem internet agora. A viagem continua guardada no celular — tente de novo quando tiver sinal.'
+        : 'Não foi possível salvar a viagem. Tente de novo.');
+    }
+  }, [dist, suggested, kmEnd, freight, toll, trip, demoMode, user?.role, onSaved]);
+
+  const money = (v: string) => { const n = digits(v); return n ? (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''; };
+
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onCancel}>
+      <Pressable style={styles.mask} onPress={onCancel} />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 18 }]}>
+          <View style={[styles.grip, { backgroundColor: c.line }]} />
+          <ScrollView keyboardShouldPersistTaps="handled">
+            <Text style={{ fontFamily: font.displayBold, fontSize: 19, color: c.text }}>Encerrar viagem</Text>
+            <Text style={{ fontSize: 12.5, color: c.muted, marginTop: 2, marginBottom: 14 }}>{trip.origin} → {trip.destination}{trip.plate ? ` · ${trip.plate}` : ''}</Text>
+
+            <Text style={[styles.label, { color: c.muted }]}>Km do painel agora (opcional)</Text>
+            <TextInput value={kmEnd} onChangeText={(t) => setKmEnd(t.replace(/\D/g, ''))} keyboardType="number-pad"
+              placeholder={trip.kmStart ? `maior que ${trip.kmStart.toLocaleString('pt-BR')}` : 'Ex.: 184900'} placeholderTextColor={c.muted2}
+              style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
+
+            <Text style={[styles.label, { color: c.muted }]}>Distância percorrida (km)</Text>
+            <TextInput value={dist} onChangeText={(t) => setDist(t.replace(/\D/g, ''))} keyboardType="number-pad"
+              placeholder={suggested > 0 ? `${suggested} (calculado)` : 'Ex.: 410'} placeholderTextColor={c.muted2}
+              style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.label, { color: c.muted }]}>Frete (se souber)</Text>
+                <TextInput value={money(freight)} onChangeText={(t) => setFreight(t.replace(/\D/g, ''))} keyboardType="number-pad"
+                  placeholder="R$ 0,00" placeholderTextColor={c.muted2} style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.label, { color: c.muted }]}>Pedágio</Text>
+                <TextInput value={money(toll)} onChangeText={(t) => setToll(t.replace(/\D/g, ''))} keyboardType="number-pad"
+                  placeholder="R$ 0,00" placeholderTextColor={c.muted2} style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
+              </View>
+            </View>
+
+            {error ? <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5, marginBottom: 10 }}>{error}</Text> : null}
+
+            <Pressable onPress={save} disabled={saving} accessibilityRole="button"
+              style={({ pressed }) => [styles.cta, { backgroundColor: c.primary }, (saving || pressed) && { opacity: 0.85 }]}>
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 15.5 }}>Salvar viagem</Text>}
+            </Pressable>
+            <Pressable onPress={onCancel} style={{ alignSelf: 'center', marginTop: 12 }} hitSlop={8}>
+              <Text style={{ color: c.muted, fontFamily: font.bodyBold, fontSize: 13 }}>Continuar a viagem</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  iconBtn: { width: 34, height: 34, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  label: { fontFamily: font.bodyBold, fontSize: 11.5, marginBottom: 7 },
+  input: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 13, height: 48, fontSize: 15, fontFamily: font.bodyBold, marginBottom: 12 },
+  trucks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  truck: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, minWidth: 104 },
+  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 15 },
+
+  top: { position: 'absolute', left: 12, right: 12, borderWidth: 1, borderRadius: radius.lg, padding: 14,
+    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  lineV: { width: 2, height: 10, marginLeft: 4, marginVertical: 2 },
+  place: { flex: 1, fontFamily: font.bodyBold, fontSize: 14 },
+  stats: { flexDirection: 'row', borderTopWidth: 1, marginTop: 10, paddingTop: 10 },
+  recenter: { position: 'absolute', right: 14, width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 6 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14,
+    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, elevation: 8 },
+  nav: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 14 },
+  navTxt: { fontFamily: font.bodyBold, fontSize: 15 },
+  end: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14, borderWidth: 1.5, marginTop: 10 },
+
+  mask: { flex: 1, backgroundColor: 'rgba(6,14,30,.55)' },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 22, maxHeight: '88%' },
+  grip: { width: 40, height: 5, borderRadius: 6, alignSelf: 'center', marginVertical: 12 },
+});
