@@ -19,6 +19,9 @@ const { getDataConnect } = require('firebase-admin/data-connect');
 
 initializeApp();
 
+// IA (avaliação do motorista e assistente) — antes rodava na VPS.
+exports.ai = require('./ai').ai;
+
 // Serviço/where do Data Connect (mesmo do app).
 const DC = { location: 'southamerica-east1', serviceId: 'trackwise' };
 

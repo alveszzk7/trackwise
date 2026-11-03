@@ -7,8 +7,8 @@
  * Dados do controlador: preencha com os dados da empresa cliente que contrata o
  * app (é ela a controladora dos dados dos funcionários e motoristas).
  */
-export const PRIVACY_VERSION = '2026-10-30.1';
-export const PRIVACY_UPDATED_AT = '30 de outubro de 2026';
+export const PRIVACY_VERSION = '2026-11-03.1';
+export const PRIVACY_UPDATED_AT = '3 de novembro de 2026';
 
 export const CONTROLLER = {
   name: 'Elevon Tech',
@@ -62,7 +62,7 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
       '• Google Maps: exibição do mapa da frota e do mapa da viagem (trânsito ao vivo).',
       '• Serviço de rotas (OSRM / OpenStreetMap, servidores na Europa): quando o motorista inicia uma viagem, recebe só as coordenadas de saída e de chegada para calcular o caminho pela estrada — sem nome, e-mail ou placa. A transferência internacional segue as garantias do art. 33 da LGPD.',
       '• Geolocalização do celular (Google/Apple): transforma o GPS no nome da cidade de saída e a cidade escolhida em coordenadas.',
-      '• xAI (Grok) ou Google (Gemini): só quando você usa o assistente de IA ou a avaliação por IA — recebe o texto da pergunta ou os números da avaliação, sem e-mail nem documentos. Esses serviços podem processar dados fora do Brasil, com as garantias do art. 33 da LGPD.',
+      '• Google (Gemini): só quando alguém usa o assistente de IA ou a avaliação por IA. Recebe o texto da pergunta ou apenas os números da avaliação — sem nome, e-mail, placa ou documentos do motorista. O pedido passa pelo servidor do Trackwise no Firebase (São Paulo) e pode ser processado pelo Google fora do Brasil, com as garantias do art. 33 da LGPD. Usamos o serviço pago, em que o Google não usa esses dados para treinar modelos.',
       '• Fornecedor do rastreador (ex.: Hinova): posição do veículo, quando a empresa contrata esse serviço.',
       '• Autoridades públicas, quando houver ordem judicial ou obrigação legal.',
       'Dentro da empresa, cada pessoa só vê o que o seu perfil permite (ex.: o motorista não vê o caixa; o financeiro não vê o mapa da frota). As permissões são checadas no servidor.',

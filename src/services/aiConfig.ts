@@ -1,15 +1,13 @@
 /**
- * Endereço público do servidor de IA (o VPS que roda o tcp-server/ai.js).
+ * Endereço do servidor de IA: a Cloud Function `ai` do Firebase
+ * (functions/ai.js), na mesma região do banco. Não depende mais da VPS.
  *
- * Enquanto estiver vazio, a avaliação por IA fica DESLIGADA no app (o botão
- * nem aparece) e só a nota por regras é mostrada.
+ * A chave do Gemini fica no Secret Manager do Firebase (GEMINI_API_KEY) — nunca
+ * no app. O app só manda o ID token do usuário; a função confere login, cargo
+ * e limite de uso antes de chamar o Gemini.
  *
- * Quando o VPS estiver de pé, preencha aqui, por exemplo:
- *   export const AI_BASE_URL = 'http://SEU_IP_PUBLICO:8080';
- * e publique por OTA (eas update). Nada mais precisa mudar.
+ * Deixe vazio para desligar a IA no app (os botões somem e fica só a nota por regras).
  */
-// TEMPORÁRIO: túnel Cloudflare para o servidor rodando no PC (muda a cada reinício).
-// Trocar pelo IP/domínio da VPS quando ela estiver no ar.
-export const AI_BASE_URL: string = 'https://presents-than-citysearch-mobility.trycloudflare.com';
+export const AI_BASE_URL: string = 'https://southamerica-east1-trackwise-49814.cloudfunctions.net/ai';
 
 export const aiEnabled: boolean = AI_BASE_URL.trim().length > 0;

@@ -261,7 +261,7 @@ export default function Avaliacao() {
 
             {!aiEnabled && (
               <Text style={{ textAlign: 'center', color: c.muted2, fontSize: 11, marginHorizontal: spacing.lg, marginBottom: 24 }}>
-                Avaliação em texto por IA (Gemini) fica disponível quando o servidor estiver no ar.
+                Avaliação em texto por IA (Gemini) desligada no momento.
               </Text>
             )}
           </>
