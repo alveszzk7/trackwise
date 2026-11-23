@@ -7,8 +7,8 @@
  * Dados do controlador: preencha com os dados da empresa cliente que contrata o
  * app (é ela a controladora dos dados dos funcionários e motoristas).
  */
-export const PRIVACY_VERSION = '2026-11-03.1';
-export const PRIVACY_UPDATED_AT = '3 de novembro de 2026';
+export const PRIVACY_VERSION = '2026-11-23.2';
+export const PRIVACY_UPDATED_AT = '23 de novembro de 2026';
 
 export const CONTROLLER = {
   name: 'Elevon Tech',
@@ -40,6 +40,7 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
       '• Financeiro: lançamentos de receita e despesa, contas a pagar e a receber. As fotos de comprovantes que você anexar ficam só no seu aparelho.',
       '• Desempenho do motorista: nota calculada por regras a partir das viagens e da telemetria.',
       '• Registro de atividades: quem fez cada ação no app (ex.: lançou uma despesa, cadastrou um veículo), quando, de qual versão do app, e erros técnicos do aplicativo.',
+      '• Áudio do assistente de voz: quando o motorista usa o assistente por voz durante a viagem, o áudio gravado é enviado ao servidor do Trackwise no Firebase e processado pelo Google (Gemini) para transcrição e resposta. O áudio não é guardado pelo Trackwise e não é usado para treinar modelos.',
       'Não tratamos dados pessoais sensíveis (saúde, biometria, religião, etc.) nem dados de crianças e adolescentes.',
     ],
   },
@@ -50,7 +51,7 @@ export const PRIVACY_SECTIONS: PolicySection[] = [
       '• Controle de jornada e descanso do motorista — cumprimento de obrigação legal (Lei 13.103/2015 e CLT; LGPD art. 7º, II).',
       '• Controle financeiro e documentos fiscais e de trânsito — obrigação legal e execução de contrato (art. 7º, II e V).',
       '• Registro de acessos e atividades — obrigação legal de guarda de registros de acesso a aplicações (Marco Civil da Internet, Lei 12.965/2014, art. 15), segurança e prevenção a fraudes (art. 7º, II e IX).',
-      '• Assistente de IA e avaliação do motorista por IA — legítimo interesse, para orientação e treinamento. A nota do motorista é sempre calculada por regras; a IA só escreve o resumo. Nenhuma decisão de trabalho é tomada só pela IA (art. 20).',
+      '• Assistente de IA (texto e voz) e avaliação do motorista por IA — legítimo interesse, para orientação e treinamento. O áudio do assistente de voz é processado em tempo real, não é guardado pelo Trackwise e não é usado para treinar modelos. A nota do motorista é sempre calculada por regras; a IA só escreve o resumo. Nenhuma decisão de trabalho é tomada só pela IA (art. 20).',
       'Não vendemos dados pessoais e não usamos os seus dados para publicidade.',
     ],
   },

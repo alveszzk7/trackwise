@@ -14,6 +14,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { UsersProvider } from '@/context/UsersContext';
 import { NetworkProvider } from '@/context/NetworkContext';
 import { EntriesProvider } from '@/context/EntriesContext';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PreviewBanner } from '@/components/PreviewBanner';
 import { useOTAUpdates } from '@/hooks/useOTAUpdates';
@@ -88,17 +89,19 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider>
-        <AuthProvider>
-          <NetworkProvider>
-            <UsersProvider>
-              <EntriesProvider>
-                <RootNavigator />
-              </EntriesProvider>
-            </UsersProvider>
-          </NetworkProvider>
-        </AuthProvider>
-      </ThemeProvider>
+      <ErrorBoundary>
+        <ThemeProvider>
+          <AuthProvider>
+            <NetworkProvider>
+              <UsersProvider>
+                <EntriesProvider>
+                  <RootNavigator />
+                </EntriesProvider>
+              </UsersProvider>
+            </NetworkProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }

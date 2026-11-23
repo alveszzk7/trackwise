@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, Pressable, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,9 +10,31 @@ import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { SkeletonList } from '@/components/Skeleton';
 import { EntrySheet } from '@/components/EntrySheet';
 import { useReady } from '@/hooks/useReady';
-import { vehicles, VehicleStatus } from '@/data/mock';
+import { useAuth } from '@/context/AuthContext';
+import { dbEnabled, dbListVehicles, type DbVehicle } from '@/services/db';
+import { vehicles as mockVehicles, type VehicleStatus } from '@/data/mock';
 
 const MGMT_KEY = '@trackwise/frotaMgmtLayout';
+
+type DisplayVehicle = {
+  id: string;
+  plate: string;
+  model: string;
+  status: VehicleStatus;
+  odometerKm: string;
+  driver: string;
+};
+
+function toDisplay(v: DbVehicle): DisplayVehicle {
+  return {
+    id: v.id,
+    plate: v.plate,
+    model: v.model || '—',
+    status: (v.status as VehicleStatus) || 'off',
+    odometerKm: v.odometerKm ? `${Math.round(v.odometerKm).toLocaleString('pt-BR')} km` : '—',
+    driver: '—',
+  };
+}
 
 const FILTERS: { label: string; match: VehicleStatus | 'all' }[] = [
   { label: 'Todos', match: 'all' },
@@ -23,11 +45,13 @@ const FILTERS: { label: string; match: VehicleStatus | 'all' }[] = [
 export default function Frota() {
   const { c } = useTheme();
   const router = useRouter();
+  const { demoMode } = useAuth();
   const [filter, setFilter] = useState<VehicleStatus | 'all'>('all');
   const [sheet, setSheet] = useState(false);
+  const [dbVehicles, setDbVehicles] = useState<DisplayVehicle[] | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const ready = useReady();
 
-  // Layout dos atalhos de gestão: 'faixa' (horizontal, novo) ou 'grade' (2x2, antigo).
   const [mgmtLayout, setMgmtLayout] = useState<'faixa' | 'grade'>('faixa');
   useEffect(() => {
     AsyncStorage.getItem(MGMT_KEY).then((v) => { if (v === 'grade' || v === 'faixa') setMgmtLayout(v); }).catch(() => {});
@@ -38,18 +62,39 @@ export default function Frota() {
     AsyncStorage.setItem(MGMT_KEY, next).catch(() => {});
   };
 
-  const list = useMemo(() => (filter === 'all' ? vehicles : vehicles.filter((v) => v.status === filter)), [filter]);
-  // Subtítulo derivado dos dados reais — antes era um texto fixo ("22 veículos ·
-  // 4 em manutenção") que não batia com a lista exibida.
-  const inMaintenance = useMemo(() => vehicles.filter((v) => v.status === 'mn').length, []);
+  const load = useCallback(async () => {
+    if (demoMode) { setDbVehicles(null); setRefreshing(false); return; }
+    if (!dbEnabled) { setDbVehicles([]); setRefreshing(false); return; }
+    try {
+      const rows = await dbListVehicles();
+      setDbVehicles(rows.map(toDisplay));
+    } catch {
+      setDbVehicles([]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [demoMode]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const vehicles = demoMode
+    ? mockVehicles
+    : (dbVehicles ?? []);
+
+  const list = useMemo(
+    () => (filter === 'all' ? vehicles : vehicles.filter((v) => v.status === filter)),
+    [filter, vehicles],
+  );
+
+  const inMaintenance = useMemo(() => vehicles.filter((v) => v.status === 'mn').length, [vehicles]);
   const subtitle = `${vehicles.length} ${vehicles.length === 1 ? 'veículo' : 'veículos'}${
     inMaintenance > 0 ? ` · ${inMaintenance} em manutenção` : ''
   }`;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ResponsiveScroll>
-        <ScreenHeader eyebrow="FROTA" title="Frota" subtitle={subtitle}
+      <ResponsiveScroll refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.primary} />}>
+        <ScreenHeader eyebrow={demoMode ? 'FROTA · DEMONSTRAÇÃO' : 'FROTA'} title="Frota" subtitle={subtitle}
           right={
             <Pressable style={[styles.addBtn, { backgroundColor: c.primary }]} onPress={() => setSheet(true)}>
               <Ionicons name="add" size={15} color="#fff" />
@@ -70,7 +115,6 @@ export default function Frota() {
           </View>
         </View>
 
-        {/* Atalhos de gestão (só admin/gestor têm acesso a esta aba) */}
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, marginTop: 12 }}>
           <Text style={{ flex: 1, fontSize: 11, letterSpacing: 1, color: c.muted2, fontFamily: font.bodyBold }}>GESTÃO</Text>
           <Pressable onPress={toggleMgmt} hitSlop={8} accessibilityRole="button"
@@ -102,12 +146,12 @@ export default function Frota() {
         ) : list.length === 0 ? (
           <View style={{ marginHorizontal: spacing.lg, marginTop: 14 }}>
             <Card>
-              <EmptyState icon="bus-outline" title="Nenhum veículo" subtitle="Ajuste o filtro ou cadastre um novo veículo na frota." actionLabel="Cadastrar veículo" onAction={() => setSheet(true)} />
+              <EmptyState icon="bus-outline" title="Nenhum veículo" subtitle={demoMode ? 'Ajuste o filtro ou cadastre um novo veículo na frota.' : 'Cadastre o primeiro veículo da frota.'} actionLabel="Cadastrar veículo" onAction={() => setSheet(true)} />
             </Card>
           </View>
-        ) : (
+        ) : demoMode ? (
           <Card style={{ marginHorizontal: spacing.lg, marginTop: 14 }}>
-            {list.map((v, i) => {
+            {(list as typeof mockVehicles).map((v, i) => {
               const fuelColor = v.fuel <= 35 ? c.bad : v.fuel <= 60 ? c.amber : c.good;
               return (
                 <Pressable key={v.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push(`/veiculo/${v.id}`)}>
@@ -121,7 +165,6 @@ export default function Frota() {
                     </View>
                     <StatusPill status={v.status} />
                   </View>
-
                   <View style={styles.metaRow}>
                     <Ionicons name="person-outline" size={13} color={c.muted2} />
                     <Text style={styles.metaTxt} numberOfLines={1}>{v.driver}</Text>
@@ -130,7 +173,6 @@ export default function Frota() {
                     <Ionicons name="speedometer-outline" size={13} color={c.muted2} />
                     <Text style={styles.metaTxt}>{v.speed}</Text>
                   </View>
-
                   <View style={styles.fuelRow}>
                     <Ionicons name="water-outline" size={13} color={fuelColor} />
                     <View style={[styles.fuelTrack, { backgroundColor: c.surface2 }]}>
@@ -141,6 +183,27 @@ export default function Frota() {
                 </Pressable>
               );
             })}
+          </Card>
+        ) : (
+          <Card style={{ marginHorizontal: spacing.lg, marginTop: 14 }}>
+            {(list as DisplayVehicle[]).map((v, i) => (
+              <Pressable key={v.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]} onPress={() => router.push(`/veiculo/${v.id}`)}>
+                <View style={styles.rowTop}>
+                  <View style={[styles.icon, { backgroundColor: c.primarySoft }]}>
+                    <TruckIcon size={24} color={c.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: font.bodyBold, fontSize: 13.5, color: c.text }}>{v.plate}</Text>
+                    <Text style={{ fontSize: 11, color: c.muted }} numberOfLines={1}>{v.model}</Text>
+                  </View>
+                  <StatusPill status={v.status} />
+                </View>
+                <View style={styles.metaRow}>
+                  <Ionicons name="speedometer-outline" size={13} color={c.muted2} />
+                  <Text style={styles.metaTxt}>{v.odometerKm}</Text>
+                </View>
+              </Pressable>
+            ))}
           </Card>
         )}
       </ResponsiveScroll>

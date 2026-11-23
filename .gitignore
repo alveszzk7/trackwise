@@ -27,6 +27,8 @@ yarn-error.*
 .DS_Store
 
 # env
+.env
+.env.*
 .env*.local
 
 dist-validate/

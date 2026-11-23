@@ -1,10 +1,16 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  useAudioRecorder, RecordingPresets,
+  requestRecordingPermissionsAsync, setAudioModeAsync,
+} from 'expo-audio';
+import * as Speech from 'expo-speech';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useTheme, spacing } from '@/theme/ThemeContext';
 import { ScreenHeader, Card, EmptyState } from '@/components/ui';
 import { aiEnabled } from '@/services/aiConfig';
-import { askAssistant, type ChatMessage } from '@/services/ai';
+import { askAssistant, askVoiceAssistant, type ChatMessage } from '@/services/ai';
 
 const SUGESTOES = [
   'Quanto tempo posso dirigir sem parar?',
@@ -17,12 +23,18 @@ const SUGESTOES = [
  * Chat do assistente da estrada (IA). Usado na aba "IA" e na tela /assistente.
  * `onClose` mostra o botão de fechar; `top` entra acima das sugestões.
  */
+const VOICE_MIME = Platform.OS === 'ios' ? 'audio/mp4' : 'audio/mp4';
+
 export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: React.ReactNode }) {
   const { c } = useTheme();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [voiceState, setVoiceState] = useState<'idle' | 'recording' | 'processing' | 'speaking'>('idle');
   const scrollRef = useRef<ScrollView>(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+
+  const scrollDown = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
 
   const send = async (content: string) => {
     const q = content.trim();
@@ -38,9 +50,50 @@ export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: Re
       setMessages([...next, { role: 'assistant', content: 'Sem conexão com o assistente agora. Tente de novo em instantes.' }]);
     } finally {
       setLoading(false);
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+      scrollDown();
     }
   };
+
+  const toggleVoice = useCallback(async () => {
+    if (voiceState === 'speaking') { Speech.stop(); setVoiceState('idle'); return; }
+    if (voiceState === 'recording') {
+      setVoiceState('processing');
+      try {
+        await recorder.stop();
+        const uri = recorder.uri;
+        if (!uri) throw new Error('sem arquivo');
+        const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+        await FileSystem.deleteAsync(uri, { idempotent: true });
+        const voiceMsg: ChatMessage = { role: 'user', content: '🎤 (mensagem de voz)' };
+        const next = [...messages, voiceMsg];
+        setMessages(next);
+        setLoading(true);
+        const reply = await askVoiceAssistant(base64, VOICE_MIME, messages);
+        const full = [...next, { role: 'assistant' as const, content: reply || 'Não consegui responder agora.' }];
+        setMessages(full);
+        setLoading(false);
+        scrollDown();
+        setVoiceState('speaking');
+        await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' });
+        Speech.speak(reply, { language: 'pt-BR', rate: 1.05, onDone: () => setVoiceState('idle'), onError: () => setVoiceState('idle') });
+      } catch {
+        setMessages((prev) => [...prev, { role: 'assistant', content: 'Não consegui ouvir. Tente de novo.' }]);
+        setLoading(false);
+        setVoiceState('idle');
+        scrollDown();
+      }
+      return;
+    }
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) return;
+      await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
+      recorder.record();
+      setVoiceState('recording');
+    } catch {
+      setVoiceState('idle');
+    }
+  }, [voiceState, messages, recorder]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -101,10 +154,30 @@ export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: Re
 
       {aiEnabled && (
         <View style={[styles.inputBar, { borderTopColor: c.line, backgroundColor: c.bg }]}>
+          <Pressable
+            onPress={toggleVoice}
+            disabled={loading && voiceState === 'idle'}
+            accessibilityRole="button"
+            accessibilityLabel={voiceState === 'recording' ? 'Parar e enviar voz' : voiceState === 'speaking' ? 'Parar de falar' : 'Gravar mensagem de voz'}
+            style={({ pressed }) => [
+              styles.micBtn,
+              {
+                backgroundColor: voiceState === 'recording' ? '#E53935' : voiceState === 'speaking' ? '#1B5E20' : c.surface2,
+                borderColor: voiceState !== 'idle' ? 'transparent' : c.line,
+              },
+              pressed && { opacity: 0.7 },
+            ]}
+          >
+            <Ionicons
+              name={voiceState === 'recording' ? 'stop' : voiceState === 'speaking' ? 'volume-high' : 'mic'}
+              size={20}
+              color={voiceState !== 'idle' ? '#fff' : c.primary}
+            />
+          </Pressable>
           <TextInput
             value={text}
             onChangeText={setText}
-            placeholder="Escreva sua dúvida…"
+            placeholder={voiceState === 'recording' ? 'Gravando… toque 🎤 para enviar' : 'Escreva ou fale…'}
             placeholderTextColor={c.muted2}
             multiline
             accessibilityLabel="Mensagem para o assistente"
@@ -127,4 +200,5 @@ const styles = StyleSheet.create({
   inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 12, borderTopWidth: 1 },
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
   sendBtn: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  micBtn: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

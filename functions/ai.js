@@ -31,11 +31,13 @@ const DC = { location: 'southamerica-east1', serviceId: 'trackwise' };
 const RATE_LIMIT = 30; // pedidos por pessoa
 const RATE_WINDOW_MS = 10 * 60 * 1000; // a cada 10 minutos
 const MAX_BODY = 64 * 1024;
+const MAX_VOICE_BODY = 1024 * 1024; // 1 MB para áudio
 
 // Quem usa cada rota (espelha a matriz do app: avaliação = admin e gestor).
 const ROUTE_ROLES = {
   '/ai/driver': ['admin', 'gestor'],
   '/ai/assistant': ['admin', 'gestor', 'financeiro', 'operador'],
+  '/ai/voice': ['admin', 'gestor', 'financeiro', 'operador'],
 };
 
 // ---- textos para a IA ---------------------------------------------------------
@@ -115,13 +117,47 @@ async function callGemini(system, messages, { json = false, maxTokens = 2048 } =
   }
 }
 
+async function callGeminiVoice(system, audioBase64, mimeType, textHistory) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30_000);
+  try {
+    const contents = [];
+    for (const m of textHistory) {
+      contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] });
+    }
+    contents.push({
+      role: 'user',
+      parts: [
+        { inlineData: { mimeType, data: audioBase64 } },
+        { text: 'Responda a mensagem de voz acima.' },
+      ],
+    });
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL.value()}:generateContent`, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY.value() },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: { maxOutputTokens: 1500 },
+      }),
+    });
+    if (!r.ok) throw new Error(`gemini ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const data = await r.json();
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    return parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ---- autorização e limite (no banco) -------------------------------------------
 
 const Q_ROLES = `query AiRoles($email: String!) {
   members(where: { email: { eq: $email }, active: { eq: true } }) { role company { id } }
 }`;
 const Q_RECENT = `query AiRecent($email: String!, $since: Timestamp!, $limit: Int!) {
-  auditLogs(where: { actorEmail: { eq: $email }, action: { in: ["ai.driver", "ai.assistant"] }, at: { ge: $since } }, limit: $limit) { id }
+  auditLogs(where: { actorEmail: { eq: $email }, action: { in: ["ai.driver", "ai.assistant", "ai.voice"] }, at: { ge: $since } }, limit: $limit) { id }
 }`;
 // actorUid tem @default(auth.uid) no schema; no modo admin não há auth, e o
 // Data Connect não aceita esse campo por variável — então o uid entra como
@@ -174,7 +210,8 @@ exports.ai = onRequest(
 
     const route = Object.keys(ROUTE_ROLES).find((p) => req.path === p);
     if (!route) { res.status(404).json({ error: 'not found' }); return; }
-    if (Number(req.get('content-length') || 0) > MAX_BODY) { res.status(413).json({ error: 'pedido grande demais' }); return; }
+    const maxBody = route === '/ai/voice' ? MAX_VOICE_BODY : MAX_BODY;
+    if (Number(req.get('content-length') || 0) > maxBody) { res.status(413).json({ error: 'pedido grande demais' }); return; }
 
     const body = req.body && typeof req.body === 'object' ? req.body : null;
     if (!body) { res.status(400).json({ error: 'JSON inválido' }); return; }
@@ -201,6 +238,18 @@ exports.ai = onRequest(
         return;
       }
 
+      if (route === '/ai/voice') {
+        if (typeof body.audio !== 'string' || !body.audio) { res.status(400).json({ error: 'envie { idToken, audio, mimeType }' }); return; }
+        const mime = typeof body.mimeType === 'string' ? body.mimeType : 'audio/mp4';
+        const ALLOWED_MIME = ['audio/mp4', 'audio/m4a', 'audio/aac', 'audio/wav', 'audio/webm', 'audio/mpeg', 'audio/ogg'];
+        if (!ALLOWED_MIME.includes(mime)) { res.status(400).json({ error: 'formato de audio nao suportado' }); return; }
+        const history = sanitizeMessages(body.history || []);
+        const reply = await callGeminiVoice(ASSISTANT_SYSTEM, body.audio, mime, history);
+        await logUse(auth, 'ai.voice', '(audio)');
+        res.status(200).json({ reply });
+        return;
+      }
+
       const messages = sanitizeMessages(body.messages);
       if (!messages.length || messages[messages.length - 1].role !== 'user') {
         res.status(400).json({ error: 'envie { idToken, messages: [{ role: "user", content }] }' });
@@ -217,4 +266,4 @@ exports.ai = onRequest(
 );
 
 // Exportados para os testes (node --test).
-exports._test = { buildDriverPrompt, sanitizeMessages, parseJson, ROUTE_ROLES, mLog, UID_RE, Q_ROLES, Q_RECENT };
+exports._test = { buildDriverPrompt, sanitizeMessages, parseJson, ROUTE_ROLES, mLog, UID_RE, Q_ROLES, Q_RECENT, callGeminiVoice };

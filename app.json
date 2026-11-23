@@ -2,14 +2,20 @@
   "expo": {
     "name": "Trackwise",
     "slug": "trackwise",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "scheme": "trackwise",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.trackwise.fleet"
+      "bundleIdentifier": "app.trackwise.fleet",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ],
+        "NSMicrophoneUsageDescription": "O Trackwise usa o microfone para voce falar com o assistente de voz durante a viagem."
+      }
     },
     "android": {
       "package": "app.trackwise.fleet",
@@ -62,7 +68,13 @@
         {
           "locationAlwaysAndWhenInUsePermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem.",
           "locationWhenInUsePermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem.",
-          "isAndroidForegroundServiceEnabled": false
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "O Trackwise usa o microfone para voce falar com o assistente de voz durante a viagem."
         }
       ],
       "@react-native-google-signin/google-signin"

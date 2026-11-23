@@ -29,6 +29,8 @@ import {
 import { fetchRoute } from '@/services/routing';
 import type { CameraMode } from '@/components/TripMap'; // só o tipo: não carrega o módulo nativo
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useKeepAwake } from 'expo-keep-awake';
+import { VoiceAssistant } from '@/components/VoiceAssistant';
 
 // Mapa nativo só fora do Expo Go (mesma regra do mapa da frota).
 const NATIVE_MAPS = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
@@ -218,6 +220,7 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
 //    próxima manobra, km e horário de chegada) — Waze fica como extra.
 // =============================================================================
 function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (t: ActiveTrip) => void; onDone: () => void }) {
+  useKeepAwake();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { status, last, start, stop } = useLocationTracking();
@@ -393,6 +396,8 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
         </View>
       ) : null}
 
+      <VoiceAssistant bottom={insets.bottom + 200} />
+
       {/* Base: números da viagem, alertas no Waze e encerrar */}
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 12, backgroundColor: c.surface, borderColor: c.line }]}>
         <View style={styles.statsRow}>
@@ -564,7 +569,7 @@ const styles = StyleSheet.create({
   manDist: { color: '#fff', fontFamily: font.displayBold, fontSize: 24 },
   manText: { color: '#E3ECFF', fontFamily: font.bodyBold, fontSize: 14.5, marginTop: 1 },
   offRoute: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 6 },
-  mapBtns: { position: 'absolute', right: 14, gap: 10 },
+  mapBtns: { position: 'absolute', left: 14, gap: 10 },
   round: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', elevation: 6,
     shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 14,

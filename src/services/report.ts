@@ -5,7 +5,8 @@ import {
   balanceUntil, categoryBreakdown, dayLabel, monthLabel, monthOf, payablesSummary, plateFromNote, summarizeMonth,
   type CashPayable, type CashTx,
 } from './cash';
-import { drivers, ratingOf, ratingLabel, fleetScore } from '@/data/drivers';
+import { drivers as mockDrivers, ratingOf, ratingLabel, fleetScore } from '@/data/drivers';
+import { dbEnabled, dbListDrivers, dbListTrips, dbListVehicles, dbListMaintenanceOrders } from './db';
 import { logEvent } from './audit';
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -109,8 +110,8 @@ export async function exportFinanceReport(input: FinanceReportInput): Promise<vo
 }
 
 /** Monta o HTML do relatório operacional (frota, motoristas, km e manutenções). */
-function buildOperationHtml(): string {
-  const ranked = [...drivers].sort((a, b) => b.score - a.score);
+function buildDemoOperationHtml(): string {
+  const ranked = [...mockDrivers].sort((a, b) => b.score - a.score);
 
   const kpis = operational.cards
     .map((k) => `<div class="kpi"><div class="l">${k.label}</div><div class="v">${k.value}</div><div class="t ${k.up ? 'up' : 'down'}">${k.trend}</div></div>`)
@@ -120,8 +121,8 @@ function buildOperationHtml(): string {
   const rows = ranked
     .map((d, i) => `<tr>
       <td class="r">${i + 1}</td>
-      <td><strong>${d.name}</strong></td>
-      <td>${d.vehicle}</td>
+      <td><strong>${esc(d.name)}</strong></td>
+      <td>${esc(d.vehicle)}</td>
       <td class="r">${d.trips}</td>
       <td class="r">${d.kmMonth} km</td>
       <td class="r"><span class="tag ${ratingClass(d.score)}">${d.score} · ${ratingLabel[ratingOf(d.score)]}</span></td>
@@ -137,10 +138,10 @@ function buildOperationHtml(): string {
     .map((m) => {
       const overdue = m.status === 'vencida';
       return `<tr>
-        <td><strong>${m.vehicle}</strong></td>
-        <td>${m.service}</td>
+        <td><strong>${esc(m.vehicle)}</strong></td>
+        <td>${esc(m.service)}</td>
         <td><span class="tag ${overdue ? 'bad' : 'warn'}">${overdue ? 'Vencida' : 'Prevista'}</span></td>
-        <td class="r">${m.when}</td>
+        <td class="r">${esc(m.when)}</td>
       </tr>`;
     })
     .join('');
@@ -150,7 +151,7 @@ function buildOperationHtml(): string {
   <body>
     <div class="head">
       <div class="logo">T</div>
-      <div><h1>Trackwise — Relatório operacional</h1><div class="sub">Gerado em ${today()} · nota média da frota ${fleetScore}/100</div></div>
+      <div><h1>Trackwise — Relatório operacional (demonstração)</h1><div class="sub">Gerado em ${today()} · nota média da frota ${fleetScore}/100</div></div>
     </div>
 
     <div class="kpis">${kpis}</div>
@@ -164,11 +165,76 @@ function buildOperationHtml(): string {
     <h2>Manutenções próximas</h2>
     <table><thead><tr><th>Veículo</th><th>Serviço</th><th>Situação</th><th class="r">Quando</th></tr></thead><tbody>${mnt}</tbody></table>
 
+    <div class="foot">Trackwise · Gestão de frota &amp; M2M — documento gerado pelo aplicativo (dados de demonstração)</div>
+  </body></html>`;
+}
+
+async function buildRealOperationHtml(): Promise<string> {
+  const [drvs, trips, vehs, maint] = await Promise.all([
+    dbEnabled ? dbListDrivers() : Promise.resolve([]),
+    dbEnabled ? dbListTrips(500) : Promise.resolve([]),
+    dbEnabled ? dbListVehicles() : Promise.resolve([]),
+    dbEnabled ? dbListMaintenanceOrders(50) : Promise.resolve([]),
+  ]);
+
+  const ratingClass = (s: number) => (s >= 85 ? 'ok' : s >= 70 ? 'warn' : 'bad');
+  const ranked = drvs
+    .map((d) => ({
+      name: d.name,
+      vehicle: d.vehicle?.plate ?? '—',
+      score: d.score ?? 0,
+      trips: trips.filter((t) => t.driver?.name === d.name).length,
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  const avgScore = ranked.length > 0 ? Math.round(ranked.reduce((s, d) => s + d.score, 0) / ranked.length) : 0;
+
+  const kpis = `
+    <div class="kpi"><div class="l">Veículos</div><div class="v">${vehs.length}</div></div>
+    <div class="kpi"><div class="l">Motoristas</div><div class="v">${drvs.length}</div></div>
+    <div class="kpi"><div class="l">Viagens</div><div class="v">${trips.length}</div></div>
+    <div class="kpi"><div class="l">Manutenções</div><div class="v">${maint.length}</div></div>`;
+
+  const rows = ranked.length > 0
+    ? ranked.map((d, i) => `<tr>
+        <td class="r">${i + 1}</td>
+        <td><strong>${esc(d.name)}</strong></td>
+        <td>${esc(d.vehicle)}</td>
+        <td class="r">${d.trips}</td>
+        <td class="r"><span class="tag ${ratingClass(d.score)}">${d.score} · ${ratingLabel[ratingOf(d.score)]}</span></td>
+      </tr>`).join('')
+    : '<tr><td colspan="5">Nenhum motorista cadastrado.</td></tr>';
+
+  const mntRows = maint.length > 0
+    ? maint.map((m) => `<tr>
+        <td><strong>${esc(m.vehicle?.plate ?? '—')}</strong></td>
+        <td>${esc(m.type)}</td>
+        <td class="r">${m.date ? new Date(m.date).toLocaleDateString('pt-BR') : '—'}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="3">Nenhuma manutenção registrada.</td></tr>';
+
+  return `<!doctype html><html><head><meta charset="utf-8"/>
+  <style>${REPORT_CSS}</style></head>
+  <body>
+    <div class="head">
+      <div class="logo">T</div>
+      <div><h1>Trackwise — Relatório operacional</h1><div class="sub">Gerado em ${today()} · nota média da frota ${avgScore}/100</div></div>
+    </div>
+
+    <div class="kpis">${kpis}</div>
+
+    <h2>Desempenho dos motoristas</h2>
+    <table><thead><tr><th class="r">#</th><th>Motorista</th><th>Veículo</th><th class="r">Viagens</th><th class="r">Nota</th></tr></thead><tbody>${rows}</tbody></table>
+
+    <h2>Manutenções</h2>
+    <table><thead><tr><th>Veículo</th><th>Tipo</th><th class="r">Data</th></tr></thead><tbody>${mntRows}</tbody></table>
+
     <div class="foot">Trackwise · Gestão de frota &amp; M2M — documento gerado pelo aplicativo</div>
   </body></html>`;
 }
 
 /** Gera o PDF do relatório operacional e abre o compartilhamento. */
-export async function exportOperationReport(): Promise<void> {
-  await shareHtml(buildOperationHtml(), 'Relatório operacional · Trackwise');
+export async function exportOperationReport(demoMode = true): Promise<void> {
+  const html = demoMode ? buildDemoOperationHtml() : await buildRealOperationHtml();
+  await shareHtml(html, 'Relatório operacional · Trackwise');
 }

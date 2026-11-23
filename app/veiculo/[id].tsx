@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, G } from 'react-native-svg';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
-import { Card, SectionHeader, KpiCard, StatusPill } from '@/components/ui';
+import { Card, SectionHeader, KpiCard, StatusPill, EmptyState } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
+import { SkeletonList } from '@/components/Skeleton';
 import { EntrySheet } from '@/components/EntrySheet';
 import { useAuth } from '@/context/AuthContext';
-import { vehicles } from '@/data/mock';
+import { dbEnabled, dbListVehicles, type DbVehicle } from '@/services/db';
+import { vehicles as mockVehicles } from '@/data/mock';
 
 const MAINTENANCE = [
   { emoji: '🔧', title: 'Troca de óleo e filtros', meta: '02 set · 415.100 km', cost: 'R$ 1.240' },
@@ -20,15 +22,124 @@ export default function VehicleDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { c } = useTheme();
   const router = useRouter();
-  const { canDo } = useAuth();
+  const { canDo, demoMode } = useAuth();
   const [sheet, setSheet] = useState(false);
   const [tab, setTab] = useState<'tele' | 'custos' | 'manut'>('tele');
+  const [dbVehicle, setDbVehicle] = useState<DbVehicle | null | undefined>(undefined);
 
-  const v = vehicles.find((x) => x.id === id);
-  if (!v) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  const mockV = mockVehicles.find((x) => x.id === id);
 
-  const signalLabel = v.signal >= 3 ? 'Forte' : v.signal > 0 ? 'Fraco' : 'Sem sinal';
+  useEffect(() => {
+    if (demoMode || mockV) return;
+    if (!dbEnabled) { setDbVehicle(null); return; }
+    let alive = true;
+    dbListVehicles().then((rows) => {
+      if (!alive) return;
+      setDbVehicle(rows.find((v) => v.id === id) ?? null);
+    }).catch(() => { if (alive) setDbVehicle(null); });
+    return () => { alive = false; };
+  }, [id, demoMode]);
+
+  if (demoMode && mockV) {
+    return <MockVehicleDetail v={mockV} c={c} router={router} canDo={canDo} tab={tab} setTab={setTab} sheet={sheet} setSheet={setSheet} />;
+  }
+
+  if (dbVehicle === undefined) {
+    return <View style={{ flex: 1, backgroundColor: c.bg, padding: spacing.lg }}><SkeletonList rows={5} /></View>;
+  }
+
+  if (!dbVehicle) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        <View style={styles.head}>
+          <Pressable style={[styles.back, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={18} color={c.text} />
+          </Pressable>
+        </View>
+        <Card style={{ marginHorizontal: spacing.lg }}>
+          <EmptyState icon="bus-outline" title="Veículo não encontrado" subtitle="Este veículo pode ter sido removido." />
+        </Card>
+      </View>
+    );
+  }
+
+  const odom = dbVehicle.odometerKm ? `${Math.round(dbVehicle.odometerKm).toLocaleString('pt-BR')} km` : '—';
   const TABS: [typeof tab, string][] = [['tele', 'Telemetria'], ['custos', 'Custos'], ['manut', 'Manutenção']];
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ResponsiveScroll>
+        <View style={styles.head}>
+          <Pressable style={[styles.back, { backgroundColor: c.surface, borderColor: c.line }]} onPress={() => router.back()}>
+            <Ionicons name="chevron-back" size={18} color={c.text} />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.displayBold, fontSize: 20, color: c.text }}>{dbVehicle.plate}</Text>
+            <Text style={{ fontSize: 12, color: c.muted }}>{dbVehicle.model || '—'}</Text>
+          </View>
+          <StatusPill status={(dbVehicle.status as any) || 'off'} />
+        </View>
+
+        <View style={{ paddingHorizontal: spacing.lg }}>
+          <LinearGradient colors={[c.heroFrom, c.heroTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.lg, padding: 18 }}>
+            <Text style={{ fontFamily: font.displayBold, fontSize: 24, color: '#fff' }}>{dbVehicle.plate}</Text>
+            <Text style={{ fontSize: 12.5, color: '#AEBFE8', marginTop: 2 }}>{dbVehicle.model || '—'}</Text>
+            <View style={{ flexDirection: 'row', gap: 20, marginTop: 16 }}>
+              <Info label="Hodômetro" value={odom} />
+              <Info label="Status" value={dbVehicle.status || 'off'} />
+            </View>
+          </LinearGradient>
+        </View>
+
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: 16 }}>
+          <View style={[styles.seg, { backgroundColor: c.surface2, borderColor: c.line }]}>
+            {TABS.map(([k, label]) => {
+              const on = k === tab;
+              return (
+                <Pressable key={k} onPress={() => setTab(k)} style={[styles.segBtn, on && { backgroundColor: c.surface }]}>
+                  <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? c.primary : c.muted }}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {tab === 'tele' && (
+          <Card style={{ marginHorizontal: spacing.lg, marginTop: 12 }}>
+            <InfoRow icon="speedometer-outline" label="Hodômetro" value={odom} />
+            <InfoRow icon="cellular-outline" label="Rastreador" value={dbVehicle.deviceId ? 'Vinculado' : 'Sem rastreador'} top />
+          </Card>
+        )}
+
+        {tab === 'custos' && (
+          <Card style={{ marginHorizontal: spacing.lg, marginTop: 12 }}>
+            <EmptyState icon="analytics-outline" title="Sem dados de custo" subtitle="Os custos aparecem aqui quando houver viagens e abastecimentos registrados." />
+          </Card>
+        )}
+
+        {tab === 'manut' && (
+          <>
+            <SectionHeader
+              title="Histórico de manutenção"
+              action={canDo('finance.edit') ? '+ Registrar' : undefined}
+              onAction={canDo('finance.edit') ? () => setSheet(true) : undefined}
+            />
+            <Card style={{ marginHorizontal: spacing.lg }}>
+              <EmptyState icon="construct-outline" title="Sem manutenções" subtitle="Registre manutenções para acompanhar o histórico do veículo." />
+            </Card>
+          </>
+        )}
+        <View style={{ height: 8 }} />
+      </ResponsiveScroll>
+
+      <EntrySheet kind={sheet ? 'despesa' : null} onClose={() => setSheet(false)} />
+    </View>
+  );
+}
+
+function MockVehicleDetail({ v, c, router, canDo, tab, setTab, sheet, setSheet }: any) {
+  const signalLabel = v.signal >= 3 ? 'Forte' : v.signal > 0 ? 'Fraco' : 'Sem sinal';
+  const TABS: ['tele' | 'custos' | 'manut', string][] = [['tele', 'Telemetria'], ['custos', 'Custos'], ['manut', 'Manutenção']];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -56,7 +167,6 @@ export default function VehicleDetail() {
           </LinearGradient>
         </View>
 
-        {/* Abas */}
         <View style={{ paddingHorizontal: spacing.lg, paddingTop: 16 }}>
           <View style={[styles.seg, { backgroundColor: c.surface2, borderColor: c.line }]}>
             {TABS.map(([k, label]) => {
