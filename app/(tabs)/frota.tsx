@@ -167,11 +167,11 @@ export default function Frota() {
                   </View>
                   <View style={styles.metaRow}>
                     <Ionicons name="person-outline" size={13} color={c.muted2} />
-                    <Text style={styles.metaTxt} numberOfLines={1}>{v.driver}</Text>
+                    <Text style={[styles.metaTxt, { color: c.muted }]} numberOfLines={1}>{v.driver}</Text>
                     <Ionicons name="location-outline" size={13} color={c.muted2} style={{ marginLeft: 6 }} />
-                    <Text style={[styles.metaTxt, { flex: 1 }]} numberOfLines={1}>{v.location}</Text>
+                    <Text style={[styles.metaTxt, { flex: 1, color: c.muted }]} numberOfLines={1}>{v.location}</Text>
                     <Ionicons name="speedometer-outline" size={13} color={c.muted2} />
-                    <Text style={styles.metaTxt}>{v.speed}</Text>
+                    <Text style={[styles.metaTxt, { color: c.muted }]}>{v.speed}</Text>
                   </View>
                   <View style={styles.fuelRow}>
                     <Ionicons name="water-outline" size={13} color={fuelColor} />
@@ -200,7 +200,7 @@ export default function Frota() {
                 </View>
                 <View style={styles.metaRow}>
                   <Ionicons name="speedometer-outline" size={13} color={c.muted2} />
-                  <Text style={styles.metaTxt}>{v.odometerKm}</Text>
+                  <Text style={[styles.metaTxt, { color: c.muted }]}>{v.odometerKm}</Text>
                 </View>
               </Pressable>
             ))}
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaTxt: { fontSize: 10.5, color: '#6a7793', fontFamily: font.body },
+  metaTxt: { fontSize: 10.5, fontFamily: font.body },
   fuelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   fuelTrack: { flex: 1, height: 6, borderRadius: 4, overflow: 'hidden' },
 });

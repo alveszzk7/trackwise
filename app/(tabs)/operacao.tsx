@@ -14,7 +14,9 @@ import { operational, maintenance as mockMaintenance } from '@/data/mock';
 import { drivers as mockDrivers, ratingOf, ratingLabel } from '@/data/drivers';
 import { exportOperationReport } from '@/services/report';
 
-const TODAY = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+function todayLabel() {
+  return new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+}
 
 type RankedDriver = { id: string; name: string; initials: string; vehicle: string; score: number; trips: number };
 
@@ -84,7 +86,7 @@ export default function Operacao() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ResponsiveScroll refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.primary} />}>
-        <ScreenHeader eyebrow={demoMode ? 'OPERAÇÃO · DEMONSTRAÇÃO' : 'OPERAÇÃO'} title="Operação" subtitle={`Frota · ${TODAY}`}
+        <ScreenHeader eyebrow={demoMode ? 'OPERAÇÃO · DEMONSTRAÇÃO' : 'OPERAÇÃO'} title="Operação" subtitle={`Frota · ${todayLabel()}`}
           right={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {demoMode && (

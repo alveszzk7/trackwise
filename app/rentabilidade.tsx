@@ -89,7 +89,8 @@ export default function Rentabilidade() {
               const barW = Math.max(4, (Math.abs(v.margin) / maxAbs) * 100);
               return (
                 <Card key={v.plate} style={{ marginHorizontal: spacing.lg, marginBottom: 10, padding: 14 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View accessible accessibilityLabel={`${i + 1}º ${v.plate}, margem ${brl(v.margin)}, ${v.trips} viagens`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <View style={[styles.rank, { backgroundColor: c.surface2 }]}>
                       <Text style={{ fontFamily: font.display, fontSize: 14, color: c.muted }}>{i + 1}</Text>
                     </View>

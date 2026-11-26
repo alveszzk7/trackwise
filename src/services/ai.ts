@@ -66,7 +66,7 @@ export async function askVoiceAssistant(
 }
 
 /**
- * Pede ao servidor de IA (Grok ou Gemini) a avaliação em texto de um motorista.
+ * Pede ao servidor de IA (Gemini) a avaliação em texto de um motorista.
  * Envia o ID token do Firebase do usuário logado — a chave do Gemini fica só
  * no servidor. Lança erro se a IA não estiver configurada ou sem sessão.
  */

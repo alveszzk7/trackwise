@@ -25,7 +25,9 @@ import {
   payablesSummary, summarizeMonth,
 } from '@/services/cash';
 
-const TODAY = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+function todayLabel() {
+  return new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+}
 
 /** "▲ 12% vs. mês ant." — null quando não há mês anterior para comparar. */
 const vsPrev = (now: number, before: number) => {
@@ -93,7 +95,7 @@ export default function Home() {
             <Avatar uri={user.avatarUri} initials={user.initials} size={44} radius={14} />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 10.5, color: c.muted2, fontFamily: font.bodyBold, letterSpacing: 1, textTransform: 'uppercase' }}>{TODAY}</Text>
+            <Text style={{ fontSize: 10.5, color: c.muted2, fontFamily: font.bodyBold, letterSpacing: 1, textTransform: 'uppercase' }}>{todayLabel()}</Text>
             <Text style={{ fontFamily: font.display, fontSize: 18, color: c.text, marginTop: 1 }}>
               {(isDriver ? 'Boa viagem, ' : 'Olá, ') + user.name.split(' ')[0]}
             </Text>
