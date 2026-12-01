@@ -130,11 +130,16 @@ export function useHomeStats({ finance, fleet }: { finance: boolean; fleet: bool
 
       if (finance) {
         try {
-          const [rows, ps] = await Promise.all([dbListFinanceEntries(2000), dbListPayables(500)]);
+          const rows = await dbListFinanceEntries(2000);
           next.txs = rows.map(fromDbEntry);
-          next.payables = ps.map(fromDbPayable);
         } catch {
           next.financeError = true;
+        }
+        try {
+          const ps = await dbListPayables(500);
+          next.payables = ps.map(fromDbPayable);
+        } catch {
+          // operador não tem permissão para ler contas a pagar — OK
         }
       }
 

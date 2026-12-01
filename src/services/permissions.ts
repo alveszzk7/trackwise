@@ -13,7 +13,7 @@ export const ROLE_SECTIONS: Record<Role, Section[]> = {
   admin: ['finance', 'fleet'],
   gestor: ['fleet'],
   financeiro: ['finance'],
-  operador: [],
+  operador: ['finance'],
 };
 
 export function canAccess(role: Role | null | undefined, section: Section): boolean {
@@ -56,7 +56,7 @@ const CAPABILITIES: Record<Role, Capability[]> = {
     'fleet.view', 'finance.view', 'finance.edit', 'finance.delete',
     'analytics.profit', 'reports.finance', 'ai.assistant',
   ],
-  operador: ['trip.create', 'tracking.share', 'ai.assistant'],
+  operador: ['trip.create', 'tracking.share', 'ai.assistant', 'finance.view', 'finance.edit'],
 };
 
 export function canDo(role: Role | null | undefined, cap: Capability): boolean {

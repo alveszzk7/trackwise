@@ -22,7 +22,7 @@ import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import {
   addMonths, balanceUntil, changePct, fromLocalEntry, isoDate, monthLabel, monthOf, monthlySeries,
-  payablesSummary, summarizeMonth,
+  payablesSummary, summarizeMonth, type MonthSummary,
 } from '@/services/cash';
 
 function todayLabel() {
@@ -56,8 +56,8 @@ export default function Home() {
   const setSheet = (k: EntryKind) => guard(() => setSheetRaw(k));
 
   const isDriverRole = user?.role === 'operador';
-  const alerts = useAlerts({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
-  const stats = useHomeStats({ finance: !isDriverRole && can('finance'), fleet: !isDriverRole && can('fleet') });
+  const alerts = useAlerts({ finance: can('finance'), fleet: !isDriverRole && can('fleet') });
+  const stats = useHomeStats({ finance: can('finance'), fleet: !isDriverRole && can('fleet') });
   const kmFmt = (n: number) => `${Math.round(n).toLocaleString('pt-BR')} km`;
 
   // Mesmas contas do Caixa: banco + fila offline do aparelho.
@@ -111,7 +111,7 @@ export default function Home() {
         </View>
 
         {isDriver ? (
-          <DriverHome onOpen={setSheet} />
+          <DriverHome onOpen={setSheet} fin={fin} />
         ) : (
           <>
             <AlertsCard a={alerts} canFinance={can('finance')} canFleet={can('fleet')} />
@@ -266,13 +266,12 @@ export default function Home() {
   );
 }
 
-function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
+function DriverHome({ onOpen, fin }: { onOpen: (k: EntryKind) => void; fin: { month: MonthSummary; balance: number; has: boolean } }) {
   const { c } = useTheme();
   const router = useRouter();
   const { user } = useAuth();
   const [active, setActive] = useState<ActiveTrip | null>(null);
 
-  // Ao voltar para o início, confere se há viagem em andamento (fica no aparelho).
   useFocusEffect(useCallback(() => {
     if (!user) return;
     loadActiveTrip(`${user.companyId}:${user.email.toLowerCase()}`).then(setActive);
@@ -296,14 +295,44 @@ function DriverHome({ onOpen }: { onOpen: (k: EntryKind) => void }) {
         <BigButton icon="navigate" bg={c.goodSoft} fg={c.good} title="Iniciar viagem" desc="Mapa com trânsito, Waze e Google Maps" onPress={() => router.push('/viagem')} />
       )}
 
-      {/* Jornada real com avisos de parada (substitui o cartão de veículo fictício). */}
       <DriveCard />
+
+      {/* Resumo financeiro do motorista */}
+      <View style={{ paddingHorizontal: spacing.lg, marginBottom: 4 }}>
+        <Card style={{ padding: 16 }}>
+          <Text style={{ fontFamily: font.bodyBold, fontSize: 10.5, letterSpacing: 1, color: c.muted }}>MEU CAIXA DO MÊS</Text>
+          <Text style={{ fontFamily: font.displayBold, fontSize: 26, color: fin.month.result >= 0 ? c.good : c.bad, marginTop: 4 }}>
+            {brl(fin.month.result)}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 16, marginTop: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 10.5, color: c.muted }}>Receitas</Text>
+              <Text style={{ fontFamily: font.display, fontSize: 15, color: c.good, marginTop: 2 }}>{brl(fin.month.inc)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 10.5, color: c.muted }}>Despesas</Text>
+              <Text style={{ fontFamily: font.display, fontSize: 15, color: c.bad, marginTop: 2 }}>{brl(fin.month.exp)}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <Pressable onPress={() => onOpen('receita')} accessibilityRole="button" accessibilityLabel="Lançar receita"
+              style={[styles.driverFinBtn, { backgroundColor: c.goodSoft, borderColor: c.good + '44' }]}>
+              <Ionicons name="arrow-up" size={16} color={c.good} />
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 12.5, color: c.good }}>Receita</Text>
+            </Pressable>
+            <Pressable onPress={() => onOpen('despesa')} accessibilityRole="button" accessibilityLabel="Lançar despesa"
+              style={[styles.driverFinBtn, { backgroundColor: c.badSoft, borderColor: c.bad + '44' }]}>
+              <Ionicons name="arrow-down" size={16} color={c.bad} />
+              <Text style={{ fontFamily: font.bodyBold, fontSize: 12.5, color: c.bad }}>Despesa</Text>
+            </Pressable>
+          </View>
+        </Card>
+      </View>
 
       <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Minhas viagens" desc="Cidades por onde passei e km rodados" onPress={() => router.push('/minhas-viagens')} />
       <BigButton icon="map-outline" bg={c.primarySoft} fg={c.primary} title="Lançar viagem já feita" desc="Origem, destino e hodômetro" onPress={() => onOpen('viagem')} />
       <BigButton icon="navigate" bg={c.primarySoft} fg={c.primary} title="Rastrear pelo celular" desc="Compartilha sua posição no mapa da frota" onPress={() => router.push('/rastrear' as any)} />
       <BigButton icon="time-outline" bg={c.primarySoft} fg={c.primary} title="Registrar hodômetro" desc="Fim da viagem ou abastecimento" onPress={() => onOpen('hodometro')} />
-      <BigButton icon="receipt-outline" bg={c.amberSoft} fg="#C9860C" title="Lançar despesa" desc="Combustível, pedágio, manutenção" onPress={() => onOpen('despesa')} />
       <View style={{ height: 16 }} />
     </>
   );
@@ -528,4 +557,5 @@ const styles = StyleSheet.create({
   bigBtn: { flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: spacing.lg, marginTop: 12, borderWidth: 1, borderRadius: radius.lg, padding: 18 },
   activeTrip: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: spacing.lg, marginTop: 8, marginBottom: 4, borderRadius: radius.lg, padding: 16 },
   activeIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  driverFinBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5, borderRadius: 12, paddingVertical: 11 },
 });

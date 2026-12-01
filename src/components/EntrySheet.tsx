@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, font, radius, spacing } from '@/theme/ThemeContext';
-import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate, dbListVehicles, dbReportOdometer, dbUpdateVehicleOdometer } from '@/services/db';
+import { dbAddVehicle, dbAddTrip, dbAddFuelEntry, dbAddPayable, dbFindVehicleIdByPlate, dbListVehicles, dbReportOdometer, dbUpdateVehicleOdometer, dbMyDriver } from '@/services/db';
 import { useEntries } from '@/context/EntriesContext';
 import { useAuth } from '@/context/AuthContext';
 import { CityField } from '@/components/CityField';
@@ -38,6 +38,8 @@ const QUICK_CATEGORIES: Record<'receita' | 'despesa', string[]> = {
   receita: ['Frete', 'Adiantamento de frete', 'Outras receitas'],
   despesa: ['Diesel', 'Pedágio', 'Manutenção', 'Pneus', 'Salários', 'Seguro', 'Impostos', 'Alimentação', 'Outras despesas'],
 };
+
+const QUICK_AMOUNTS = [5000, 10000, 20000, 50000, 100000, 200000];
 
 /** "24/09/2026" -> "2026-09-24". Devolve null se a data for inválida. */
 export function parseBrDate(v?: string): string | null {
@@ -98,6 +100,13 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
     if (kind === 'viagem') {
       loadRecentCities().then(setRecentCities);
       if (picksDriver) dbListDrivers().then((ds) => setDriverList(ds.map((d) => ({ id: d.id, name: d.name })))).catch(() => setDriverList([]));
+    }
+    if ((kind === 'receita' || kind === 'despesa') && !picksDriver) {
+      const defaultCat = kind === 'receita' ? 'Frete' : 'Diesel';
+      setFields((f) => ({ ...f, category: defaultCat }));
+      dbMyDriver().then((d) => {
+        if (d?.vehicle?.plate) setFields((f) => ({ ...f, vehicle: d.vehicle!.plate }));
+      }).catch(() => {});
     }
   }, [kind, picksDriver]);
 
@@ -280,6 +289,18 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
             <>
               <Field label="Valor (R$)" error={errors.amount}>
                 <MoneyInput value={fields.amount} onChange={(v) => set('amount', v)} error={!!errors.amount} />
+                <View style={styles.quickCats}>
+                  {QUICK_AMOUNTS.map((cents) => {
+                    const on = fields.amount === String(cents);
+                    const label = cents >= 100000 ? `${cents / 100000}k` : `R$ ${(cents / 100).toFixed(0)}`;
+                    return (
+                      <Pressable key={cents} onPress={() => set('amount', String(cents))} accessibilityRole="button"
+                        style={[styles.quickCat, { borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : c.surface2, marginTop: 8 }]}>
+                        <Text style={{ fontSize: 12, fontFamily: font.bodyBold, color: on ? c.primary : c.muted }}>{label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </Field>
               <Field label={type === 'receita' ? 'Origem' : 'Categoria'}>
                 <View style={styles.quickCats}>
@@ -483,13 +504,25 @@ function Input({ error, ...props }: TextInputProps & { error?: boolean }) {
 }
 
 function MoneyInput({ value, onChange, error }: { value?: string; onChange: (v: string) => void; error?: boolean }) {
-  const format = (raw: string) => {
-    const digits = raw.replace(/\D/g, '');
+  const formatted = React.useMemo(() => {
+    if (!value) return '';
+    const digits = value.replace(/\D/g, '');
     if (!digits) return '';
     const n = (parseInt(digits, 10) / 100).toFixed(2).replace('.', ',');
     return 'R$ ' + n.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  };
-  return <Input keyboardType="numeric" value={value ? format(value) : ''} onChangeText={(v: string) => onChange(v)} placeholder="R$ 0,00" error={error} />;
+  }, [value]);
+  const len = formatted.length;
+  return (
+    <Input
+      keyboardType="number-pad"
+      value={formatted}
+      onChangeText={(v: string) => onChange(v.replace(/\D/g, ''))}
+      placeholder="R$ 0,00"
+      error={error}
+      selection={{ start: len, end: len }}
+      caretHidden={Platform.OS === 'android'}
+    />
+  );
 }
 
 function TypeBtn({ label, active, tone, onPress }: { label: string; active: boolean; tone: 'in' | 'out'; onPress: () => void }) {

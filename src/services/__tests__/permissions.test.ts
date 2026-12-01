@@ -13,8 +13,8 @@ describe('canAccess (seções da home)', () => {
     expect(canAccess('financeiro', 'fleet')).toBe(false);
   });
 
-  it('motorista NÃO vê finanças nem frota (regressão do vazamento nas notificações)', () => {
-    expect(canAccess('operador', 'finance')).toBe(false);
+  it('motorista vê finanças (lança receita e despesa) mas não vê frota', () => {
+    expect(canAccess('operador', 'finance')).toBe(true);
     expect(canAccess('operador', 'fleet')).toBe(false);
   });
 
@@ -31,8 +31,8 @@ describe('canDo — matriz de permissões aprovada', () => {
     ['fleet.edit', true, true, false, false],
     ['fleet.delete', true, true, false, false],
     ['trip.create', true, true, false, true],
-    ['finance.view', true, false, true, false],
-    ['finance.edit', true, false, true, false],
+    ['finance.view', true, false, true, true],
+    ['finance.edit', true, false, true, true],
     ['finance.delete', true, false, true, false],
     ['analytics.profit', true, true, true, false],
     ['analytics.drivers', true, true, false, false],
