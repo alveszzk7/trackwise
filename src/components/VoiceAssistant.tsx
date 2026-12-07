@@ -58,8 +58,9 @@ export function VoiceAssistant({ bottom = 210 }: { bottom?: number }) {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) { setError('Permita o microfone nas configuracoes.'); return; }
 
-      await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
-
+      // expo-audio: liberar a gravação e preparar o gravador antes de record().
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, interruptionMode: 'doNotMix' });
+      await recorder.prepareToRecordAsync();
       recorder.record();
       setState('recording');
 
@@ -77,6 +78,7 @@ export function VoiceAssistant({ bottom = 210 }: { bottom?: number }) {
     setState('processing');
     try {
       await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       const uri = recorder.uri;
       if (!uri) throw new Error('sem arquivo');
 
@@ -102,8 +104,8 @@ export function VoiceAssistant({ bottom = 210 }: { bottom?: number }) {
         onDone: () => setState('idle'),
         onError: () => setState('idle'),
       });
-    } catch {
-      setError('Nao consegui responder. Tente de novo.');
+    } catch (e) {
+      setError(e instanceof Error && e.message && e.message !== 'sem arquivo' ? e.message : 'Nao consegui responder. Tente de novo.');
       setState('idle');
     }
   }, [state, recorder]);

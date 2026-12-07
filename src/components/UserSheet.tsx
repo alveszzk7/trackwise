@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, ActivityIndicator, Alert, Share } from 'react-native';
+import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, ActivityIndicator, Alert, Share, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, radius } from '@/theme/ThemeContext';
@@ -7,21 +7,34 @@ import { Role, ROLE_CONFIG, useAuth } from '@/context/AuthContext';
 import { useUsers } from '@/context/UsersContext';
 import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META, initialsFrom } from '@/data/users';
 import { ensureDriverForMember } from '@/services/driverLink';
+import { createMemberLogin } from '@/services/memberLogin';
+import { passwordProblem } from '@/services/passwordRules';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
 const emailOk = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 
-/** Convite pronto para mandar por WhatsApp/e-mail (sem senha: cada um cria a sua). */
-export function inviteMessage(name: string, email: string, roleName: string, company?: string): string {
+/** Convite pronto para mandar por WhatsApp/e-mail. NUNCA leva a senha: o admin passa pessoalmente. */
+export function inviteMessage(name: string, email: string, roleName: string, company?: string, withPassword = false): string {
+  const steps = withPassword
+    ? [
+        '1. Abra o e-mail que o Trackwise te mandou e toque no link de confirmação (veja o spam).',
+        '2. Abra o app Trackwise',
+        `3. Entre com este e-mail: ${email}`,
+        '4. Use a senha que eu te passei (você pode trocar em "Esqueceu a senha?").',
+      ]
+    : [
+        '1. Abra o app Trackwise',
+        '2. Toque em "Criar conta"',
+        `3. Use este e-mail: ${email}`,
+        '4. Crie sua senha, confirme o e-mail pelo link que chegar e volte ao app para entrar.',
+      ];
   return [
     `Olá, ${name.split(' ')[0]}! Você foi cadastrado(a) no Trackwise${company ? ` da ${company}` : ''} como ${roleName}.`,
     '',
     'Para entrar:',
-    '1. Abra o app Trackwise',
-    '2. Toque em "Fui convidado · criar minha senha"',
-    `3. Use este e-mail: ${email}`,
-    '4. Crie sua senha, confirme o e-mail pelo link que chegar e volte ao app para entrar.',
+    ...steps,
     '',
-    'Se usar Google com esse mesmo e-mail, pode só tocar em "Entrar com Google".',
+    'Se usar Google com esse mesmo e-mail, pode só tocar em "Continuar com Google".',
   ].join('\n');
 }
 
@@ -36,6 +49,8 @@ export function UserSheet({
 }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const kb = useKeyboardHeight();
+  const { height: winH } = useWindowDimensions();
   const { addMember, updateMember, removeMember } = useUsers();
   const { user } = useAuth();
 
@@ -45,7 +60,9 @@ export function UserSheet({
   const [role, setRole] = useState<Role>('operador');
   const [vehicle, setVehicle] = useState('');
   const [status, setStatus] = useState<MemberStatus>('ativo');
-  const [errors, setErrors] = useState<{ name?: string; email?: string; save?: string }>({});
+  const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string; save?: string }>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -56,6 +73,7 @@ export function UserSheet({
       setRole(editing?.role ?? 'operador');
       setVehicle(editing?.vehicle ?? '');
       setStatus(editing?.status === 'inativo' ? 'inativo' : 'ativo');
+      setPassword('');
       setErrors({});
     }
   }, [open, editing]);
@@ -66,6 +84,10 @@ export function UserSheet({
     const e: typeof errors = {};
     if (name.trim().length < 2) e.name = 'Informe o nome completo.';
     if (!emailOk(email)) e.email = 'Informe um e-mail válido.';
+    if (!editing && password) {
+      const problem = passwordProblem(password);
+      if (problem) e.password = problem;
+    }
     setErrors(e);
     if (Object.keys(e).length || saving) return;
 
@@ -90,18 +112,35 @@ export function UserSheet({
     }
     if (editing) { onClose('Usuário atualizado ✓'); return; }
 
+    // Senha inicial definida pelo admin: cria o login (o acesso continua vindo da Equipe).
+    let loginNote = '';
+    let withPassword = false;
+    if (password) {
+      setSaving(true);
+      const r = await createMemberLogin(base.email, password);
+      setSaving(false);
+      if (r === 'created') {
+        withPassword = true;
+        loginNote = ' Login criado: a pessoa confirma o e-mail pelo link e entra com a senha que você definiu.';
+      } else if (r === 'exists') {
+        loginNote = ' Esse e-mail já tinha conta: a pessoa entra com a senha dela ou pelo Google (ou usa "Esqueceu a senha?").';
+      } else {
+        loginNote = ' Não foi possível criar a senha agora: a pessoa pode tocar em "Criar conta" no login.';
+      }
+    }
+
     // Cadastrar não avisa ninguém: oferece mandar o convite pronto (WhatsApp, e-mail…),
     // com o e-mail exato e o botão certo — sem isso a pessoa não sabe que foi convidada.
     onClose(`${base.email} cadastrado ✓`);
     Alert.alert(
       'Avisar a pessoa?',
-      `Envie para ${base.name.split(' ')[0]} o passo a passo para entrar no app.`,
+      `Envie para ${base.name.split(' ')[0]} o passo a passo para entrar no app.${loginNote}${withPassword ? ' A senha não vai na mensagem: passe pessoalmente.' : ''}`,
       [
         { text: 'Agora não', style: 'cancel' },
         {
           text: 'Enviar convite',
           onPress: () => {
-            Share.share({ message: inviteMessage(base.name, base.email, ROLE_CONFIG[role].name, user?.companyName) }).catch(() => {});
+            Share.share({ message: inviteMessage(base.name, base.email, ROLE_CONFIG[role].name, user?.companyName, withPassword) }).catch(() => {});
           },
         },
       ],
@@ -121,7 +160,7 @@ export function UserSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={() => onClose()}>
       <Pressable style={styles.mask} onPress={() => onClose()} />
-      <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 22 }]}>
+      <View style={[styles.sheet, { backgroundColor: c.surface, bottom: kb, paddingBottom: kb ? 12 : insets.bottom + 22, maxHeight: winH - kb - insets.top - 24 }]}>
         <View style={[styles.grip, { backgroundColor: c.line }]} />
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <Text style={[styles.title, { color: c.text }]}>{editing ? 'Editar usuário' : 'Novo usuário'}</Text>
@@ -135,6 +174,22 @@ export function UserSheet({
           <Field label="E-mail (login)" error={errors.email}>
             <Input value={email} onChangeText={setEmail} placeholder="joao@empresa.com" autoCapitalize="none" keyboardType="email-address" error={!!errors.email} editable={!editing} />
           </Field>
+
+          {!editing ? (
+            <Field label="Senha inicial (opcional)" error={errors.password}>
+              <View>
+                <Input value={password} onChangeText={setPassword} placeholder="mínimo 8, com letra e número"
+                  secureTextEntry={!showPw} autoCapitalize="none" autoCorrect={false} error={!!errors.password} />
+                <Pressable onPress={() => setShowPw((v) => !v)} hitSlop={10} style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }}
+                  accessibilityRole="button" accessibilityLabel={showPw ? 'Esconder senha' : 'Mostrar senha'}>
+                  <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={19} color={c.muted2} />
+                </Pressable>
+              </View>
+              <Text style={{ fontSize: 11, color: c.muted, marginTop: 6, lineHeight: 16 }}>
+                Preencha para a pessoa já entrar com essa senha (ela só confirma o e-mail). Em branco, ela cria a própria em "Criar conta".
+              </Text>
+            </Field>
+          ) : null}
 
           <Text style={[styles.groupLabel, { color: c.muted }]}>Categoria de acesso</Text>
           <View style={styles.roleGrid}>
@@ -178,7 +233,7 @@ export function UserSheet({
           <Text style={{ fontSize: 11.5, color: c.muted, paddingHorizontal: 22, marginTop: 10, lineHeight: 17 }}>
             {editing
               ? 'A mudança vale na próxima vez que a pessoa abrir o app.'
-              : 'A pessoa entra com esse e-mail pelo Google, ou toca em "Primeiro acesso? Criar minha senha" no login e cria a própria senha. Sem cadastro aqui, o app recusa o login.'}
+              : 'A pessoa entra com esse e-mail pelo Google, com a senha inicial acima, ou toca em "Criar conta" no login. Sem cadastro aqui, o app recusa o login.'}
           </Text>
 
           {errors.save ? (
@@ -238,7 +293,7 @@ function Input({ error, ...props }: TextInputProps & { error?: boolean }) {
 
 const styles = StyleSheet.create({
   mask: { flex: 1, backgroundColor: 'rgba(6,14,30,.55)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, maxHeight: '92%' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
   grip: { width: 40, height: 5, borderRadius: 6, alignSelf: 'center', marginVertical: 12 },
   title: { fontFamily: font.displayBold, fontSize: 18, marginHorizontal: 22 },
   sub: { fontSize: 12, marginHorizontal: 22, marginTop: 2, marginBottom: 14 },

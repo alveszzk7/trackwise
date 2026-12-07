@@ -23,9 +23,10 @@ const { getAuth } = require('firebase-admin/auth');
 const { getDataConnect } = require('firebase-admin/data-connect');
 
 const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
-// Modelo estável atual (ai.google.dev/gemini-api/docs/models). Trocar sem mexer no código:
-// adicione GEMINI_MODEL=... em functions/.env e publique.
+const GROK_API_KEY = defineSecret('GROK_API_KEY');
+// Modelos estáveis. Trocar sem mexer no código: adicione em functions/.env e publique.
 const GEMINI_MODEL = defineString('GEMINI_MODEL', { default: 'gemini-3.8-flash' });
+const GROK_MODEL = defineString('GROK_MODEL', { default: 'grok-4.3' });
 
 const DC = { location: 'southamerica-east1', serviceId: 'trackwise' };
 const RATE_LIMIT = 30; // pedidos por pessoa
@@ -151,6 +152,39 @@ async function callGeminiVoice(system, audioBase64, mimeType, textHistory) {
   }
 }
 
+// ---- Grok (API compatível com OpenAI) ------------------------------------------
+
+async function callGrok(system, messages, { json = false, maxTokens = 2048 } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25_000);
+  try {
+    const r = await fetch('https://api.x.ai/v1/chat/completions', {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${GROK_API_KEY.value()}` },
+      body: JSON.stringify({
+        model: GROK_MODEL.value(),
+        messages: [{ role: 'system', content: system }, ...messages],
+        max_tokens: maxTokens,
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
+      }),
+    });
+    if (!r.ok) throw new Error(`grok ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const data = await r.json();
+    return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '').trim();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Seleciona o provider. Grok não suporta áudio inline, então voz sempre usa Gemini.
+async function callAI(system, messages, opts = {}) {
+  if (opts.provider === 'grok' && GROK_API_KEY.value()) {
+    return callGrok(system, messages, opts);
+  }
+  return callGemini(system, messages, opts);
+}
+
 // ---- autorização e limite (no banco) -------------------------------------------
 
 const Q_ROLES = `query AiRoles($email: String!) {
@@ -203,9 +237,9 @@ async function logUse(auth, action, target) {
 // ---- função HTTP ----------------------------------------------------------------
 
 exports.ai = onRequest(
-  { region: 'southamerica-east1', secrets: [GEMINI_API_KEY], maxInstances: 3, timeoutSeconds: 60, memory: '256MiB', cors: false },
+  { region: 'southamerica-east1', secrets: [GEMINI_API_KEY, GROK_API_KEY], maxInstances: 3, timeoutSeconds: 60, memory: '256MiB', cors: false },
   async (req, res) => {
-    if (req.method === 'GET') { res.status(200).json({ ok: true, model: GEMINI_MODEL.value() }); return; }
+    if (req.method === 'GET') { res.status(200).json({ ok: true, gemini: GEMINI_MODEL.value(), grok: GROK_MODEL.value() }); return; }
     if (req.method !== 'POST') { res.status(405).json({ error: 'use POST' }); return; }
 
     const route = Object.keys(ROUTE_ROLES).find((p) => req.path === p);
@@ -226,14 +260,17 @@ exports.ai = onRequest(
     }
     if (auth.error) { res.status(auth.error[0]).json({ error: auth.error[1] }); return; }
 
+    const provider = body.provider === 'grok' ? 'grok' : 'gemini';
+
     try {
       if (route === '/ai/driver') {
         if (!body.evaluation || typeof body.evaluation !== 'object') { res.status(400).json({ error: 'envie { idToken, evaluation }' }); return; }
-        const parsed = parseJson(await callGemini(DRIVER_SYSTEM, [{ role: 'user', content: buildDriverPrompt(body.evaluation) }], { json: true }));
+        const parsed = parseJson(await callAI(DRIVER_SYSTEM, [{ role: 'user', content: buildDriverPrompt(body.evaluation) }], { json: true, provider }));
         await logUse(auth, 'ai.driver', body.evaluation.driver);
         res.status(200).json({
           resumo: String(parsed.resumo || ''),
           dicas: Array.isArray(parsed.dicas) ? parsed.dicas.slice(0, 6).map(String) : [],
+          provider,
         });
         return;
       }
@@ -244,9 +281,10 @@ exports.ai = onRequest(
         const ALLOWED_MIME = ['audio/mp4', 'audio/m4a', 'audio/aac', 'audio/wav', 'audio/webm', 'audio/mpeg', 'audio/ogg'];
         if (!ALLOWED_MIME.includes(mime)) { res.status(400).json({ error: 'formato de audio nao suportado' }); return; }
         const history = sanitizeMessages(body.history || []);
+        // Voz sempre usa Gemini (Grok não suporta áudio inline)
         const reply = await callGeminiVoice(ASSISTANT_SYSTEM, body.audio, mime, history);
         await logUse(auth, 'ai.voice', '(audio)');
-        res.status(200).json({ reply });
+        res.status(200).json({ reply, provider: 'gemini' });
         return;
       }
 
@@ -255,9 +293,9 @@ exports.ai = onRequest(
         res.status(400).json({ error: 'envie { idToken, messages: [{ role: "user", content }] }' });
         return;
       }
-      const reply = await callGemini(ASSISTANT_SYSTEM, messages, { maxTokens: 1500 });
+      const reply = await callAI(ASSISTANT_SYSTEM, messages, { maxTokens: 1500, provider });
       await logUse(auth, 'ai.assistant', messages[messages.length - 1].content.slice(0, 80));
-      res.status(200).json({ reply });
+      res.status(200).json({ reply, provider });
     } catch (e) {
       logger.error('ai.gemini-error', { message: e && e.message, route });
       res.status(502).json({ error: 'falha ao gerar resposta' });
@@ -266,4 +304,4 @@ exports.ai = onRequest(
 );
 
 // Exportados para os testes (node --test).
-exports._test = { buildDriverPrompt, sanitizeMessages, parseJson, ROUTE_ROLES, mLog, UID_RE, Q_ROLES, Q_RECENT, callGeminiVoice };
+exports._test = { buildDriverPrompt, sanitizeMessages, parseJson, ROUTE_ROLES, mLog, UID_RE, Q_ROLES, Q_RECENT, callGeminiVoice, callGrok, callAI };

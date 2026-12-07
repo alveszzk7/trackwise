@@ -11,6 +11,8 @@ import { useTheme, spacing } from '@/theme/ThemeContext';
 import { ScreenHeader, Card, EmptyState } from '@/components/ui';
 import { aiEnabled } from '@/services/aiConfig';
 import { askAssistant, askVoiceAssistant, type ChatMessage } from '@/services/ai';
+import { useAuth } from '@/context/AuthContext';
+import { demoAssistantReply, DEMO_VOICE_REPLY } from '@/services/demoAssistant';
 
 const SUGESTOES = [
   'Quanto tempo posso dirigir sem parar?',
@@ -33,6 +35,7 @@ export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: Re
   const [voiceState, setVoiceState] = useState<'idle' | 'recording' | 'processing' | 'speaking'>('idle');
   const scrollRef = useRef<ScrollView>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const { demoMode } = useAuth();
 
   const scrollDown = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
 
@@ -46,8 +49,12 @@ export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: Re
     try {
       const reply = await askAssistant(next);
       setMessages([...next, { role: 'assistant', content: reply || 'Não consegui responder agora.' }]);
-    } catch {
-      setMessages([...next, { role: 'assistant', content: 'Sem conexão com o assistente agora. Tente de novo em instantes.' }]);
+    } catch (e) {
+      const why = e instanceof Error ? e.message : '';
+      setMessages([...next, {
+        role: 'assistant',
+        content: demoMode ? demoAssistantReply(q) : why || 'Sem conexão com o assistente agora. Tente de novo em instantes.',
+      }]);
     } finally {
       setLoading(false);
       scrollDown();
@@ -58,17 +65,27 @@ export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: Re
     if (voiceState === 'speaking') { Speech.stop(); setVoiceState('idle'); return; }
     if (voiceState === 'recording') {
       setVoiceState('processing');
+      let stage = 'gravar';
       try {
         await recorder.stop();
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
         const uri = recorder.uri;
         if (!uri) throw new Error('sem arquivo');
         const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
         await FileSystem.deleteAsync(uri, { idempotent: true });
+        if (base64.length < 2000) throw new Error('áudio vazio');
         const voiceMsg: ChatMessage = { role: 'user', content: '🎤 (mensagem de voz)' };
         const next = [...messages, voiceMsg];
         setMessages(next);
         setLoading(true);
-        const reply = await askVoiceAssistant(base64, VOICE_MIME, messages);
+        stage = 'responder';
+        let reply: string;
+        try {
+          reply = await askVoiceAssistant(base64, VOICE_MIME, messages);
+        } catch (err) {
+          if (!demoMode) throw err;
+          reply = DEMO_VOICE_REPLY;
+        }
         const full = [...next, { role: 'assistant' as const, content: reply || 'Não consegui responder agora.' }];
         setMessages(full);
         setLoading(false);
@@ -76,8 +93,14 @@ export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: Re
         setVoiceState('speaking');
         await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' });
         Speech.speak(reply, { language: 'pt-BR', rate: 1.05, onDone: () => setVoiceState('idle'), onError: () => setVoiceState('idle') });
-      } catch {
-        setMessages((prev) => [...prev, { role: 'assistant', content: 'Não consegui ouvir. Tente de novo.' }]);
+      } catch (err) {
+        const why = err instanceof Error ? err.message : '';
+        setMessages((prev) => [...prev, {
+          role: 'assistant',
+          content: stage === 'gravar'
+            ? 'Não consegui gravar o áudio. Segure o celular perto da boca, fale e toque de novo no microfone para enviar.'
+            : why || 'O áudio foi gravado, mas o assistente não respondeu. Tente de novo.',
+        }]);
         setLoading(false);
         setVoiceState('idle');
         scrollDown();
@@ -86,14 +109,21 @@ export function AssistantChat({ onClose, top }: { onClose?: () => void; top?: Re
     }
     try {
       const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) return;
-      await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
+      if (!perm.granted) {
+        setMessages((prev) => [...prev, { role: 'assistant', content: 'Sem permissão do microfone. Libere em Configurações → Apps → Trackwise → Permissões.' }]);
+        return;
+      }
+      // expo-audio: precisa liberar a gravação no modo de áudio e PREPARAR o
+      // gravador antes de record() — sem isso o Android não grava nada.
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, interruptionMode: 'doNotMix' });
+      await recorder.prepareToRecordAsync();
       recorder.record();
       setVoiceState('recording');
     } catch {
+      setMessages((prev) => [...prev, { role: 'assistant', content: 'Não consegui ligar o microfone. Feche outros apps que usam o microfone e tente de novo.' }]);
       setVoiceState('idle');
     }
-  }, [voiceState, messages, recorder]);
+  }, [voiceState, messages, recorder, demoMode]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

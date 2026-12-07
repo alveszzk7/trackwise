@@ -40,10 +40,11 @@ const toTeam = (m: DbMember): TeamMember => {
 const friendly = (e: unknown) => {
   const msg = String((e as any)?.message ?? '');
   if (/administrador/i.test(msg)) return 'Só o administrador pode alterar a equipe.';
-  if (/vars\.email|own|próprio/i.test(msg) || /PERMISSION_DENIED|unauthorized/i.test(msg)) {
-    return 'Você não pode alterar o seu próprio cadastro. Peça a outro administrador.';
-  }
-  return 'Não foi possível salvar agora. Verifique a internet e tente de novo.';
+  if (/vars\.email|próprio/i.test(msg)) return 'Você não pode alterar o seu próprio cadastro. Peça a outro administrador.';
+  if (/PERMISSION_DENIED|unauthorized/i.test(msg)) return 'Sem permissão para alterar a equipe (só administrador com e-mail confirmado).';
+  if (/network|fetch|unavailable|timeout/i.test(msg)) return 'Sem conexão. Verifique a internet e tente de novo.';
+  const detail = msg.replace(/\s+/g, ' ').trim().slice(0, 140);
+  return detail ? `Não foi possível salvar: ${detail}` : 'Não foi possível salvar agora. Tente de novo.';
 };
 
 export function UsersProvider({ children }: { children: React.ReactNode }) {

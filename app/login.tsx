@@ -38,17 +38,28 @@ export default function Login() {
   const [newError, setNewError] = useState('');
   const [newSent, setNewSent] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [newExists, setNewExists] = useState(false);
+  const [linkSent, setLinkSent] = useState(false);
 
   const doCreate = async () => {
     setNewError('');
-    if (!emailLooksValid(newEmail)) { setNewError('Informe o e-mail que recebeu o convite.'); return; }
+    setNewExists(false);
+    setLinkSent(false);
+    if (!emailLooksValid(newEmail)) { setNewError('Informe um e-mail válido.'); return; }
     const problem = passwordProblem(newPw, newPw2);
     if (problem) { setNewError(problem); return; }
     setCreating(true);
     const r = await createPassword(newEmail, newPw);
     setCreating(false);
     if (r === 'sent') { setNewSent(true); setNewPw(''); setNewPw2(''); }
+    else if (r === 'exists') setNewExists(true);
     else setNewError(CREATE_PASSWORD_MESSAGES[r]);
+  };
+
+  // E-mail já tem conta (ex.: entrou com Google antes): manda o link para definir a senha.
+  const sendSetPasswordLink = async () => {
+    await requestPasswordReset(newEmail);
+    setLinkSent(true);
   };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -161,14 +172,11 @@ export default function Login() {
                   </Suspense>
                 ) : null}
 
-                <Pressable onPress={() => { setMode('first'); setNewSent(false); setNewError(''); setNewEmail(email); }}
-                  style={styles.firstBtn} accessibilityRole="button" accessibilityLabel="Fui convidado: criar minha senha">
-                  <Ionicons name="mail-open-outline" size={17} color={C.text} />
-                  <Text style={styles.googleTxt}>Fui convidado · criar minha senha</Text>
+                <Pressable onPress={() => { setMode('first'); setNewSent(false); setNewError(''); setNewExists(false); setLinkSent(false); setNewEmail(email); }}
+                  style={styles.firstBtn} accessibilityRole="button" accessibilityLabel="Criar conta">
+                  <Ionicons name="person-add-outline" size={17} color={C.text} />
+                  <Text style={styles.googleTxt}>Criar conta</Text>
                 </Pressable>
-                <Text style={styles.inviteHint}>
-                  Motorista, gestor ou financeiro: o administrador da sua empresa cadastra seu e-mail na Equipe. Depois é só criar a senha com esse mesmo e-mail.
-                </Text>
 
                 {/* Ativar empresa: só para quem comprou o Trackwise (tem código). Fica
                     separado e discreto para o convidado não entrar no caminho errado. */}
@@ -186,15 +194,15 @@ export default function Login() {
             ) : mode === 'first' ? (
               /* ===== Primeiro acesso: criar a própria senha ===== */
               <>
-                <Text style={styles.h1}>Criar minha senha</Text>
-                <Text style={styles.lead}>Use o mesmo e-mail que o administrador cadastrou para você na Equipe.</Text>
+                <Text style={styles.h1}>Criar conta</Text>
+                <Text style={styles.lead}>Use o e-mail que a sua empresa cadastrou na Equipe do Trackwise.</Text>
 
                 <View style={styles.card}>
                   {newSent ? (
                     <View style={{ alignItems: 'center', paddingVertical: 8 }}>
                       <View style={styles.okBadge}><Ionicons name="mail-unread-outline" size={26} color={C.good} /></View>
                       <Text style={{ color: C.text, fontFamily: font.bodyBold, fontSize: 15, marginTop: 12, textAlign: 'center' }}>
-                        Senha criada! Falta confirmar o e-mail.
+                        Conta criada! Falta confirmar o e-mail.
                       </Text>
                       <Text style={{ color: C.muted, fontSize: 12.5, marginTop: 6, textAlign: 'center', lineHeight: 18 }}>
                         Enviamos um link para {newEmail.trim()}. Abra o e-mail (veja também o spam), toque no link e volte aqui para entrar com a senha.
@@ -207,7 +215,7 @@ export default function Login() {
                     </View>
                   ) : (
                     <>
-                      <FieldLabel>E-mail do convite</FieldLabel>
+                      <FieldLabel>E-mail</FieldLabel>
                       <InputRow icon="mail-outline">
                         <TextInput
                           value={newEmail} onChangeText={setNewEmail}
@@ -217,7 +225,7 @@ export default function Login() {
                         />
                       </InputRow>
 
-                      <FieldLabel style={{ marginTop: 14 }}>Nova senha</FieldLabel>
+                      <FieldLabel style={{ marginTop: 14 }}>Senha</FieldLabel>
                       <InputRow icon="lock-closed-outline">
                         <TextInput
                           value={newPw} onChangeText={setNewPw}
@@ -242,9 +250,27 @@ export default function Login() {
 
                       {newError ? <Text style={styles.error}>{newError}</Text> : null}
 
+                      {newExists ? (
+                        <View style={styles.notice}>
+                          <Ionicons name="information-circle" size={18} color="#FFC24D" />
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.noticeTxt}>
+                              {linkSent
+                                ? `Link enviado para ${newEmail.trim()}. Abra o e-mail (veja o spam), defina a senha e volte para entrar.`
+                                : 'Esse e-mail já tem conta (talvez pelo Google). Entre com o Google, ou receba um link para definir uma senha.'}
+                            </Text>
+                            {!linkSent ? (
+                              <Pressable onPress={sendSetPasswordLink} hitSlop={8} style={{ marginTop: 8 }} accessibilityRole="button">
+                                <Text style={styles.link}>Enviar link para definir a senha ›</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                        </View>
+                      ) : null}
+
                       <Pressable onPress={doCreate} disabled={creating} style={{ marginTop: 16 }}>
                         <LinearGradient colors={[C.primary, C.primary2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.primaryBtn}>
-                          {creating ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryTxt}>Criar senha</Text>}
+                          {creating ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryTxt}>Criar conta</Text>}
                         </LinearGradient>
                       </Pressable>
                     </>

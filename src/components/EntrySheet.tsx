@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, Image, Alert, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, Image, Alert, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,6 +11,7 @@ import { CityField } from '@/components/CityField';
 import { dbAddMyTrip, dbListDrivers } from '@/services/db';
 import { getMyDriverId } from '@/services/driverLink';
 import { loadRecentCities, pushRecentCities } from '@/services/recentCities';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
 export type EntryKind = 'receita' | 'despesa' | 'viagem' | 'abastecimento' | 'conta' | 'hodometro' | 'veiculo';
 
@@ -57,7 +58,7 @@ export function parseBrDate(v?: string): string | null {
 }
 
 /** Máscara progressiva de data: 24092026 -> 24/09/2026 */
-const maskDate = (v: string) => {
+export const maskDate = (v: string) => {
   const d = v.replace(/\D/g, '').slice(0, 8);
   if (d.length <= 2) return d;
   if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
@@ -65,20 +66,25 @@ const maskDate = (v: string) => {
 };
 
 /** Mensagem legível para o erro do servidor (as travas de acesso já vêm em pt-BR). */
-function saveError(err: unknown): string {
+export function saveError(err: unknown): string {
   const m = err instanceof Error ? err.message : String(err ?? '');
   if (/network|fetch|unavailable|timeout/i.test(m)) return 'Sem conexão. Verifique a internet e tente de novo.';
   if (/Sem empresa ativa/i.test(m)) return 'Sua sessão expirou. Entre novamente.';
   if (/unique constraint|duplicate key/i.test(m) && /plate/i.test(m)) return 'Essa placa já está cadastrada na sua frota.';
   const known = m.match(/(Sem acesso a esta empresa|Acesso desativado|Seu perfil não pode[^.\n"]*|Perfil sem permissão[^.\n"]*|Km muito acima[^\n"(]*|(?:Veículo|Motorista|Viagem) não encontrad[ao] nesta empresa|Só [^.\n"]*)/);
-  return known ? known[1].trim() : 'Não foi possível salvar. Tente de novo.';
+  if (known) return known[1].trim();
+  // Mostra um trecho do motivo real: sem isso, ninguém sabe por que não salvou.
+  const detail = m.replace(/\s+/g, ' ').trim().slice(0, 140);
+  return detail ? `Não foi possível salvar: ${detail}` : 'Não foi possível salvar. Tente de novo.';
 }
 
 export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose: (msg?: string) => void }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { addEntry } = useEntries();
-  const { user } = useAuth();
+  const { user, demoMode } = useAuth();
+  const kb = useKeyboardHeight();
+  const { height: winH } = useWindowDimensions();
   const [type, setType] = useState<'receita' | 'despesa'>('receita');
   const [payKind, setPayKind] = useState<'pagar' | 'receber'>('pagar');
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -180,7 +186,11 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
     // falhar, o erro aparece aqui em vez de um "salvo ✓" falso.
     setSaving(true);
     try {
-      if (kind === 'hodometro') {
+      if (demoMode && !effectiveType) {
+        // Demonstração: nada vai para o banco (só os lançamentos do caixa aparecem na tela fictícia).
+        onClose('Demonstração: não foi gravado. Desligue a demonstração no Perfil para salvar de verdade.');
+        return;
+      } else if (kind === 'hodometro') {
         const plate = fields.vehicle.trim().toUpperCase();
         const v = (await dbListVehicles()).find((x) => x.plate.trim().toUpperCase() === plate);
         if (!v) { setErrors({ vehicle: 'Veículo não encontrado na frota.' }); return; }
@@ -273,7 +283,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
   return (
     <Modal visible transparent animationType="slide" onRequestClose={() => onClose()}>
       <Pressable style={styles.mask} onPress={() => onClose()} />
-      <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 22 }]}>
+      <View style={[styles.sheet, { backgroundColor: c.surface, bottom: kb, paddingBottom: kb ? 12 : insets.bottom + 22, maxHeight: winH - kb - insets.top - 24 }]}>
         <View style={[styles.grip, { backgroundColor: c.line }]} />
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <Text style={[styles.title, { color: c.text }]}>{TITLES[kind]}</Text>
@@ -549,7 +559,7 @@ function TypeBtn({ label, active, tone, onPress }: { label: string; active: bool
 
 const styles = StyleSheet.create({
   mask: { flex: 1, backgroundColor: 'rgba(6,14,30,.55)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, maxHeight: '88%' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
   grip: { width: 40, height: 5, borderRadius: 6, alignSelf: 'center', marginVertical: 12 },
   title: { fontFamily: font.displayBold, fontSize: 18, marginHorizontal: 22, marginBottom: 12 },
   typeToggle: { flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingBottom: 16 },

@@ -15,8 +15,17 @@ import {
   fleetMaintenance, maintenanceLabel, MAINT_TYPES, type PlanLike, type OrderLike, type MaintStatus,
 } from '@/services/maintenance';
 import { exportComplianceReport } from '@/services/complianceReport';
+import { maskDate, parseBrDate, saveError } from '@/components/EntrySheet';
+import { demoFleetVehicles, demoMaintenance } from '@/data/demoFleet';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+/** Hoje (AAAA-MM-DD) no fuso do aparelho. */
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const brDate = (iso: string) => iso.split('-').reverse().join('/');
+const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const STATUS: Record<MaintStatus, { label: string; tone: 'good' | 'warn' | 'bad' | 'mute' }> = {
   'em-dia': { label: 'Em dia', tone: 'good' },
   proximo: { label: 'Próximo', tone: 'warn' },
@@ -29,7 +38,7 @@ type FormMode = null | 'order' | 'plan';
 export default function Manutencao() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user, canDo } = useAuth();
+  const { canDo, demoMode } = useAuth();
   const allowed = canDo('fleet.view');
   const canEdit = canDo('fleet.edit');
   const canDelete = canDo('fleet.delete');
@@ -40,14 +49,25 @@ export default function Manutencao() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [mode, setMode] = useState<FormMode>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (demoMode) {
+      const d = demoMaintenance(todayISO());
+      setVehicles(demoFleetVehicles()); setPlans(d.plans); setOrders(d.orders);
+      setLoadError(null); setLoading(false); setRefreshing(false);
+      return;
+    }
     if (!dbEnabled) { setLoading(false); setRefreshing(false); return; }
-    try {
-      const [v, p, o] = await Promise.all([dbListVehicles(), dbListMaintenancePlans(), dbListMaintenanceOrders(200)]);
-      setVehicles(v); setPlans(p); setOrders(o);
-    } catch { /* offline */ } finally { setLoading(false); setRefreshing(false); }
-  }, []);
+    // Cada lista separada: se uma falhar, as outras ainda aparecem.
+    const [v, p, o] = await Promise.allSettled([dbListVehicles(), dbListMaintenancePlans(), dbListMaintenanceOrders(200)]);
+    if (v.status === 'fulfilled') setVehicles(v.value);
+    if (p.status === 'fulfilled') setPlans(p.value);
+    if (o.status === 'fulfilled') setOrders(o.value);
+    const failed = [v, p, o].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+    setLoadError(failed ? saveError(failed.reason).replace('Não foi possível salvar', 'Não foi possível carregar') : null);
+    setLoading(false); setRefreshing(false);
+  }, [demoMode]);
 
   useEffect(() => { if (allowed) load(); else setLoading(false); }, [allowed, load]);
 
@@ -75,7 +95,10 @@ export default function Manutencao() {
   const removePlan = (p: DbMaintenancePlan) => {
     Alert.alert('Remover plano', `Excluir o plano de ${maintenanceLabel(p.type, p.label)}${p.vehicle?.plate ? ` (${p.vehicle.plate})` : ''}?`, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', style: 'destructive', onPress: async () => { try { await dbDeleteMaintenancePlan(p.id); await load(); } catch {} } },
+      { text: 'Excluir', style: 'destructive', onPress: async () => {
+        if (demoMode) { setPlans((ps) => ps.filter((x) => x.id !== p.id)); return; }
+        try { await dbDeleteMaintenancePlan(p.id); await load(); } catch (e) { Alert.alert('Erro', saveError(e)); }
+      } },
     ]);
   };
 
@@ -109,6 +132,11 @@ export default function Manutencao() {
           <ActivityIndicator style={{ marginTop: 40 }} color={c.primary} />
         ) : (
           <>
+            {loadError ? (
+              <Card style={{ marginHorizontal: spacing.lg, marginBottom: 12, padding: 14, backgroundColor: c.badSoft }}>
+                <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5 }}>{loadError}</Text>
+              </Card>
+            ) : null}
             {/* Resumo */}
             <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: spacing.lg }}>
               <Card style={{ flex: 1, padding: 14 }}>
@@ -190,25 +218,61 @@ export default function Manutencao() {
                 </Card>
               </>
             )}
+            {/* Serviços feitos (aparecem mesmo sem plano) */}
+            <SectionHeader title={`Serviços registrados (${orders.length})`} />
+            {orders.length === 0 ? (
+              <Card style={{ marginHorizontal: spacing.lg }}>
+                <EmptyState icon="build-outline" title="Nenhum serviço ainda" subtitle="Toque em Registrar serviço para guardar troca de óleo, pneus, revisão…" />
+              </Card>
+            ) : (
+              <Card style={{ marginHorizontal: spacing.lg }}>
+                {orders.map((o, i) => (
+                  <View key={o.id} style={[styles.row, i > 0 && { borderTopColor: c.line, borderTopWidth: 1 }]}>
+                    <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="build-outline" size={17} color={c.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: font.bodyBold, fontSize: 13, color: c.text }}>{maintenanceLabel(o.type)}</Text>
+                      <Text style={{ fontSize: 11, color: c.muted }} numberOfLines={1}>
+                        {[o.vehicle?.plate ?? 'Frota', brDate(o.date), o.odometerKm ? `${Math.round(o.odometerKm).toLocaleString('pt-BR')} km` : null, o.provider].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    {o.cost ? <Text style={{ fontFamily: font.display, fontSize: 13, color: c.text }}>{brl(o.cost)}</Text> : null}
+                  </View>
+                ))}
+              </Card>
+            )}
             <View style={{ height: 24 }} />
           </>
         )}
       </ResponsiveScroll>
 
       {mode && (
-        <MaintForm mode={mode} vehicles={vehicles} onClose={() => setMode(null)} onSaved={() => { setMode(null); load(); }} />
+        <MaintForm mode={mode} vehicles={vehicles} demo={demoMode}
+          onClose={() => setMode(null)}
+          onSaved={(local) => {
+            setMode(null);
+            if (local?.plan) setPlans((ps) => [...ps, local.plan!]);
+            if (local?.order) setOrders((os) => [local.order!, ...os]);
+            if (!local) load();
+          }} />
       )}
     </View>
   );
 }
 
-function MaintForm({ mode, vehicles, onClose, onSaved }: { mode: 'order' | 'plan'; vehicles: DbVehicle[]; onClose: () => void; onSaved: () => void }) {
+type LocalSave = { plan?: DbMaintenancePlan; order?: DbMaintenanceOrder };
+
+function MaintForm({ mode, vehicles, demo, onClose, onSaved }: {
+  mode: 'order' | 'plan'; vehicles: DbVehicle[]; demo: boolean; onClose: () => void; onSaved: (local?: LocalSave) => void;
+}) {
   const { c } = useTheme();
+  const kb = useKeyboardHeight();
   const [vehicleId, setVehicleId] = useState<string | undefined>(vehicles.length === 1 ? vehicles[0].id : undefined);
   const [type, setType] = useState('oleo');
   const [saving, setSaving] = useState(false);
   // order fields
-  const [date, setDate] = useState(todayISO());
+  const [date, setDate] = useState(brDate(todayISO()));
   const [odometer, setOdometer] = useState('');
   const [cost, setCost] = useState('');
   const [provider, setProvider] = useState('');
@@ -219,18 +283,35 @@ function MaintForm({ mode, vehicles, onClose, onSaved }: { mode: 'order' | 'plan
 
   const num = (s: string) => { const v = parseFloat(s.replace(',', '.')); return Number.isFinite(v) ? v : undefined; };
 
+  const [error, setError] = useState('');
+
   const save = async () => {
+    setError('');
+    const iso = parseBrDate(date);
+    if (mode === 'order') {
+      if (!iso) { setError('Data inválida. Use DD/MM/AAAA.'); return; }
+      if (iso > todayISO()) { setError('A data do serviço não pode ser no futuro.'); return; }
+    } else if (!num(intervalKm) && !num(intervalDays)) {
+      setError('Informe a cada quantos km ou quantos dias.'); return;
+    }
+    const v = vehicles.find((x) => x.id === vehicleId);
+    const vref = v ? { id: v.id, plate: v.plate } : undefined;
+    if (demo) {
+      onSaved(mode === 'order'
+        ? { order: { id: `local-${Date.now()}`, type, date: iso!, odometerKm: num(odometer) ?? null, cost: num(cost) ?? null, provider: provider.trim() || null, notes: null, vehicle: vref } }
+        : { plan: { id: `local-${Date.now()}`, type, label: label.trim() || null, intervalKm: num(intervalKm) ?? null, intervalDays: num(intervalDays) ?? null, active: true, vehicle: vref } });
+      return;
+    }
     setSaving(true);
     try {
       if (mode === 'order') {
-        await dbAddMaintenanceOrder({ vehicleId: vehicleId ?? null, type, date, odometerKm: num(odometer) ?? null, cost: num(cost) ?? null, provider: provider.trim() || null, notes: null });
+        await dbAddMaintenanceOrder({ vehicleId: vehicleId ?? null, type, date: iso!, odometerKm: num(odometer) ?? null, cost: num(cost) ?? null, provider: provider.trim() || null, notes: null });
       } else {
-        if (!num(intervalKm) && !num(intervalDays)) { Alert.alert('Defina um intervalo', 'Informe a cada quantos km ou quantos dias.'); setSaving(false); return; }
         await dbAddMaintenancePlan({ vehicleId: vehicleId ?? null, type, label: label.trim() || null, intervalKm: num(intervalKm) ?? null, intervalDays: num(intervalDays) ?? null });
       }
       onSaved();
-    } catch {
-      Alert.alert('Erro', 'Não foi possível salvar. Verifique a conexão.');
+    } catch (e) {
+      setError(saveError(e));
     } finally {
       setSaving(false);
     }
@@ -238,7 +319,7 @@ function MaintForm({ mode, vehicles, onClose, onSaved }: { mode: 'order' | 'plan
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { paddingBottom: kb }]}>
         <View style={[styles.sheet, { backgroundColor: c.bg }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
             <Text style={{ flex: 1, fontFamily: font.display, fontSize: 18, color: c.text }}>{mode === 'order' ? 'Registrar serviço' : 'Novo plano'}</Text>
@@ -270,7 +351,7 @@ function MaintForm({ mode, vehicles, onClose, onSaved }: { mode: 'order' | 'plan
 
             {mode === 'order' ? (
               <>
-                <Field c={c} label="Data" value={date} onChangeText={setDate} placeholder="AAAA-MM-DD" />
+                <Field c={c} label="Data" value={date} onChangeText={(t: string) => setDate(maskDate(t))} placeholder="DD/MM/AAAA" keyboardType="number-pad" maxLength={10} />
                 <Field c={c} label="Hodômetro (km)" value={odometer} onChangeText={setOdometer} placeholder="ex.: 152300" keyboardType="number-pad" />
                 <Field c={c} label="Custo (opcional)" value={cost} onChangeText={setCost} placeholder="ex.: 850" keyboardType="decimal-pad" />
                 <Field c={c} label="Oficina (opcional)" value={provider} onChangeText={setProvider} placeholder="ex.: Auto Center X" />
@@ -283,6 +364,8 @@ function MaintForm({ mode, vehicles, onClose, onSaved }: { mode: 'order' | 'plan
               </>
             )}
 
+            {error ? <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5, marginBottom: 8 }}>{error}</Text> : null}
+            {demo ? <Text style={{ color: c.muted, fontSize: 11.5, marginBottom: 8 }}>Demonstração: aparece na tela, mas não é gravado no banco.</Text> : null}
             <Pressable onPress={save} disabled={saving} style={({ pressed }) => [styles.saveBtn, { backgroundColor: c.primary }, saving && { opacity: 0.6 }, pressed && { opacity: 0.85 }]}>
               {saving ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 15 }}>Salvar</Text>}
             </Pressable>

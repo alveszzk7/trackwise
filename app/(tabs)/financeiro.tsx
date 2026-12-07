@@ -29,7 +29,7 @@ export default function Caixa() {
   const { c } = useTheme();
   const router = useRouter();
   const { user, canDo, demoMode } = useAuth();
-  const { entries, dbRev } = useEntries();
+  const { entries, dbRev, syncError } = useEntries();
   const canEdit = canDo('finance.edit');
   const guard = useDemoGuard();
 
@@ -81,8 +81,8 @@ export default function Caixa() {
 
   // Lançamentos feitos offline ainda na fila do aparelho entram na conta na hora.
   const allTx = useMemo<CashTx[]>(
-    () => (demoMode ? dbTx : [...entries.map(fromLocalEntry), ...dbTx]),
-    [entries, dbTx, demoMode],
+    () => [...entries.map(fromLocalEntry), ...dbTx],
+    [entries, dbTx],
   );
 
   const month = useMemo(() => summarizeMonth(allTx, ym), [allTx, ym]);
@@ -233,6 +233,13 @@ export default function Caixa() {
           </View>
         ) : null}
 
+        {syncError && !demoMode ? (
+          <View style={[styles.toast, { backgroundColor: c.badSoft, borderColor: c.bad + '55' }]}>
+            <Ionicons name="alert-circle" size={16} color={c.bad} />
+            <Text style={{ flex: 1, color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5 }}>{syncError}</Text>
+          </View>
+        ) : null}
+
         {/* Contas a pagar e receber */}
         <SectionHeader title="Contas a pagar e receber" action="Ver todas" onAction={() => router.push('/contas')} />
         <Pressable onPress={() => router.push('/contas')} accessibilityRole="button" accessibilityLabel="Abrir contas a pagar e a receber"
@@ -313,10 +320,10 @@ export default function Caixa() {
                         <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: e.color }} />
                         <Text style={{ fontSize: 12, color: c.text, flex: 1 }} numberOfLines={1}>{e.name}</Text>
                         <Text style={{ fontFamily: font.bodyBold, fontSize: 11.5, color: c.text }}>{brlK(e.value)}</Text>
-                        <Text style={{ fontSize: 10.5, color: c.muted, width: 32, textAlign: 'right' }}>{e.pct}%</Text>
+                        <Text style={{ fontSize: 10.5, color: c.muted, width: 32, textAlign: 'right' }}>{e.pct < 1 ? '<1' : e.pct}%</Text>
                       </View>
                       <View style={[styles.catTrack, { backgroundColor: c.surface2 }]}>
-                        <View style={{ width: `${e.pct}%`, height: '100%', borderRadius: 3, backgroundColor: e.color }} />
+                        <View style={{ width: `${Math.max(e.pct, 3)}%`, height: '100%', borderRadius: 3, backgroundColor: e.color }} />
                       </View>
                     </Pressable>
                   ))}

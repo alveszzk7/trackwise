@@ -47,7 +47,7 @@ function ago(iso: string): string {
 
 export default function Home() {
   const { c } = useTheme();
-  const { user, can, demoMode } = useAuth();
+  const { user, can } = useAuth();
   const router = useRouter();
   const { entries } = useEntries();
   const guard = useDemoGuard();
@@ -64,7 +64,7 @@ export default function Home() {
   const today = isoDate(new Date());
   const ym = monthOf(today);
   const fin = useMemo(() => {
-    const txs = demoMode ? stats.txs : [...entries.map(fromLocalEntry), ...stats.txs];
+    const txs = [...entries.map(fromLocalEntry), ...stats.txs];
     const month = summarizeMonth(txs, ym);
     const prev = summarizeMonth(txs, addMonths(ym, -1));
     const six = monthlySeries(txs, ym, 6);
@@ -77,7 +77,7 @@ export default function Home() {
       six,
       series: monthlySeries(txs, ym, Number(range)),
     };
-  }, [entries, stats.txs, stats.payables, ym, today, range, demoMode]);
+  }, [entries, stats.txs, stats.payables, ym, today, range]);
   const hasChart = fin.series.some((p) => p.inc > 0 || p.exp > 0);
   const incTrend = vsPrev(fin.month.inc, fin.prev.inc);
   const expTrend = vsPrev(fin.month.exp, fin.prev.exp);

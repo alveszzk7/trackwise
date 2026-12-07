@@ -11,6 +11,7 @@ import { SignalBars, BarChart, Sparkline } from '@/components/Charts';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { TruckIcon } from '@/components/TruckIcon';
 import { useAuth } from '@/context/AuthContext';
+import { EntrySheet } from '@/components/EntrySheet';
 import { dbEnabled, dbListVehicles, dbListTelemetryAlerts, type DbVehicle, type DbAlert } from '@/services/db';
 import { vehicles as mockVehicles, m2m } from '@/data/mock';
 import type { M2MAlert } from '@/data/mock';
@@ -43,7 +44,8 @@ type DisplayVehicle = { id: string; plate: string; model: string; status: string
 export default function M2M() {
   const { c } = useTheme();
   const router = useRouter();
-  const { demoMode } = useAuth();
+  const { demoMode, canDo } = useAuth();
+  const [addOpen, setAddOpen] = useState(false);
   const [dbAlerts, setDbAlerts] = useState<M2MAlert[] | null>(null);
   const [dbVehicles, setDbVehicles] = useState<DisplayVehicle[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -98,6 +100,12 @@ export default function M2M() {
                 <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.good }} />
                 <Text style={{ color: c.good, fontFamily: font.bodyBold, fontSize: 10.5 }}>AO VIVO</Text>
               </View>
+            ) : canDo('fleet.edit') ? (
+              <Pressable onPress={() => setAddOpen(true)} accessibilityRole="button" accessibilityLabel="Cadastrar veículo"
+                style={({ pressed }) => [styles.addBtn, { backgroundColor: c.primary }, pressed && { opacity: 0.85 }]}>
+                <Ionicons name="add" size={15} color="#fff" />
+                <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12 }}>Veículo</Text>
+              </Pressable>
             ) : undefined
           } />
 
@@ -105,7 +113,7 @@ export default function M2M() {
         <Card style={{ marginHorizontal: spacing.lg, overflow: 'hidden' }}>
           {NATIVE_MAPS ? (
             <Suspense fallback={<View style={{ height: 158, backgroundColor: c.surface2 }} />}>
-              <FleetMap height={158} />
+              <FleetMap height={158} demo={demoMode} />
             </Suspense>
           ) : (
           <LinearGradient colors={['#0F2B57', '#1B47A0']} style={{ height: 158 }}>
@@ -224,7 +232,8 @@ export default function M2M() {
         <SectionHeader title="Veículos" />
         {vehicleList.length === 0 ? (
           <Card style={{ marginHorizontal: spacing.lg }}>
-            <EmptyState icon="bus-outline" title="Nenhum veículo" subtitle="Cadastre veículos para ver a conectividade." />
+            <EmptyState icon="bus-outline" title="Nenhum veículo" subtitle="Cadastre veículos para ver a conectividade."
+              actionLabel={canDo('fleet.edit') ? 'Cadastrar veículo' : undefined} onAction={canDo('fleet.edit') ? () => setAddOpen(true) : undefined} />
           </Card>
         ) : (
           <Card style={{ marginHorizontal: spacing.lg }}>
@@ -244,6 +253,7 @@ export default function M2M() {
           </Card>
         )}
       </ResponsiveScroll>
+      <EntrySheet kind={addOpen ? 'veiculo' : null} onClose={(msg) => { setAddOpen(false); if (msg) load(); }} />
     </View>
   );
 }
@@ -257,6 +267,7 @@ function Badge({ bg, fg, name }: { bg: string; fg: string; name: any }) {
 }
 
 const styles = StyleSheet.create({
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20 },
   mapChip: { position: 'absolute', left: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(6,18,40,.72)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
   mapUpdated: { position: 'absolute', right: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(6,18,40,.6)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20 },

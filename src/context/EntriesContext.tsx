@@ -20,11 +20,15 @@ export type LocalEntry = {
   isoDate?: string;
   createdAt: number;
   pendingSync: boolean;
+  /** Lançado no modo demonstração: só existe neste aparelho, nunca vai ao banco. */
+  demo?: boolean;
 };
 
 type EntriesValue = {
   entries: LocalEntry[];
   pendingCount: number;
+  /** Último erro de envio ao banco (null = tudo certo). */
+  syncError: string | null;
   addEntry: (e: Omit<LocalEntry, 'id' | 'createdAt' | 'pendingSync' | 'owner'>) => void;
   /** Incrementa a cada escrita bem-sucedida no banco (para as telas recarregarem). */
   dbRev: number;
@@ -41,11 +45,15 @@ function localIso(ms: number): string {
 
 export function EntriesProvider({ children }: { children: React.ReactNode }) {
   const { online } = useNetwork();
-  const { user } = useAuth();
+  const { user, demoMode } = useAuth();
   const owner = user ? `${user.companyId}:${user.email.toLowerCase()}` : null;
   const [allEntries, setEntries] = useState<LocalEntry[]>([]);
-  const entries = useMemo(() => allEntries.filter((e) => owner && e.owner === owner), [allEntries, owner]);
+  const entries = useMemo(
+    () => allEntries.filter((e) => owner && e.owner === owner && !!e.demo === demoMode),
+    [allEntries, owner, demoMode],
+  );
   const [dbRev, setDbRev] = useState(0);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(KEY).then((v) => { if (v) setEntries(JSON.parse(v)); }).catch(() => {});
@@ -70,7 +78,7 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
 
   // Envia um lançamento para o Data Connect. Retorna true se persistiu no banco.
   const pushToDb = async (item: LocalEntry): Promise<boolean> => {
-    if (!dbEnabled) return false;
+    if (!dbEnabled || item.demo) return false;
     try {
       const iso = item.isoDate ?? localIso(item.createdAt);
       await dbAddFinanceEntry({
@@ -80,8 +88,12 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
         date: iso,
         note: item.vehicle ? `${item.category} · ${item.vehicle}` : item.category,
       });
+      setSyncError(null);
       return true;
-    } catch {
+    } catch (e) {
+      const msg = String((e as any)?.message ?? '');
+      const known = msg.match(/(Sem acesso a esta empresa|Acesso desativado|Perfil sem permissão[^."\n]*)/);
+      setSyncError(known ? known[1] : 'Lançamento guardado no aparelho: o envio ao banco falhou e será tentado de novo.');
       return false;
     }
   };
@@ -100,7 +112,7 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
     }
     (async () => {
       let synced = false;
-      for (const e of entries.filter((x) => x.pendingSync)) {
+      for (const e of entries.filter((x) => x.pendingSync && !x.demo)) {
         if (await pushToDb(e)) { removeLocal(e.id); synced = true; }
       }
       if (synced) setDbRev((r) => r + 1);
@@ -111,9 +123,14 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
     () => ({
       entries,
       pendingCount: entries.filter((e) => e.pendingSync).length,
+      syncError,
       dbRev,
       addEntry: (e) => {
         if (!owner) return;
+        if (demoMode) {
+          prepend({ ...e, id: `d${Date.now()}`, owner, createdAt: Date.now(), pendingSync: false, demo: true });
+          return;
+        }
         const item: LocalEntry = { ...e, id: `e${Date.now()}`, owner, createdAt: Date.now(), pendingSync: true };
         prepend(item); // otimista: aparece na hora
         if (online && dbEnabled) {
@@ -123,7 +140,7 @@ export function EntriesProvider({ children }: { children: React.ReactNode }) {
         }
       },
     }),
-    [entries, online, dbRev, owner],
+    [entries, online, dbRev, owner, demoMode, syncError],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

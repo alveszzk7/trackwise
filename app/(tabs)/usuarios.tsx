@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { dbEnabled, dbListDrivers } from '@/services/db';
 import { autoLinkAll } from '@/services/driverLink';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, RefreshControl } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, font, spacing, radius } from '@/theme/ThemeContext';
@@ -15,8 +16,11 @@ import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META } from '@/data/users';
 export default function Usuarios() {
   const { c } = useTheme();
   const { user } = useAuth();
-  const { members } = useUsers();
+  const { members, reload, error: loadError } = useUsers();
   const insets = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
+  // Sempre que a aba abre, busca a equipe de novo (quem foi cadastrado em outro aparelho aparece).
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<TeamMember | null>(null);
@@ -83,7 +87,8 @@ export default function Usuarios() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <ResponsiveScroll>
+      <ResponsiveScroll refreshControl={<RefreshControl refreshing={refreshing} tintColor={c.primary}
+        onRefresh={() => { setRefreshing(true); reload().finally(() => setRefreshing(false)); }} />}>
         <ScreenHeader eyebrow="EQUIPE" title="Usuários"
           subtitle={`${members.length} pessoas · ${members.filter((m) => m.status === 'ativo').length} ativas`}
           right={
@@ -92,6 +97,10 @@ export default function Usuarios() {
               <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 12 }}>Novo</Text>
             </Pressable>
           } />
+
+        {loadError ? (
+          <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5, marginHorizontal: spacing.lg, marginBottom: 10 }}>{loadError} Puxe para atualizar.</Text>
+        ) : null}
 
         {/* Resumo por categoria */}
         <View style={styles.summary}>

@@ -22,6 +22,7 @@ export function useLocationTracking() {
   const [status, setStatus] = useState<TrackStatus>('idle');
   const [last, setLast] = useState<Fix | null>(null);
   const [sent, setSent] = useState(0);
+  const [pushError, setPushError] = useState<string | null>(null);
 
   const subRef = useRef<{ remove: () => void } | null>(null);
   const lastPushRef = useRef(0);
@@ -81,8 +82,15 @@ export function useLocationTracking() {
           const vid = vehicleRef.current;
           if (!vid) return;
           dbUpdateVehiclePosition(vid, fix.lat, fix.lng, fix.speedKmh, fix.at)
-            .then((n) => { if (n > 0) setSent((s) => s + 1); })
-            .catch(() => { /* offline: segue rastreando, tenta no próximo ponto */ });
+            .then((n) => {
+              if (n > 0) { setSent((s) => s + 1); setPushError(null); }
+              else setPushError('O servidor não aceitou a posição: o veículo não é desta empresa.');
+            })
+            .catch((e) => {
+              // Offline: segue rastreando e tenta no próximo ponto; mostra o motivo.
+              const m = String(e?.message ?? '');
+              setPushError(/network|fetch|unavailable|timeout/i.test(m) ? 'Sem internet: a posição será enviada quando voltar.' : `Posição não enviada: ${m.slice(0, 120)}`);
+            });
         },
       );
       subRef.current = sub;
@@ -95,5 +103,5 @@ export function useLocationTracking() {
   // Encerra a assinatura de GPS se a tela for desmontada.
   useEffect(() => () => { subRef.current?.remove(); subRef.current = null; }, []);
 
-  return { status, last, sent, start, stop };
+  return { status, last, sent, pushError, start, stop };
 }

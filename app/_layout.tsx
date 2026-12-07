@@ -57,6 +57,7 @@ function RootNavigator() {
         <Stack.Screen name="minhas-viagens" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="contas" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="rastrear" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="mapa" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="avaliacao" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="manutencao" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="documentos" options={{ animation: 'slide_from_right' }} />

@@ -8,6 +8,7 @@ import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { dbEnabled, dbListVehicles, dbSetVehicleDevice, type DbVehicle } from '@/services/db';
 import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { useAuth } from '@/context/AuthContext';
+import { saveError } from '@/components/EntrySheet';
 
 /** ISO -> "há X s / min". */
 function ago(iso: string): string {
@@ -27,12 +28,13 @@ export default function Rastrear() {
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
 
-  const { status, last, sent, start, stop } = useLocationTracking();
+  const { status, last, sent, pushError, start, stop } = useLocationTracking();
   const tracking = status === 'tracking';
 
   // Vínculo do rastreador de hardware (IMEI) por veículo.
   const [imei, setImei] = useState<Record<string, string>>({});
   const [savingImei, setSavingImei] = useState<string | null>(null);
+  const [imeiMsg, setImeiMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
 
   useEffect(() => {
     if (!dbEnabled) { setVehicles([]); setLoading(false); return; }
@@ -53,10 +55,15 @@ export default function Rastrear() {
     setSavingImei(id);
     try {
       const val = (imei[id] ?? '').trim();
+      if (val && !/^\d{15}$/.test(val)) {
+        setImeiMsg((m) => ({ ...m, [id]: { ok: false, text: 'O IMEI tem 15 números (está na etiqueta do rastreador).' } }));
+        return;
+      }
       await dbSetVehicleDevice(id, val || null);
       setVehicles((prev) => prev?.map((v) => (v.id === id ? { ...v, deviceId: val || null } : v)) ?? prev);
-    } catch {
-      /* offline: mantém o rascunho, usuário tenta de novo */
+      setImeiMsg((m) => ({ ...m, [id]: { ok: true, text: val ? 'Rastreador vinculado ✓' : 'Rastreador desvinculado' } }));
+    } catch (e) {
+      setImeiMsg((m) => ({ ...m, [id]: { ok: false, text: saveError(e) } }));
     } finally {
       setSavingImei(null);
     }
@@ -110,7 +117,7 @@ export default function Rastrear() {
             subtitle="Conecte o Firebase/Data Connect para enviar a posição." />
         ) : list.length === 0 ? (
           <EmptyState icon="car-outline" title="Nenhum veículo cadastrado"
-            subtitle="Cadastre um caminhão na aba Frota para poder rastreá-lo." />
+            subtitle="Cadastre um caminhão na aba Frota (ou no botão + Veículo do M2M) para poder rastreá-lo." />
         ) : (
           <>
             <SectionHeader title="Qual caminhão você está dirigindo?" />
@@ -195,6 +202,9 @@ export default function Rastrear() {
                 ) : (
                   <Text style={{ color: c.muted, fontSize: 12 }}>Aguardando o primeiro ponto de GPS…</Text>
                 )}
+                {pushError ? (
+                  <Text style={{ color: c.bad, fontSize: 12, marginTop: 10, fontFamily: font.bodyBold }}>{pushError}</Text>
+                ) : null}
                 <Text style={{ color: c.muted2, fontSize: 11, marginTop: 12 }}>
                   Mantenha o app aberto durante a viagem. O rastreamento para quando você sai desta tela.
                 </Text>
@@ -241,7 +251,9 @@ export default function Rastrear() {
                       )}
                     </Pressable>
                   </View>
-                  {v.deviceId ? (
+                  {imeiMsg[v.id] ? (
+                    <Text style={{ fontSize: 11, color: imeiMsg[v.id].ok ? c.good : c.bad, marginTop: 5, fontFamily: font.bodyBold }}>{imeiMsg[v.id].text}</Text>
+                  ) : v.deviceId ? (
                     <Text style={{ fontSize: 10.5, color: c.good, marginTop: 5 }}>✓ rastreador vinculado</Text>
                   ) : null}
                 </View>

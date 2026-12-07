@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,10 @@ import { EntrySheet } from '@/components/EntrySheet';
 import { useAuth } from '@/context/AuthContext';
 import { dbEnabled, dbListVehicles, type DbVehicle } from '@/services/db';
 import { vehicles as mockVehicles } from '@/data/mock';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+
+const NATIVE_MAPS = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+const FleetMap = lazy(() => import('@/components/FleetMap'));
 
 const MAINTENANCE = [
   { emoji: '🔧', title: 'Troca de óleo e filtros', meta: '02 set · 415.100 km', cost: 'R$ 1.240' },
@@ -105,10 +109,21 @@ export default function VehicleDetail() {
         </View>
 
         {tab === 'tele' && (
-          <Card style={{ marginHorizontal: spacing.lg, marginTop: 12 }}>
-            <InfoRow icon="speedometer-outline" label="Hodômetro" value={odom} />
-            <InfoRow icon="cellular-outline" label="Rastreador" value={dbVehicle.deviceId ? 'Vinculado' : 'Sem rastreador'} top />
-          </Card>
+          <>
+            <SectionHeader title="Localização atual" action="Abrir mapa"
+              onAction={() => router.push({ pathname: '/mapa', params: { id: dbVehicle.id, plate: dbVehicle.plate } } as any)} />
+            {NATIVE_MAPS ? (
+              <View style={{ marginHorizontal: spacing.lg }}>
+                <Suspense fallback={<View style={{ height: 170, borderRadius: 16, backgroundColor: c.surface2 }} />}>
+                  <FleetMap height={170} focusId={dbVehicle.id} />
+                </Suspense>
+              </View>
+            ) : null}
+            <Card style={{ marginHorizontal: spacing.lg, marginTop: 12 }}>
+              <InfoRow icon="speedometer-outline" label="Hodômetro" value={odom} />
+              <InfoRow icon="cellular-outline" label="Rastreador" value={dbVehicle.deviceId ? 'Vinculado' : 'Sem rastreador'} top />
+            </Card>
+          </>
         )}
 
         {tab === 'custos' && (
@@ -182,7 +197,16 @@ function MockVehicleDetail({ v, c, router, canDo, tab, setTab, sheet, setSheet }
 
         {tab === 'tele' && (
           <>
-            <SectionHeader title="Localização atual" action="Mapa" onAction={() => router.push('/(tabs)/m2m')} />
+            <SectionHeader title="Localização atual" action="Abrir mapa"
+              onAction={() => router.push({ pathname: '/mapa', params: { id: v.id, plate: v.plate } } as any)} />
+            {NATIVE_MAPS ? (
+              <View style={{ marginHorizontal: spacing.lg }}>
+                <Suspense fallback={<View style={{ height: 170, borderRadius: 16, backgroundColor: c.surface2 }} />}>
+                  <FleetMap height={170} focusId={v.id} demo />
+                </Suspense>
+                <Text style={{ fontSize: 11.5, color: c.muted, marginTop: 6 }}>📍 {v.location}</Text>
+              </View>
+            ) : (
             <Card style={{ marginHorizontal: spacing.lg, overflow: 'hidden' }}>
               <LinearGradient colors={['#0F2B57', '#1B47A0']} style={{ height: 120 }}>
                 <Svg width="100%" height="100%" viewBox="0 0 320 120">
@@ -196,6 +220,7 @@ function MockVehicleDetail({ v, c, router, canDo, tab, setTab, sheet, setSheet }
                 </View>
               </LinearGradient>
             </Card>
+            )}
             <Card style={{ marginHorizontal: spacing.lg, marginTop: 12 }}>
               <InfoRow icon="person-outline" label="Motorista" value={v.driver} />
               <InfoRow icon="water-outline" label="Combustível" value={`${v.fuel}%`} top />

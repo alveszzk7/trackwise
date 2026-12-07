@@ -14,8 +14,16 @@ import {
   rankDocuments, documentsSummary, docLabel, scopeOf, DOC_TYPES, type DocLike, type DocStatus,
 } from '@/services/documents';
 import { exportComplianceReport } from '@/services/complianceReport';
+import { maskDate, parseBrDate, saveError } from '@/components/EntrySheet';
+import { demoDocuments, demoFleetVehicles } from '@/data/demoFleet';
+import { drivers as mockDrivers } from '@/data/drivers';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+/** Hoje (AAAA-MM-DD) no fuso do aparelho. */
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const fmtDate = (iso: string) => { const [, m, d] = iso.split('-').map(Number); return m ? `${String(d).padStart(2, '0')} ${MONTHS[m - 1]}` : iso; };
 
@@ -28,7 +36,7 @@ const STATUS: Record<DocStatus, { label: string; tone: 'good' | 'warn' | 'bad' }
 export default function Documentos() {
   const { c } = useTheme();
   const router = useRouter();
-  const { user, canDo } = useAuth();
+  const { canDo, demoMode } = useAuth();
   const allowed = canDo('fleet.view');
   const canEdit = canDo('fleet.edit');
   const canDelete = canDo('fleet.delete');
@@ -39,14 +47,25 @@ export default function Documentos() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (demoMode) {
+      setVehicles(demoFleetVehicles());
+      setDrivers(mockDrivers.map((d) => ({ id: d.id, name: d.name, email: null, score: d.score, vehicle: undefined })));
+      setDocs(demoDocuments(todayISO()));
+      setLoadError(null); setLoading(false); setRefreshing(false);
+      return;
+    }
     if (!dbEnabled) { setLoading(false); setRefreshing(false); return; }
-    try {
-      const [v, dr, d] = await Promise.all([dbListVehicles(), dbListDrivers(), dbListDocuments()]);
-      setVehicles(v); setDrivers(dr); setDocs(d);
-    } catch { /* offline */ } finally { setLoading(false); setRefreshing(false); }
-  }, []);
+    // Cada lista separada: se a de motoristas falhar, os documentos ainda aparecem.
+    const [v, dr, d] = await Promise.allSettled([dbListVehicles(), dbListDrivers(), dbListDocuments()]);
+    if (v.status === 'fulfilled') setVehicles(v.value);
+    if (dr.status === 'fulfilled') setDrivers(dr.value);
+    if (d.status === 'fulfilled') setDocs(d.value);
+    setLoadError(d.status === 'rejected' ? saveError(d.reason).replace('Não foi possível salvar', 'Não foi possível carregar os documentos') : null);
+    setLoading(false); setRefreshing(false);
+  }, [demoMode]);
 
   useEffect(() => { if (allowed) load(); else setLoading(false); }, [allowed, load]);
 
@@ -65,7 +84,10 @@ export default function Documentos() {
   const remove = (d: DbDocument) => {
     Alert.alert('Remover documento', `Excluir ${docLabel(d.type, d.label)}?`, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', style: 'destructive', onPress: async () => { try { await dbDeleteDocument(d.id); await load(); } catch {} } },
+      { text: 'Excluir', style: 'destructive', onPress: async () => {
+        if (demoMode) { setDocs((ds) => ds.filter((x) => x.id !== d.id)); return; }
+        try { await dbDeleteDocument(d.id); await load(); } catch (e) { Alert.alert('Erro', saveError(e)); }
+      } },
     ]);
   };
 
@@ -99,6 +121,11 @@ export default function Documentos() {
           <ActivityIndicator style={{ marginTop: 40 }} color={c.primary} />
         ) : (
           <>
+            {loadError ? (
+              <Card style={{ marginHorizontal: spacing.lg, marginBottom: 12, padding: 14, backgroundColor: c.badSoft }}>
+                <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5 }}>{loadError}</Text>
+              </Card>
+            ) : null}
             <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: spacing.lg }}>
               <Card style={{ flex: 1, padding: 14 }}>
                 <Text style={{ fontFamily: font.display, fontSize: 24, color: s.overdue ? c.bad : c.text }}>{s.overdue}</Text>
@@ -155,39 +182,59 @@ export default function Documentos() {
         )}
       </ResponsiveScroll>
 
-      {showForm && <DocForm vehicles={vehicles} drivers={drivers} onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); load(); }} />}
+      {showForm && (
+        <DocForm vehicles={vehicles} drivers={drivers} demo={demoMode} onClose={() => setShowForm(false)}
+          onSaved={(local) => { setShowForm(false); if (local) setDocs((ds) => [...ds, local]); else load(); }} />
+      )}
     </View>
   );
 }
 
-function DocForm({ vehicles, drivers, onClose, onSaved }: { vehicles: DbVehicle[]; drivers: DbDriver[]; onClose: () => void; onSaved: () => void }) {
+function DocForm({ vehicles, drivers, demo, onClose, onSaved }: {
+  vehicles: DbVehicle[]; drivers: DbDriver[]; demo: boolean; onClose: () => void; onSaved: (local?: DbDocument) => void;
+}) {
   const { c } = useTheme();
+  const kb = useKeyboardHeight();
+  const [error, setError] = useState('');
   const [type, setType] = useState('crlv');
   const [dueDate, setDueDate] = useState('');
   const [number, setNumber] = useState('');
-  const [vehicleId, setVehicleId] = useState<string | undefined>(undefined);
+  const [vehicleId, setVehicleId] = useState<string | undefined>(vehicles.length === 1 ? vehicles[0].id : undefined);
   const [driverId, setDriverId] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const scope = scopeOf(type);
 
   const save = async () => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) { Alert.alert('Data inválida', 'Use o formato AAAA-MM-DD.'); return; }
+    setError('');
+    const iso = parseBrDate(dueDate);
+    if (!iso) { setError('Vencimento inválido. Use DD/MM/AAAA.'); return; }
+    if (scope === 'veiculo' && !vehicleId) { setError('Escolha o veículo.'); return; }
+    if (scope === 'motorista' && !driverId) { setError('Escolha o motorista.'); return; }
+    if (demo) {
+      const v = vehicles.find((x) => x.id === vehicleId);
+      const d = drivers.find((x) => x.id === driverId);
+      onSaved({
+        id: `local-${Date.now()}`, scope, type, label: null, number: number.trim() || null, dueDate: iso, issueDate: null, notes: null,
+        vehicle: scope === 'veiculo' && v ? { plate: v.plate } : undefined, driver: scope === 'motorista' && d ? { name: d.name } : undefined,
+      });
+      return;
+    }
     setSaving(true);
     try {
       await dbAddDocument({
-        scope, type, label: null, number: number.trim() || null, dueDate,
+        scope, type, label: null, number: number.trim() || null, dueDate: iso,
         vehicleId: scope === 'veiculo' ? (vehicleId ?? null) : null,
         driverId: scope === 'motorista' ? (driverId ?? null) : null,
       });
       onSaved();
-    } catch {
-      Alert.alert('Erro', 'Não foi possível salvar. Verifique a conexão.');
+    } catch (e) {
+      setError(saveError(e));
     } finally { setSaving(false); }
   };
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { paddingBottom: kb }]}>
         <View style={[styles.sheet, { backgroundColor: c.bg }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
             <Text style={{ flex: 1, fontFamily: font.display, fontSize: 18, color: c.text }}>Adicionar documento</Text>
@@ -224,9 +271,11 @@ function DocForm({ vehicles, drivers, onClose, onSaved }: { vehicles: DbVehicle[
               </>
             )}
 
-            <Field c={c} label="Vencimento" value={dueDate} onChangeText={setDueDate} placeholder="AAAA-MM-DD" />
+            <Field c={c} label="Vencimento" value={dueDate} onChangeText={(t: string) => setDueDate(maskDate(t))} placeholder="DD/MM/AAAA" keyboardType="number-pad" maxLength={10} />
             <Field c={c} label="Número (opcional)" value={number} onChangeText={setNumber} placeholder="ex.: nº do documento" />
 
+            {error ? <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 12.5, marginBottom: 8 }}>{error}</Text> : null}
+            {demo ? <Text style={{ color: c.muted, fontSize: 11.5, marginBottom: 8 }}>Demonstração: aparece na tela, mas não é gravado no banco.</Text> : null}
             <Pressable onPress={save} disabled={saving} style={({ pressed }) => [styles.saveBtn, { backgroundColor: c.primary }, saving && { opacity: 0.6 }, pressed && { opacity: 0.85 }]}>
               {saving ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontFamily: font.bodyBold, fontSize: 15 }}>Salvar</Text>}
             </Pressable>

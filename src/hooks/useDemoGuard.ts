@@ -3,9 +3,9 @@ import { Alert } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 
 /**
- * Lançar algo no modo demonstração gravaria no banco REAL, mas o registro
- * ficaria escondido atrás dos dados fictícios. Então, antes de abrir um
- * formulário, avisa e oferece desligar a demonstração.
+ * No modo demonstração o lançamento fica só neste aparelho (aparece nas telas
+ * fictícias, nunca vai ao banco). Antes de abrir o formulário, deixa a pessoa
+ * escolher entre testar na demonstração ou desligar e gravar de verdade.
  */
 export function useDemoGuard() {
   const { demoMode, setDemoMode } = useAuth();
@@ -13,11 +13,12 @@ export function useDemoGuard() {
     (action: () => void) => {
       if (!demoMode) { action(); return; }
       Alert.alert(
-        'Você está vendo dados de demonstração',
-        'O que você lançar vai para o banco de verdade. Desligue a demonstração para ver seus dados reais.',
+        'Modo demonstração',
+        'Na demonstração o lançamento aparece na tela para você testar, mas não é gravado no banco.',
         [
           { text: 'Cancelar', style: 'cancel' },
-          { text: 'Desligar e lançar', onPress: () => { setDemoMode(false).then(action); } },
+          { text: 'Gravar de verdade', onPress: () => { setDemoMode(false).then(action); } },
+          { text: 'Testar aqui', onPress: action },
         ],
       );
     },
