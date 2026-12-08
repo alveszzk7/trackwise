@@ -27,6 +27,7 @@ import {
   bearing, etaClock, formatDist, maneuverAngle, maneuverText, navState, type NavState, type Route,
 } from '@/services/navigation';
 import { fetchRoute } from '@/services/routing';
+import { startBackgroundTracking, stopBackgroundTracking } from '@/services/backgroundTracking';
 import { loadRecentAddresses, placeLabel, pushRecentAddress } from '@/services/activeTrip';
 import type { CameraMode } from '@/components/TripMap'; // só o tipo: não carrega o módulo nativo
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -38,7 +39,10 @@ const NATIVE_MAPS = Constants.executionEnvironment !== ExecutionEnvironment.Stor
 const TripMap = lazy(() => import('@/components/TripMap'));
 
 const LAST_VEHICLE = '@trackwise/lastVehicle';
-type Truck = { id: string; plate: string; model: string };
+type Truck = { id: string; plate: string; model: string; odometerKm?: number | null };
+
+/** Último km do painel informado por caminhão (no aparelho), para a próxima viagem. */
+const lastOdoKey = (vehicleId: string) => `@trackwise/lastOdo/${vehicleId}`;
 
 const localIso = (ms: number) => {
   const d = new Date(ms);
@@ -94,6 +98,8 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
   const [origin, setOrigin] = useState('');
   const [dest, setDest] = useState('');
   const [kmStart, setKmStart] = useState('');
+  // true enquanto o km foi preenchido sozinho (aí troca junto com o caminhão).
+  const [kmAuto, setKmAuto] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   const [here, setHere] = useState<City | null>(null);
   const [hereAt, setHereAt] = useState<LatLng | null>(null);
@@ -132,6 +138,20 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
     })();
     return () => { alive = false; };
   }, [demoMode]);
+
+  // Km do painel já preenchido: o maior entre o hodômetro do caminhão no banco e o
+  // último km que este aparelho informou ao encerrar uma viagem. O motorista só ajusta.
+  useEffect(() => {
+    if (!truck || (kmStart && !kmAuto)) return;
+    let alive = true;
+    (async () => {
+      const v = trucks?.find((x) => x.id === truck);
+      const local = Number(await AsyncStorage.getItem(lastOdoKey(truck)).catch(() => null)) || 0;
+      const best = Math.max(Math.round(Number(v?.odometerKm) || 0), local);
+      if (alive && best > 0) { setKmStart(String(best)); setKmAuto(true); }
+    })();
+    return () => { alive = false; };
+  }, [truck, trucks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = () => {
     const e: typeof errors = {};
@@ -229,8 +249,10 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
             </View>
           )}
 
-          <Text style={[styles.label, { color: c.muted }]}>Km do painel agora (opcional)</Text>
-          <TextInput value={kmStart} onChangeText={(t) => setKmStart(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Ex.: 184500"
+          <Text style={[styles.label, { color: c.muted }]}>
+            Km do painel agora{kmAuto ? ' (puxado da última viagem — confira e ajuste)' : ' (opcional)'}
+          </Text>
+          <TextInput value={kmStart} onChangeText={(t) => { setKmStart(t.replace(/\D/g, '')); setKmAuto(false); }} keyboardType="number-pad" placeholder="Ex.: 184500"
             placeholderTextColor={c.muted2} style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
         </Card>
 
@@ -284,6 +306,15 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
     start(trip.vehicleId ?? '', { navigation: true });
     return () => stop();
   }, [trip.vehicleId, start, stop]);
+
+  // Segundo plano: continua mandando a posição com o app minimizado ou fechado,
+  // até o motorista ENCERRAR a viagem (sai do ar só em onSaved).
+  const { user: me0 } = useAuth();
+  const [bgState, setBgState] = useState<'on' | 'denied' | 'unsupported' | null>(null);
+  useEffect(() => {
+    if (!trip.vehicleId || !me0?.companyId) return;
+    startBackgroundTracking(trip.vehicleId, me0.companyId).then(setBgState);
+  }, [trip.vehicleId, me0?.companyId]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -424,6 +455,22 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
             <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 12 }}>Localização negada: libere nas configurações do celular.</Text>
           </View>
         ) : null}
+        {bgState === 'denied' ? (
+          <Pressable onPress={() => Linking.openSettings().catch(() => {})} style={[styles.offRoute, { backgroundColor: c.amberSoft }]}
+            accessibilityRole="button" accessibilityLabel="Abrir configurações de localização">
+            <Ionicons name="location-outline" size={15} color="#9a6a00" />
+            <Text style={{ color: '#9a6a00', fontFamily: font.bodyBold, fontSize: 12, flexShrink: 1 }}>
+              Com o app fechado o rastreio para: toque e escolha Localização → "Permitir o tempo todo".
+            </Text>
+          </Pressable>
+        ) : bgState === 'unsupported' && trip.vehicleId ? (
+          <View style={[styles.offRoute, { backgroundColor: c.surface2 }]}>
+            <Ionicons name="information-circle-outline" size={15} color={c.muted} />
+            <Text style={{ color: c.muted, fontFamily: font.bodyBold, fontSize: 12, flexShrink: 1 }}>
+              Rastreio com o app fechado: instale o app novo (APK 08/12). Mantenha esta tela aberta.
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {/* Botões do mapa: seguir o caminhão / ver a rota inteira */}
@@ -470,7 +517,7 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
       </View>
 
       <FinishSheet open={closing} trip={trip} onCancel={() => setClosing(false)}
-        onSaved={async () => { stop(); await clearActiveTrip(); setClosing(false); onDone(); }} />
+        onSaved={async () => { stop(); await stopBackgroundTracking(); await clearActiveTrip(); setClosing(false); onDone(); }} />
     </View>
   );
 }
@@ -505,7 +552,12 @@ function FinishSheet({ open, trip, onCancel, onSaved }: { open: boolean; trip: A
     return Math.round(trip.gpsKm);
   }, [kmEnd, trip.kmStart, trip.gpsKm]);
 
-  useEffect(() => { if (open) { setError(''); setDist(''); } }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    setError(''); setDist('');
+    // Km final sugerido: km do início + o que o GPS mediu. O motorista confere e ajusta.
+    if (trip.kmStart) setKmEnd((k) => k || String(trip.kmStart! + Math.round(trip.gpsKm)));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = useCallback(async () => {
     setError('');
@@ -535,8 +587,10 @@ function FinishSheet({ open, trip, onCancel, onSaved }: { open: boolean; trip: A
         tollCost: digits(toll) ? digits(toll) / 100 : undefined,
         vehicleId: trip.vehicleId ?? undefined,
       });
-      // Km do painel também atualiza o hodômetro do caminhão (manutenção por km).
+      // Km do painel também atualiza o hodômetro do caminhão (manutenção por km)
+      // e fica guardado para já vir preenchido na próxima viagem.
       if (trip.vehicleId && end) {
+        await AsyncStorage.setItem(lastOdoKey(trip.vehicleId), String(end)).catch(() => {});
         const saveOdo = user?.role === 'operador' ? dbReportOdometer : dbUpdateVehicleOdometer;
         await saveOdo(trip.vehicleId, end).catch(() => 0);
       }

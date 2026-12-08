@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { dbEnabled, dbListTrips, type DbTrip } from '@/services/db';
 import { rankVehicleProfit, fleetProfitTotals, type ProfitTrip } from '@/services/vehicleProfit';
 import { brl } from '@/services/projections';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 export default function Rentabilidade() {
   const { c } = useTheme();
@@ -26,6 +27,7 @@ export default function Rentabilidade() {
   }, []);
 
   useEffect(() => { if (allowed) load(); else setLoading(false); }, [allowed, load]);
+  useLiveRefresh(load, allowed);
 
   const ranking = useMemo(() => {
     if (!trips) return [];

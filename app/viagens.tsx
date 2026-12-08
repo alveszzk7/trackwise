@@ -9,6 +9,7 @@ import { EntrySheet, EntryKind } from '@/components/EntrySheet';
 import { dbEnabled, dbListTrips, dbListFuelEntries, type DbTrip, type DbFuelEntry } from '@/services/db';
 import { tripMargin, tripsSummary, avgFuelCostPerKm } from '@/services/fleetMetrics';
 import { brl, brlK } from '@/services/projections';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const fmtDate = (iso: string) => {
@@ -40,6 +41,7 @@ export default function Viagens() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   // Custo de diesel por km apurado da frota — usado só para ESTIMAR viagens
   // que ainda não têm abastecimento vinculado.

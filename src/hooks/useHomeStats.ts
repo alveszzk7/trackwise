@@ -1,3 +1,4 @@
+import { useLiveInterval } from '@/hooks/useLiveRefresh';
 import { useEffect, useState } from 'react';
 import { dbEnabled, dbListFinanceEntries, dbListPayables, dbListTrips, dbListVehiclePositions, dbListVehicles } from '@/services/db';
 import { rankVehicleProfit, type ProfitTrip } from '@/services/vehicleProfit';
@@ -106,6 +107,9 @@ export function useHomeStats({ finance, fleet }: { finance: boolean; fleet: bool
   const [state, setState] = useState<HomeStats>(EMPTY);
   const { dbRev } = useEntries();
   const { demoMode } = useAuth();
+  // Tempo quase real: busca de novo a cada 15 s com o app aberto.
+  const [tick, setTick] = useState(0);
+  useLiveInterval(() => setTick((t) => t + 1), !demoMode);
 
   useEffect(() => {
     const today = isoDate(new Date());
@@ -156,7 +160,7 @@ export function useHomeStats({ finance, fleet }: { finance: boolean; fleet: bool
     })();
 
     return () => { alive = false; };
-  }, [finance, fleet, dbRev, demoMode]);
+  }, [finance, fleet, dbRev, demoMode, tick]);
 
   return state;
 }

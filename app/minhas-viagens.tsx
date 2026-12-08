@@ -14,6 +14,7 @@ import { geocodeCities } from '@/services/geoCache';
 import { dayLabel, isoDate } from '@/services/cash';
 import { byMonth, cityKey, inPeriod, summarize, type HistTrip, type Period } from '@/services/tripHistory';
 import type { CityPin } from '@/components/CitiesMap';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 const NATIVE_MAPS = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 const CitiesMap = lazy(() => import('@/components/CitiesMap'));
@@ -60,6 +61,7 @@ export default function MinhasViagens() {
   }, [user, demoMode]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load);
 
   const shown = useMemo(() => inPeriod(trips ?? [], period, today), [trips, period, today]);
   const sum = useMemo(() => summarize(shown), [shown]);

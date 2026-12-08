@@ -18,6 +18,7 @@ import { maskDate, parseBrDate, saveError } from '@/components/EntrySheet';
 import { demoDocuments, demoFleetVehicles } from '@/data/demoFleet';
 import { drivers as mockDrivers } from '@/data/drivers';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 /** Hoje (AAAA-MM-DD) no fuso do aparelho. */
 const todayISO = () => {
@@ -68,6 +69,7 @@ export default function Documentos() {
   }, [demoMode]);
 
   useEffect(() => { if (allowed) load(); else setLoading(false); }, [allowed, load]);
+  useLiveRefresh(load, allowed);
 
   const ranking = useMemo(() => {
     const list: DocLike[] = docs.map((d) => ({

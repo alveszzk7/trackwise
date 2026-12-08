@@ -12,6 +12,7 @@ import { Card, ScreenHeader } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { UserSheet } from '@/components/UserSheet';
 import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META } from '@/data/users';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 export default function Usuarios() {
   const { c } = useTheme();
@@ -21,6 +22,7 @@ export default function Usuarios() {
   const [refreshing, setRefreshing] = useState(false);
   // Sempre que a aba abre, busca a equipe de novo (quem foi cadastrado em outro aparelho aparece).
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  useLiveRefresh(reload);
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<TeamMember | null>(null);

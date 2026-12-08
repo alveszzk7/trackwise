@@ -13,6 +13,7 @@ import { useReady } from '@/hooks/useReady';
 import { useAuth } from '@/context/AuthContext';
 import { dbEnabled, dbListVehicles, type DbVehicle } from '@/services/db';
 import { vehicles as mockVehicles, type VehicleStatus } from '@/data/mock';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 const MGMT_KEY = '@trackwise/frotaMgmtLayout';
 
@@ -76,6 +77,7 @@ export default function Frota() {
   }, [demoMode]);
 
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   const vehicles = demoMode
     ? mockVehicles

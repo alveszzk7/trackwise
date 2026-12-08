@@ -11,6 +11,7 @@ import { rankDrivers, PILLAR_LABEL, type DriverEvaluation, type Grade, type Pill
 import { aiEnabled } from '@/services/aiConfig';
 import { demoData } from '@/data/demo';
 import { generateDriverInsight, type DriverInsight } from '@/services/ai';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 const GRADE: Record<Grade, { label: string; tone: 'good' | 'warn' | 'bad' }> = {
   excelente: { label: 'Excelente', tone: 'good' },
@@ -80,6 +81,7 @@ export default function Avaliacao() {
   }, [demoMode]);
 
   useEffect(() => { if (allowed) load(); else setLoading(false); }, [allowed, load]);
+  useLiveRefresh(load, allowed);
 
   const ranking = useMemo<DriverEvaluation[]>(() => {
     if (!trips) return [];

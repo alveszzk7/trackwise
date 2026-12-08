@@ -1,3 +1,4 @@
+import { useLiveInterval } from '@/hooks/useLiveRefresh';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
@@ -59,6 +60,9 @@ export default function FleetMap({ height = 200, focusId, demo = false, onPins }
   onPins?: (pins: Pin[]) => void;
 }) {
   const [pins, setPins] = useState<Pin[] | null>(null);
+  // Posições novas a cada 15 s (o celular do motorista/rastreador envia a cada 15 s).
+  const [tick, setTick] = useState(0);
+  useLiveInterval(() => setTick((t) => t + 1), !demo);
 
   useEffect(() => {
     if (demo || !dbEnabled) return;
@@ -79,9 +83,9 @@ export default function FleetMap({ height = 200, focusId, demo = false, onPins }
             seenAt: v.lastSeenAt,
           })));
       })
-      .catch(() => { if (alive) setPins(null); });
+      .catch(() => { /* falha momentânea: mantém os pinos que já estavam */ });
     return () => { alive = false; };
-  }, [demo]);
+  }, [demo, tick]);
 
   const shown = useMemo<Pin[]>(() => {
     const all = demo ? demoPins() : pins && pins.length > 0 ? pins : focusId ? [] : demoPins();

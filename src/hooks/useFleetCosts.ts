@@ -1,3 +1,4 @@
+import { useLiveInterval } from '@/hooks/useLiveRefresh';
 import { useEffect, useState } from 'react';
 import { dbEnabled, dbListTrips, dbListFuelEntries } from '@/services/db';
 import { avgFuelCostPerKm, fleetCostPerKm, kmPerLiter } from '@/services/fleetMetrics';
@@ -21,6 +22,8 @@ const EMPTY: FleetCosts = { loading: false, costPerKm: 0, kmPerL: 0, fuelPerKm: 
  */
 export function useFleetCosts(): FleetCosts {
   const [state, setState] = useState<FleetCosts>({ ...EMPTY, loading: true });
+  const [tick, setTick] = useState(0);
+  useLiveInterval(() => setTick((t) => t + 1));
 
   useEffect(() => {
     if (!dbEnabled) {
@@ -47,7 +50,7 @@ export function useFleetCosts(): FleetCosts {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [tick]);
 
   return state;
 }

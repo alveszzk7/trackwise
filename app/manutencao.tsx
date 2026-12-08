@@ -18,6 +18,7 @@ import { exportComplianceReport } from '@/services/complianceReport';
 import { maskDate, parseBrDate, saveError } from '@/components/EntrySheet';
 import { demoFleetVehicles, demoMaintenance } from '@/data/demoFleet';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 /** Hoje (AAAA-MM-DD) no fuso do aparelho. */
 const todayISO = () => {
@@ -70,6 +71,7 @@ export default function Manutencao() {
   }, [demoMode]);
 
   useEffect(() => { if (allowed) load(); else setLoading(false); }, [allowed, load]);
+  useLiveRefresh(load, allowed);
 
   const vehicleKm = useMemo(() => {
     const m: Record<string, number | null> = {};

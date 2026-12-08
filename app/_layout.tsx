@@ -22,6 +22,8 @@ import { usePush } from '@/hooks/usePush';
 import { useDueRemindersBootstrap } from '@/hooks/useDueReminders';
 import { useDocRemindersBootstrap } from '@/hooks/useDocReminders';
 import { installGlobalErrorLogging } from '@/services/audit';
+// Registra a tarefa de GPS em segundo plano logo na abertura (exigência do sistema).
+import '@/services/backgroundTracking';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 // Erros inesperados vão para o registro de atividades (o admin vê em Perfil → Atividades).

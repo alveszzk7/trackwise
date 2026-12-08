@@ -21,6 +21,7 @@ import {
   isoDate, monthLabel, monthOf, monthlySeries, payablesSummary, plateFromNote, summarizeMonth,
   type CashPayable, type CashTx,
 } from '@/services/cash';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 type Filter = 'todas' | 'entradas' | 'saidas';
 const PAGE = 30;
@@ -78,6 +79,7 @@ export default function Caixa() {
   }, [demoMode]);
 
   useEffect(() => { load(); }, [load, dbRev]);
+  useLiveRefresh(load);
 
   // Lançamentos feitos offline ainda na fila do aparelho entram na conta na hora.
   const allTx = useMemo<CashTx[]>(

@@ -11,6 +11,7 @@ import { dbEnabled, dbListPayables, dbMarkPayablePaid, type DbPayable } from '@/
 import { payableStatus, payablesSummary, daysUntilDue, type PayableStatus } from '@/services/fleetMetrics';
 import { useDueReminders, LEAD_KEY, LEAD_OPTIONS } from '@/hooks/useDueReminders';
 import { brl, brlK } from '@/services/projections';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 type Filtro = 'todas' | 'aberto' | 'vencidas' | 'pagas';
 const FILTROS: { k: Filtro; label: string }[] = [
@@ -63,6 +64,7 @@ export default function Contas() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   const items = list ?? [];
   const s = payablesSummary(items, today, leadDays);

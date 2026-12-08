@@ -15,6 +15,7 @@ import { EntrySheet } from '@/components/EntrySheet';
 import { dbEnabled, dbListVehicles, dbListTelemetryAlerts, type DbVehicle, type DbAlert } from '@/services/db';
 import { vehicles as mockVehicles, m2m } from '@/data/mock';
 import type { M2MAlert } from '@/data/mock';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 const NATIVE_MAPS = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 const FleetMap = lazy(() => import('@/components/FleetMap'));
@@ -82,6 +83,7 @@ export default function M2M() {
   }, [demoMode]);
 
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   const alerts = demoMode ? m2m.alerts : (dbAlerts ?? m2m.alerts);
   const vehicleList = demoMode ? mockVehicles : (dbVehicles ?? []);

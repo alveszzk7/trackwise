@@ -12,7 +12,8 @@
       "bundleIdentifier": "app.trackwise.fleet",
       "infoPlist": {
         "UIBackgroundModes": [
-          "audio"
+          "audio",
+          "location"
         ],
         "NSMicrophoneUsageDescription": "O Trackwise usa o microfone para voce falar com o assistente de voz durante a viagem."
       }
@@ -66,9 +67,11 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem.",
+          "locationAlwaysAndWhenInUsePermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem, inclusive com o app fechado, até você encerrar a viagem.",
           "locationWhenInUsePermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem.",
-          "isAndroidForegroundServiceEnabled": true
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "locationAlwaysPermission": "O Trackwise usa a localização do celular para mostrar o caminhão no mapa da frota durante a viagem, inclusive com o app fechado, até você encerrar a viagem."
         }
       ],
       [

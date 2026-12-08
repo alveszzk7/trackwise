@@ -7,6 +7,7 @@ import { Card, ScreenHeader, EmptyState } from '@/components/ui';
 import { ResponsiveScroll } from '@/components/ResponsiveScroll';
 import { useAuth } from '@/context/AuthContext';
 import { dbListAuditLogs, type DbAuditLog } from '@/services/db';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 /** Como cada ação aparece na lista. */
 const ACTIONS: Record<string, { label: string; icon: string; group: Group }> = {
@@ -80,6 +81,7 @@ export default function Atividades() {
   }, [limit]);
 
   useEffect(() => { if (allowed) load(); }, [allowed, load]);
+  useLiveRefresh(load, allowed);
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();

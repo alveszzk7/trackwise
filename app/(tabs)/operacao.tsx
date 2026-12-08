@@ -13,6 +13,7 @@ import { dbEnabled, dbListDrivers, dbListTrips, dbListVehicles, dbListMaintenanc
 import { operational, maintenance as mockMaintenance } from '@/data/mock';
 import { drivers as mockDrivers, ratingOf, ratingLabel } from '@/data/drivers';
 import { exportOperationReport } from '@/services/report';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 function todayLabel() {
   return new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
@@ -67,6 +68,7 @@ export default function Operacao() {
   }, [demoMode]);
 
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   const useMock = demoMode || drivers === null;
   const ranked = useMock ? mockDrivers.sort((a, b) => b.score - a.score) : drivers!;
