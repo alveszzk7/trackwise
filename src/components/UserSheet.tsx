@@ -193,7 +193,7 @@ export function UserSheet({
 
           <Text style={[styles.groupLabel, { color: c.muted }]}>Categoria de acesso</Text>
           <View style={styles.roleGrid}>
-            {ROLE_ORDER.map((r) => {
+            {ROLE_ORDER.filter((r) => user?.role === 'admin' || r !== 'admin').map((r) => {
               const on = r === role;
               return (
                 <Pressable

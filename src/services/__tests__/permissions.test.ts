@@ -42,7 +42,7 @@ describe('canDo — matriz de permissões aprovada', () => {
     ['tracking.share', true, true, false, true],
     ['ai.assistant', true, true, true, true],
     ['audit.view', true, false, false, false],
-    ['team.manage', true, false, false, false],
+    ['team.manage', true, true, false, false],
   ];
   const ROLES: Role[] = ['admin', 'gestor', 'financeiro', 'operador'];
 
@@ -50,8 +50,8 @@ describe('canDo — matriz de permissões aprovada', () => {
     ROLES.forEach((role, i) => expect([role, canDo(role, cap)]).toEqual([role, esperado[i]]));
   });
 
-  it('só o administrador gerencia a equipe', () => {
-    expect(ROLES.filter((r) => canDo(r, 'team.manage'))).toEqual(['admin']);
+  it('só administrador e gestor gerenciam a equipe', () => {
+    expect(ROLES.filter((r) => canDo(r, 'team.manage'))).toEqual(['admin', 'gestor']);
   });
 
   it('sem usuário não pode nada', () => {

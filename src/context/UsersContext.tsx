@@ -39,7 +39,8 @@ const toTeam = (m: DbMember): TeamMember => {
 
 const friendly = (e: unknown) => {
   const msg = String((e as any)?.message ?? '');
-  if (/administrador/i.test(msg)) return 'Só o administrador pode alterar a equipe.';
+  if (/altera um administrador/i.test(msg)) return 'Só o administrador altera um administrador.';
+  if (/gerencia/i.test(msg)) return 'Só administrador e gestor podem alterar a equipe.';
   if (/vars\.email|próprio/i.test(msg)) return 'Você não pode alterar o seu próprio cadastro. Peça a outro administrador.';
   if (/PERMISSION_DENIED|unauthorized/i.test(msg)) return 'Sem permissão para alterar a equipe (só administrador com e-mail confirmado).';
   if (/network|fetch|unavailable|timeout/i.test(msg)) return 'Sem conexão. Verifique a internet e tente de novo.';
@@ -49,7 +50,9 @@ const friendly = (e: unknown) => {
 
 export function UsersProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  // Admin e Gestor gerenciam a equipe (o gestor não cria nem altera administrador).
+  const isAdmin = user?.role === 'admin' || user?.role === 'gestor';
+  const asGestor = user?.role === 'gestor';
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,14 +75,22 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
     if (m.email.trim().toLowerCase() === user?.email) {
       return 'Você não pode alterar o seu próprio cadastro. Peça a outro administrador.';
     }
+    if (asGestor && m.role === 'admin') return 'O gestor não cria nem altera administrador.';
+    if (asGestor && members.some((x) => x.email === m.email.trim().toLowerCase() && x.role === 'admin')) {
+      return 'Só o administrador altera um administrador.';
+    }
     try {
-      await dbUpsertMember(m);
+      await dbUpsertMember(m, asGestor);
+      // Aparece na lista NA HORA (e depois confirma com o servidor).
+      const email = m.email.trim().toLowerCase();
+      const row = toTeam({ email, name: m.name, role: m.role, active: m.active, createdAt: new Date().toISOString() } as DbMember);
+      setMembers((prev) => (prev.some((x) => x.email === email) ? prev.map((x) => (x.email === email ? row : x)) : [...prev, row]));
       await reload();
       return null;
     } catch (e) {
       return friendly(e);
     }
-  }, [reload, user?.email]);
+  }, [reload, user?.email, asGestor, members]);
 
   const find = useCallback((id: string) => members.find((x) => x.id === id), [members]);
 

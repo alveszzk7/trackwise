@@ -256,7 +256,7 @@ export default function Login() {
                           <View style={{ flex: 1 }}>
                             <Text style={styles.noticeTxt}>
                               {linkSent
-                                ? `Link enviado para ${newEmail.trim()}. Abra o e-mail (veja o spam), defina a senha e volte para entrar.`
+                                ? `Link enviado para ${newEmail.trim()}. Abra SÓ o e-mail mais recente (veja o spam): links antigos deixam de valer. Defina a senha e volte para entrar.`
                                 : 'Esse e-mail já tem conta (talvez pelo Google). Entre com o Google, ou receba um link para definir uma senha.'}
                             </Text>
                             {!linkSent ? (
@@ -297,6 +297,9 @@ export default function Login() {
                       </Text>
                       <Text style={{ color: C.muted, fontSize: 12.5, marginTop: 6, textAlign: 'center', lineHeight: 18 }}>
                         Se {resetEmail.trim()} estiver cadastrado, você receberá as instruções para redefinir a senha.
+                      </Text>
+                      <Text style={{ color: C.muted, fontSize: 12, marginTop: 8, textAlign: 'center', lineHeight: 17 }}>
+                        Abra só o e-mail MAIS RECENTE: cada novo pedido invalida os links anteriores. O link vale por 1 hora e funciona uma vez. Olhe também o spam.
                       </Text>
                     </View>
                   ) : (

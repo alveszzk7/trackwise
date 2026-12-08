@@ -30,6 +30,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*IssueLicense*](#issuelicense)
   - [*ClaimFoundingCompany*](#claimfoundingcompany)
   - [*UpsertMember*](#upsertmember)
+  - [*UpsertMemberAsGestor*](#upsertmemberasgestor)
   - [*AddFinanceEntry*](#addfinanceentry)
   - [*AddPayable*](#addpayable)
   - [*MarkPayablePaid*](#markpayablepaid)
@@ -836,6 +837,7 @@ export interface ListFinanceEntriesData {
     amount: number;
     date: DateString;
     note?: string | null;
+    createdAt: TimestampString;
   } & FinanceEntry_Key)[];
 }
 ```
@@ -2664,6 +2666,132 @@ const ref = upsertMemberRef({ companyId: ..., email: ..., name: ..., role: ..., 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
 const ref = upsertMemberRef(dataConnect, upsertMemberVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.member_upsert);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.member_upsert);
+  console.log(data.auditLog_insert);
+});
+```
+
+## UpsertMemberAsGestor
+You can execute the `UpsertMemberAsGestor` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+upsertMemberAsGestor(vars: UpsertMemberAsGestorVariables): MutationPromise<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
+
+interface UpsertMemberAsGestorRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpsertMemberAsGestorVariables): MutationRef<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
+}
+export const upsertMemberAsGestorRef: UpsertMemberAsGestorRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+upsertMemberAsGestor(dc: DataConnect, vars: UpsertMemberAsGestorVariables): MutationPromise<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
+
+interface UpsertMemberAsGestorRef {
+  ...
+  (dc: DataConnect, vars: UpsertMemberAsGestorVariables): MutationRef<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
+}
+export const upsertMemberAsGestorRef: UpsertMemberAsGestorRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the upsertMemberAsGestorRef:
+```typescript
+const name = upsertMemberAsGestorRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `UpsertMemberAsGestor` mutation requires an argument of type `UpsertMemberAsGestorVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface UpsertMemberAsGestorVariables {
+  companyId: UUIDString;
+  email: string;
+  name?: string | null;
+  role: string;
+  active: boolean;
+}
+```
+### Return Type
+Recall that executing the `UpsertMemberAsGestor` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `UpsertMemberAsGestorData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface UpsertMemberAsGestorData {
+  member_upsert: Member_Key;
+  auditLog_insert: AuditLog_Key;
+}
+```
+### Using `UpsertMemberAsGestor`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, upsertMemberAsGestor, UpsertMemberAsGestorVariables } from '@firebasegen/default-connector';
+
+// The `UpsertMemberAsGestor` mutation requires an argument of type `UpsertMemberAsGestorVariables`:
+const upsertMemberAsGestorVars: UpsertMemberAsGestorVariables = {
+  companyId: ..., 
+  email: ..., 
+  name: ..., // optional
+  role: ..., 
+  active: ..., 
+};
+
+// Call the `upsertMemberAsGestor()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await upsertMemberAsGestor(upsertMemberAsGestorVars);
+// Variables can be defined inline as well.
+const { data } = await upsertMemberAsGestor({ companyId: ..., email: ..., name: ..., role: ..., active: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await upsertMemberAsGestor(dataConnect, upsertMemberAsGestorVars);
+
+console.log(data.member_upsert);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+upsertMemberAsGestor(upsertMemberAsGestorVars).then((response) => {
+  const data = response.data;
+  console.log(data.member_upsert);
+  console.log(data.auditLog_insert);
+});
+```
+
+### Using `UpsertMemberAsGestor`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, upsertMemberAsGestorRef, UpsertMemberAsGestorVariables } from '@firebasegen/default-connector';
+
+// The `UpsertMemberAsGestor` mutation requires an argument of type `UpsertMemberAsGestorVariables`:
+const upsertMemberAsGestorVars: UpsertMemberAsGestorVariables = {
+  companyId: ..., 
+  email: ..., 
+  name: ..., // optional
+  role: ..., 
+  active: ..., 
+};
+
+// Call the `upsertMemberAsGestorRef()` function to get a reference to the mutation.
+const ref = upsertMemberAsGestorRef(upsertMemberAsGestorVars);
+// Variables can be defined inline as well.
+const ref = upsertMemberAsGestorRef({ companyId: ..., email: ..., name: ..., role: ..., active: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = upsertMemberAsGestorRef(dataConnect, upsertMemberAsGestorVars);
 
 // Call `executeMutation()` on the reference to execute the mutation.
 // You can use the `await` keyword to wait for the promise to resolve.

@@ -47,13 +47,13 @@ export default function Usuarios() {
     [members, linked],
   );
 
-  // Acesso restrito ao Administrador (defesa em profundidade) — após os hooks.
-  if (user?.role !== 'admin') {
+  // Acesso restrito a Administrador e Gestor (defesa em profundidade) — após os hooks.
+  if (user?.role !== 'admin' && user?.role !== 'gestor') {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Ionicons name="lock-closed" size={28} color={c.muted2} />
         <Text style={{ color: c.muted, fontFamily: font.bodyBold, marginTop: 10, textAlign: 'center' }}>
-          Acesso restrito ao Administrador.
+          Acesso restrito a Administrador e Gestor.
         </Text>
       </View>
     );

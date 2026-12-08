@@ -14,7 +14,7 @@ If a user is not using a supported framework, they can use the generated SDK dir
 Here's an example of how to use it with the first 5 operations:
 
 ```js
-import { createCompany, issueLicense, claimFoundingCompany, upsertMember, addFinanceEntry, addPayable, markPayablePaid, addVehicle, addDriver, linkDriverEmail } from '@firebasegen/default-connector';
+import { createCompany, issueLicense, claimFoundingCompany, upsertMember, upsertMemberAsGestor, addFinanceEntry, addPayable, markPayablePaid, addVehicle, addDriver } from '@firebasegen/default-connector';
 
 
 // Operation CreateCompany:  For variables, look at type CreateCompanyVars in ../index.d.ts
@@ -28,6 +28,9 @@ const { data } = await ClaimFoundingCompany(dataConnect);
 
 // Operation UpsertMember:  For variables, look at type UpsertMemberVars in ../index.d.ts
 const { data } = await UpsertMember(dataConnect, upsertMemberVars);
+
+// Operation UpsertMemberAsGestor:  For variables, look at type UpsertMemberAsGestorVars in ../index.d.ts
+const { data } = await UpsertMemberAsGestor(dataConnect, upsertMemberAsGestorVars);
 
 // Operation AddFinanceEntry:  For variables, look at type AddFinanceEntryVars in ../index.d.ts
 const { data } = await AddFinanceEntry(dataConnect, addFinanceEntryVars);
@@ -43,9 +46,6 @@ const { data } = await AddVehicle(dataConnect, addVehicleVars);
 
 // Operation AddDriver:  For variables, look at type AddDriverVars in ../index.d.ts
 const { data } = await AddDriver(dataConnect, addDriverVars);
-
-// Operation LinkDriverEmail:  For variables, look at type LinkDriverEmailVars in ../index.d.ts
-const { data } = await LinkDriverEmail(dataConnect, linkDriverEmailVars);
 
 
 ```

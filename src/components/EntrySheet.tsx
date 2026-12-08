@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, TextInput, TextInputProps, Pressable, StyleSheet, ScrollView, Platform, Image, Alert, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,6 +41,7 @@ const QUICK_CATEGORIES: Record<'receita' | 'despesa', string[]> = {
   despesa: ['Diesel', 'Pedágio', 'Manutenção', 'Pneus', 'Salários', 'Seguro', 'Impostos', 'Alimentação', 'Outras despesas'],
 };
 
+const LAST_PLATE_KEY = '@trackwise/last-plate';
 const QUICK_AMOUNTS = [5000, 10000, 20000, 50000, 100000, 200000];
 
 /** "24/09/2026" -> "2026-09-24". Devolve null se a data for inválida. */
@@ -94,6 +96,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
   const [recentCities, setRecentCities] = useState<string[]>([]);
   const [driverList, setDriverList] = useState<{ id: string; name: string }[]>([]);
+  const [plates, setPlates] = useState<string[]>([]);
   // Quem pode escolher o motorista da viagem (o motorista só lança no próprio nome).
   const picksDriver = user?.role === 'admin' || user?.role === 'gestor';
 
@@ -113,6 +116,18 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
       dbMyDriver().then((d) => {
         if (d?.vehicle?.plate) setFields((f) => ({ ...f, vehicle: d.vehicle!.plate }));
       }).catch(() => {});
+    }
+    // Veículo já escolhido: o do motorista (acima), senão o último usado, senão o 1º da frota.
+    if (kind && kind !== 'veiculo') {
+      Promise.all([dbListVehicles().catch(() => []), AsyncStorage.getItem(LAST_PLATE_KEY).catch(() => null)])
+        .then(([vs, last]) => {
+          const ps = vs.map((v) => v.plate.trim().toUpperCase());
+          setPlates(ps);
+          const pick = last && ps.includes(last) ? last : ps[0];
+          if (pick) setFields((f) => (f.vehicle ? f : { ...f, vehicle: pick }));
+        });
+    } else {
+      setPlates([]);
     }
   }, [kind, picksDriver]);
 
@@ -145,6 +160,8 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
   const submit = async () => {
     const e: Record<string, string> = {};
+    const usedPlate = (fields.vehicle || '').trim().toUpperCase();
+    if (usedPlate) AsyncStorage.setItem(LAST_PLATE_KEY, usedPlate).catch(() => {});
 
     if (effectiveType) {
       if (num(fields.amount) <= 0) e.amount = 'Informe um valor maior que zero.';
@@ -330,7 +347,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
                 <Input value={fields.date ?? todayBR()} onChangeText={(v) => set('date', maskDate(v))} placeholder="DD/MM/AAAA" keyboardType="number-pad" maxLength={10} error={!!errors.date} />
               </Field>
               <Field label="Veículo (opcional)">
-                <Input value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" autoCapitalize="characters" />
+                <Input value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" autoCapitalize="characters" /><PlateChips plates={plates} value={fields.vehicle} onPick={(p) => set('vehicle', p)} />
               </Field>
               <View style={{ paddingHorizontal: 22, paddingBottom: 14 }}>
                 <Text style={{ fontSize: 11.5, fontFamily: font.bodyBold, color: c.muted, marginBottom: 7 }}>
@@ -387,7 +404,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
                 <Input value={fields.category} onChangeText={(v) => set('category', v)} placeholder="Financiamento" />
               </Field>
               <Field label="Veículo (opcional)">
-                <Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" />
+                <Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /><PlateChips plates={plates} value={fields.vehicle} onPick={(p) => set('vehicle', p)} />
               </Field>
             </>
           )}
@@ -400,7 +417,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
               <Field label="Pedágio (R$)">
                 <MoneyInput value={fields.toll} onChange={(v) => set('toll', v)} />
               </Field>
-              <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
+              <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /><PlateChips plates={plates} value={fields.vehicle} onPick={(p) => set('vehicle', p)} /></Field>
               {picksDriver && driverList.length > 0 ? (
                 <Field label="Motorista">
                   <View style={styles.quickCats}>
@@ -439,7 +456,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
               <Field label="Hodômetro no abastecimento (km)">
                 <Input keyboardType="numeric" value={fields.odo} onChangeText={(v) => set('odo', v)} placeholder="418728" />
               </Field>
-              <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /></Field>
+              <Field label="Veículo"><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" /><PlateChips plates={plates} value={fields.vehicle} onPick={(p) => set('vehicle', p)} /></Field>
               <Field label="Posto (opcional)"><Input value={fields.station} onChangeText={(v) => set('station', v)} placeholder="Posto Graal" /></Field>
               {dec(fields.liters) > 0 && num(fields.fuelTotal) > 0 ? (
                 <View style={{ paddingHorizontal: 22, marginTop: -6, paddingBottom: 12 }}>
@@ -453,7 +470,7 @@ export function EntrySheet({ kind, onClose }: { kind: EntryKind | null; onClose:
 
           {kind === 'hodometro' && (
             <>
-              <Field label="Veículo" error={errors.vehicle}><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" error={!!errors.vehicle} /></Field>
+              <Field label="Veículo" error={errors.vehicle}><Input autoCapitalize="characters" value={fields.vehicle} onChangeText={(v) => set('vehicle', v)} placeholder="RTK-2F19" error={!!errors.vehicle} /><PlateChips plates={plates} value={fields.vehicle} onPick={(p) => set('vehicle', p)} /></Field>
               <Field label="Km atual" error={errors.odo}><Input keyboardType="numeric" value={fields.odo} onChangeText={(v) => set('odo', v)} placeholder="418728" error={!!errors.odo} /></Field>
             </>
           )}
@@ -513,25 +530,73 @@ function Input({ error, ...props }: TextInputProps & { error?: boolean }) {
   );
 }
 
+/** Agrupa milhares no padrão BR: 2000 -> "2.000". */
+const groupBR = (int: string) => int.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+/** Centavos (string) -> texto exibido: "200000" -> "R$ 2.000", "200050" -> "R$ 2.000,50". */
+export function centsToMoneyText(cents?: string): string {
+  const n = parseInt((cents || '').replace(/\D/g, ''), 10);
+  if (!n) return '';
+  const int = String(Math.floor(n / 100));
+  const dec = n % 100;
+  return `R$ ${groupBR(int)}${dec ? ',' + String(dec).padStart(2, '0') : ''}`;
+}
+
+/**
+ * Texto digitado -> { texto exibido, centavos }. Digita-se em REAIS (2000 = R$ 2.000);
+ * centavos só depois da vírgula. Pontos são sempre separador de milhar.
+ */
+export function parseMoneyText(v: string): { text: string; cents: string } {
+  const raw = v.replace(/^\s*R\$\s?/, '');
+  const comma = raw.indexOf(',');
+  const intDigits = (comma >= 0 ? raw.slice(0, comma) : raw).replace(/\D/g, '').slice(0, 9);
+  const decDigits = comma >= 0 ? raw.slice(comma + 1).replace(/\D/g, '').slice(0, 2) : null;
+  if (!intDigits && !decDigits) return { text: comma >= 0 ? 'R$ 0,' : '', cents: '' };
+  const int = intDigits || '0';
+  const cents = parseInt(int, 10) * 100 + (decDigits ? parseInt(decDigits.padEnd(2, '0'), 10) : 0);
+  return { text: `R$ ${groupBR(int)}${decDigits !== null ? ',' + decDigits : ''}`, cents: cents ? String(cents) : '' };
+}
+
 function MoneyInput({ value, onChange, error }: { value?: string; onChange: (v: string) => void; error?: boolean }) {
-  const formatted = React.useMemo(() => {
-    if (!value) return '';
-    const digits = value.replace(/\D/g, '');
-    if (!digits) return '';
-    const n = (parseInt(digits, 10) / 100).toFixed(2).replace('.', ',');
-    return 'R$ ' + n.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  }, [value]);
-  const len = formatted.length;
+  const [text, setText] = React.useState(() => centsToMoneyText(value));
+  // Valor trocado de fora (botões R$ 50 / 1k / 2k ou formulário limpo): reflete no campo.
+  React.useEffect(() => {
+    if (parseMoneyText(text).cents !== (value || '')) setText(centsToMoneyText(value));
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Input
-      keyboardType="number-pad"
-      value={formatted}
-      onChangeText={(v: string) => onChange(v.replace(/\D/g, ''))}
-      placeholder="R$ 0,00"
+      keyboardType="decimal-pad"
+      value={text}
+      onChangeText={(v: string) => {
+        const r = parseMoneyText(v);
+        setText(r.text);
+        onChange(r.cents);
+      }}
+      placeholder="R$ 0"
       error={error}
-      selection={{ start: len, end: len }}
-      caretHidden={Platform.OS === 'android'}
     />
+  );
+}
+
+/** Placas da frota para tocar e escolher (evita digitar e errar a placa). */
+function PlateChips({ plates, value, onPick }: { plates: string[]; value?: string; onPick: (p: string) => void }) {
+  const { c } = useTheme();
+  if (!plates.length) return null;
+  const cur = (value || '').trim().toUpperCase();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginTop: 8 }}
+      contentContainerStyle={{ gap: 6 }}>
+      {plates.map((p) => {
+        const on = p.toUpperCase() === cur;
+        return (
+          <Pressable key={p} onPress={() => onPick(on ? '' : p)} accessibilityRole="button" accessibilityState={{ selected: on }}
+            style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5,
+              borderColor: on ? c.primary : c.line, backgroundColor: on ? c.primarySoft : c.surface2 }}>
+            <Text style={{ fontFamily: font.bodyBold, fontSize: 12, color: on ? c.primary : c.text }}>{p}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 

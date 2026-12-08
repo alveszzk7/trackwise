@@ -1,4 +1,5 @@
 import {
+  brDate,
   addDaysIso, fromDbPayable, fromLocalEntry, addMonths, balanceUntil, categoryBreakdown, changePct, daysBetween, groupByDay, monthLabel,
   monthlySeries, payablesSummary, plateFromNote, summarizeMonth, type CashTx, type CashPayable,
 } from '../cash';
@@ -69,7 +70,7 @@ describe('categoryBreakdown', () => {
 describe('groupByDay', () => {
   it('agrupa por dia, mais recente primeiro, com Hoje/Ontem e saldo do dia', () => {
     const g = groupByDay(TXS.filter((t) => t.date.startsWith('2026-10')), '2026-10-06');
-    expect(g.map((d) => d.label)).toEqual(['Hoje', 'Ontem']);
+    expect(g.map((d) => d.label)).toEqual([`Hoje · ${brDate(g[0].date)}`, `Ontem · ${brDate(g[1].date)}`]);
     expect(g[0].net).toBe(-3500);
     expect(g[1].net).toBe(10000);
   });

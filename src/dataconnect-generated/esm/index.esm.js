@@ -53,6 +53,18 @@ export function upsertMember(dcOrVars, vars) {
   return executeMutation(upsertMemberRef(dcInstance, inputVars));
 }
 
+export const upsertMemberAsGestorRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpsertMemberAsGestor', inputVars);
+}
+upsertMemberAsGestorRef.operationName = 'UpsertMemberAsGestor';
+
+export function upsertMemberAsGestor(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(upsertMemberAsGestorRef(dcInstance, inputVars));
+}
+
 export const addFinanceEntryRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();

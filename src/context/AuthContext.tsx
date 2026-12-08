@@ -65,7 +65,7 @@ export const ROLE_CONFIG: Record<Role, RoleConfig> = {
   gestor: {
     name: 'Gestor de Frota',
     short: 'Gestor de Frota',
-    tabs: ['home', 'operacao', 'frota', 'm2m', 'ia', 'perfil'],
+    tabs: ['home', 'operacao', 'frota', 'm2m', 'ia', 'usuarios', 'perfil'],
     sections: ROLE_SECTIONS.gestor,
     home: 'home',
   },
@@ -100,7 +100,7 @@ export type AuthResult = 'ok' | 'invalid' | 'no-access' | 'verify-email' | 'erro
 
 /** Texto mostrado ao usuário para cada recusa de login. */
 export const AUTH_MESSAGES: Record<Exclude<AuthResult, 'ok'>, string> = {
-  invalid: 'E-mail ou senha inválidos.',
+  invalid: 'E-mail ou senha inválidos. Primeiro acesso? Toque em "Criar conta". Se você entrava pelo Google, use "Entrar com Google".',
   'no-access': 'Seu e-mail ainda não tem acesso. Peça ao administrador da empresa para te convidar na tela Equipe.',
   'verify-email': 'Confirme seu e-mail antes de entrar. Enviamos um link para a sua caixa de entrada.',
   error: 'Não foi possível entrar agora. Verifique a internet e tente de novo.',

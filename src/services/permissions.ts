@@ -50,7 +50,7 @@ const CAPABILITIES: Record<Role, Capability[]> = {
   gestor: [
     'fleet.view', 'fleet.edit', 'fleet.delete', 'trip.create',
     'analytics.profit', 'analytics.drivers', 'reports.fleet',
-    'tracking.map', 'tracking.share', 'ai.assistant',
+    'tracking.map', 'tracking.share', 'ai.assistant', 'team.manage',
   ],
   financeiro: [
     'fleet.view', 'finance.view', 'finance.edit', 'finance.delete',

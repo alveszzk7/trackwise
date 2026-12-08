@@ -16,7 +16,22 @@ export type CashTx = {
   date: string; // AAAA-MM-DD
   note?: string | null;
   pending?: boolean; // na fila do aparelho, ainda não subiu
+  at?: string | null; // quando foi lançado (ISO com hora)
 };
+
+/** "2026-12-07" -> "07/12/2026". */
+export function brDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+/** Hora local em que o lançamento foi feito ("20:51"), ou null. */
+export function txTime(t: { at?: string | null }): string | null {
+  if (!t.at) return null;
+  const d = new Date(t.at);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
 
 export type CashPayable = {
   id: string;
@@ -89,7 +104,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 // Caixa e Home usam os mesmos, então os números das duas telas sempre batem.
 
 /** Lançamento vindo do banco (ListFinanceEntries). */
-export function fromDbEntry(e: { id: string; kind: string; category: string; amount: number; date: string; note?: string | null }): CashTx {
+export function fromDbEntry(e: { id: string; kind: string; category: string; amount: number; date: string; note?: string | null; createdAt?: string | null }): CashTx {
   return {
     id: e.id,
     kind: e.kind === 'receita' ? 'receita' : 'despesa',
@@ -97,6 +112,7 @@ export function fromDbEntry(e: { id: string; kind: string; category: string; amo
     amount: e.amount,
     date: String(e.date).slice(0, 10),
     note: e.note ?? null,
+    at: e.createdAt ?? null,
   };
 }
 
@@ -110,6 +126,7 @@ export function fromLocalEntry(e: { id: string; type: CashKind; category: string
     date: e.isoDate ?? isoDate(new Date(e.createdAt)),
     note: e.vehicle ? `${e.category} · ${e.vehicle}` : null,
     pending: e.pendingSync,
+    at: new Date(e.createdAt).toISOString(),
   };
 }
 
@@ -194,7 +211,7 @@ export function groupByDay(txs: CashTx[], today: string): DayGroup[] {
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
     .map(([date, items]) => {
       const diff = daysBetween(date, today);
-      const label = diff === 0 ? 'Hoje' : diff === 1 ? 'Ontem' : dayLabel(date);
+      const label = diff === 0 ? `Hoje · ${brDate(date)}` : diff === 1 ? `Ontem · ${brDate(date)}` : brDate(date);
       const net = sum(items.map((t) => (t.kind === 'receita' ? t.amount : -t.amount)));
       return { date, label, net, items };
     });

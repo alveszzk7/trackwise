@@ -395,6 +395,7 @@ export interface ListFinanceEntriesData {
     amount: number;
     date: DateString;
     note?: string | null;
+    createdAt: TimestampString;
   } & FinanceEntry_Key)[];
 }
 
@@ -741,6 +742,19 @@ export interface UpdateVehiclePositionVariables {
   at: TimestampString;
 }
 
+export interface UpsertMemberAsGestorData {
+  member_upsert: Member_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface UpsertMemberAsGestorVariables {
+  companyId: UUIDString;
+  email: string;
+  name?: string | null;
+  role: string;
+  active: boolean;
+}
+
 export interface UpsertMemberData {
   member_upsert: Member_Key;
   auditLog_insert: AuditLog_Key;
@@ -806,6 +820,18 @@ export const upsertMemberRef: UpsertMemberRef;
 
 export function upsertMember(vars: UpsertMemberVariables): MutationPromise<UpsertMemberData, UpsertMemberVariables>;
 export function upsertMember(dc: DataConnect, vars: UpsertMemberVariables): MutationPromise<UpsertMemberData, UpsertMemberVariables>;
+
+interface UpsertMemberAsGestorRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpsertMemberAsGestorVariables): MutationRef<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpsertMemberAsGestorVariables): MutationRef<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
+  operationName: string;
+}
+export const upsertMemberAsGestorRef: UpsertMemberAsGestorRef;
+
+export function upsertMemberAsGestor(vars: UpsertMemberAsGestorVariables): MutationPromise<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
+export function upsertMemberAsGestor(dc: DataConnect, vars: UpsertMemberAsGestorVariables): MutationPromise<UpsertMemberAsGestorData, UpsertMemberAsGestorVariables>;
 
 interface AddFinanceEntryRef {
   /* Allow users to create refs without passing in DataConnect */

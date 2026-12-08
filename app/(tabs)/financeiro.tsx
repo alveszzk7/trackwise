@@ -17,7 +17,7 @@ import { dbEnabled, dbListFinanceEntries, dbListPayables } from '@/services/db';
 import { brl, brlK } from '@/services/projections';
 import { exportFinanceReport } from '@/services/report';
 import {
-  addMonths, balanceUntil, categoryBreakdown, changePct, fromDbEntry, fromDbPayable, fromLocalEntry, groupByDay,
+  addMonths, balanceUntil, brDate, categoryBreakdown, changePct, fromDbEntry, fromDbPayable, fromLocalEntry, groupByDay, txTime,
   isoDate, monthLabel, monthOf, monthlySeries, payablesSummary, plateFromNote, summarizeMonth,
   type CashPayable, type CashTx,
 } from '@/services/cash';
@@ -401,7 +401,9 @@ export default function Caixa() {
                                 <Text style={{ fontSize: 9.5, color: '#C9860C', fontFamily: font.bodyBold }}>a sincronizar</Text>
                               </View>
                             ) : null}
-                            {!plate && !t.pending ? <Text style={{ fontSize: 11, color: c.muted }}>{inc ? 'Entrada' : 'Saída'}</Text> : null}
+                            <Text style={{ fontSize: 11, color: c.muted }}>
+                              {[!plate && !t.pending ? (inc ? 'Entrada' : 'Saída') : null, brDate(t.date), txTime(t)].filter(Boolean).join(' · ')}
+                            </Text>
                           </View>
                         </View>
                         <Text style={{ fontFamily: font.display, fontSize: 13.5, color: inc ? c.good : c.text }}>

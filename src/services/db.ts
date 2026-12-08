@@ -1,9 +1,11 @@
 import './firebase'; // garante a inicialização do app padrão do Firebase (se configurado)
+import { QueryFetchPolicy } from 'firebase/data-connect';
 import { isFirebaseConfigured } from './firebase';
 import {
   myMemberships,
   listMembers,
   upsertMember,
+  upsertMemberAsGestor,
   claimFoundingCompany,
   createCompany,
   issueLicense,
@@ -72,6 +74,14 @@ import {
   type AddDocumentVariables,
 } from '@firebasegen/default-connector';
 
+/**
+ * Toda consulta vai ao SERVIDOR. O SDK do Data Connect (firebase 12) usa por
+ * padrão PREFER_CACHE e guarda em memória a 1ª resposta de cada consulta: sem
+ * isto, listas não atualizavam depois de salvar e, ao trocar de conta, o cargo
+ * da conta anterior era reaproveitado.
+ */
+const FRESH = { fetchPolicy: QueryFetchPolicy.SERVER_ONLY };
+
 /** true quando o Firebase/Data Connect está configurado e disponível. */
 export const dbEnabled = isFirebaseConfigured;
 
@@ -101,7 +111,7 @@ export type DbMember = ListMembersData['members'][number];
 
 /** Empresas em que o usuário logado é membro (descobre o cargo no login). */
 export async function dbMyMemberships(): Promise<DbMembership[]> {
-  const res = await myMemberships();
+  const res = await myMemberships(FRESH);
   return res.data.members;
 }
 
@@ -130,25 +140,30 @@ export async function dbIssueLicense(code: string, note?: string | null) {
 
 /** Lista os códigos de ativação gerados (só a conta dona). */
 export async function dbListLicenses(limit = 200): Promise<DbLicense[]> {
-  const res = await listLicenses({ limit });
+  const res = await listLicenses({ limit }, FRESH);
   return res.data.licenses;
 }
 
-/** Lista a equipe da empresa (só admin). */
+/** Lista a equipe da empresa (admin e gestor). */
 export async function dbListMembers(): Promise<DbMember[]> {
-  const res = await listMembers({ companyId: company() });
+  const res = await listMembers({ companyId: company() }, FRESH);
   return res.data.members;
 }
 
-/** Convida ou atualiza um membro (só admin; não vale para o próprio cadastro). */
-export async function dbUpsertMember(m: { email: string; name?: string | null; role: string; active: boolean }) {
-  await upsertMember({
+/**
+ * Convida ou atualiza um membro (não vale para o próprio cadastro).
+ * Admin: qualquer cargo. Gestor: só gestor/financeiro/operador e nunca mexe em admin.
+ */
+export async function dbUpsertMember(m: { email: string; name?: string | null; role: string; active: boolean }, asGestor = false) {
+  const vars = {
     companyId: company(),
     email: m.email.trim().toLowerCase(),
     name: m.name ?? null,
     role: m.role,
     active: m.active,
-  });
+  };
+  if (asGestor) await upsertMemberAsGestor(vars);
+  else await upsertMember(vars);
 }
 
 // ---- registro de atividades / LGPD ----------------------------------------------
@@ -167,7 +182,7 @@ export async function dbAcceptPrivacy(version: string) {
 
 /** Últimas atividades da empresa (só admin). */
 export async function dbListAuditLogs(f: { limit?: number; actorEmail?: string; action?: string } = {}): Promise<DbAuditLog[]> {
-  const res = await listAuditLogs({ companyId: company(), limit: f.limit ?? 200, actorEmail: f.actorEmail, action: f.action });
+  const res = await listAuditLogs({ companyId: company(), limit: f.limit ?? 200, actorEmail: f.actorEmail, action: f.action }, FRESH);
   return res.data.auditLogs;
 }
 
@@ -188,7 +203,7 @@ export type DbDocument = ListDocumentsData['documents'][number];
 // ---- frota ------------------------------------------------------------------
 
 export async function dbListVehicles(): Promise<DbVehicle[]> {
-  const res = await listVehicles({ companyId: company() });
+  const res = await listVehicles({ companyId: company() }, FRESH);
   return res.data.vehicles;
 }
 
@@ -212,7 +227,7 @@ export async function dbReportOdometer(id: string, odometerKm: number): Promise<
 
 /** Veículos com a última posição conhecida (mapa da frota). */
 export async function dbListVehiclePositions(): Promise<DbVehiclePosition[]> {
-  const res = await listVehiclePositions({ companyId: company() });
+  const res = await listVehiclePositions({ companyId: company() }, FRESH);
   return res.data.vehicles;
 }
 
@@ -229,12 +244,12 @@ export async function dbUpdateVehiclePosition(
 }
 
 export async function dbListDrivers(): Promise<DbDriver[]> {
-  const res = await listDrivers({ companyId: company() });
+  const res = await listDrivers({ companyId: company() }, FRESH);
   return res.data.drivers;
 }
 
 export async function dbListTelemetryAlerts(limit = 20): Promise<DbAlert[]> {
-  const res = await listTelemetryAlerts({ companyId: company(), limit });
+  const res = await listTelemetryAlerts({ companyId: company(), limit }, FRESH);
   return res.data.telemetryAlerts;
 }
 
@@ -263,7 +278,7 @@ export async function dbFindVehicleIdByPlate(plate?: string | null): Promise<str
 // ---- viagens e abastecimentos -----------------------------------------------
 
 export async function dbListTrips(limit = 50): Promise<DbTrip[]> {
-  const res = await listTrips({ companyId: company(), limit });
+  const res = await listTrips({ companyId: company(), limit }, FRESH);
   return res.data.trips;
 }
 
@@ -271,12 +286,12 @@ export type DbMyTrip = MyTripsData['trips'][number];
 
 /** Viagens que a PRÓPRIA pessoa lançou (histórico do motorista; qualquer cargo). */
 export async function dbMyTrips(limit = 500): Promise<DbMyTrip[]> {
-  const res = await myTrips({ companyId: company(), limit });
+  const res = await myTrips({ companyId: company(), limit }, FRESH);
   return res.data.trips;
 }
 
 export async function dbListFuelEntries(limit = 50): Promise<DbFuelEntry[]> {
-  const res = await listFuelEntries({ companyId: company(), limit });
+  const res = await listFuelEntries({ companyId: company(), limit }, FRESH);
   return res.data.fuelEntries;
 }
 
@@ -290,7 +305,7 @@ export async function dbAddMyTrip(vars: NoCompany<AddMyTripVariables>) {
 
 /** Cadastro de motorista ligado ao login de quem está usando (ou null). */
 export async function dbMyDriver(): Promise<{ id: string; name: string; vehicle?: { id: string; plate: string } | null } | null> {
-  const res = await myDriver({ companyId: company() });
+  const res = await myDriver({ companyId: company() }, FRESH);
   return res.data.drivers[0] ?? null;
 }
 
@@ -323,7 +338,7 @@ export async function dbAddFuelEntry(vars: NoCompany<AddFuelEntryVariables>) {
 // ---- caixa e contas ---------------------------------------------------------
 
 export async function dbListFinanceEntries(limit = 50): Promise<DbFinanceEntry[]> {
-  const res = await listFinanceEntries({ companyId: company(), limit });
+  const res = await listFinanceEntries({ companyId: company(), limit }, FRESH);
   return res.data.financeEntries;
 }
 
@@ -333,7 +348,7 @@ export async function dbAddFinanceEntry(vars: NoCompany<AddFinanceEntryVariables
 }
 
 export async function dbListPayables(limit = 100): Promise<DbPayable[]> {
-  const res = await listPayables({ companyId: company(), limit });
+  const res = await listPayables({ companyId: company(), limit }, FRESH);
   return res.data.payables;
 }
 
@@ -351,12 +366,12 @@ export async function dbMarkPayablePaid(id: string, paidAt: string) {
 // ---- manutenção -------------------------------------------------------------
 
 export async function dbListMaintenancePlans(): Promise<DbMaintenancePlan[]> {
-  const res = await listMaintenancePlans({ companyId: company() });
+  const res = await listMaintenancePlans({ companyId: company() }, FRESH);
   return res.data.maintenancePlans;
 }
 
 export async function dbListMaintenanceOrders(limit = 100): Promise<DbMaintenanceOrder[]> {
-  const res = await listMaintenanceOrders({ companyId: company(), limit });
+  const res = await listMaintenanceOrders({ companyId: company(), limit }, FRESH);
   return res.data.maintenanceOrders;
 }
 
@@ -378,7 +393,7 @@ export async function dbDeleteMaintenancePlan(id: string) {
 // ---- documentos -------------------------------------------------------------
 
 export async function dbListDocuments(): Promise<DbDocument[]> {
-  const res = await listDocuments({ companyId: company() });
+  const res = await listDocuments({ companyId: company() }, FRESH);
   return res.data.documents;
 }
 
