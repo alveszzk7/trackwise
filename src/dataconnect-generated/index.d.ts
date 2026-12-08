@@ -259,6 +259,26 @@ export interface DeleteMaintenancePlanVariables {
   id: UUIDString;
 }
 
+export interface DeleteMemberAsGestorData {
+  member_delete?: Member_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface DeleteMemberAsGestorVariables {
+  companyId: UUIDString;
+  email: string;
+}
+
+export interface DeleteMemberData {
+  member_delete?: Member_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface DeleteMemberVariables {
+  companyId: UUIDString;
+  email: string;
+}
+
 export interface Document_Key {
   id: UUIDString;
   __typename?: 'Document_Key';
@@ -820,6 +840,30 @@ export const upsertMemberRef: UpsertMemberRef;
 
 export function upsertMember(vars: UpsertMemberVariables): MutationPromise<UpsertMemberData, UpsertMemberVariables>;
 export function upsertMember(dc: DataConnect, vars: UpsertMemberVariables): MutationPromise<UpsertMemberData, UpsertMemberVariables>;
+
+interface DeleteMemberRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteMemberVariables): MutationRef<DeleteMemberData, DeleteMemberVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteMemberVariables): MutationRef<DeleteMemberData, DeleteMemberVariables>;
+  operationName: string;
+}
+export const deleteMemberRef: DeleteMemberRef;
+
+export function deleteMember(vars: DeleteMemberVariables): MutationPromise<DeleteMemberData, DeleteMemberVariables>;
+export function deleteMember(dc: DataConnect, vars: DeleteMemberVariables): MutationPromise<DeleteMemberData, DeleteMemberVariables>;
+
+interface DeleteMemberAsGestorRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteMemberAsGestorVariables): MutationRef<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteMemberAsGestorVariables): MutationRef<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
+  operationName: string;
+}
+export const deleteMemberAsGestorRef: DeleteMemberAsGestorRef;
+
+export function deleteMemberAsGestor(vars: DeleteMemberAsGestorVariables): MutationPromise<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
+export function deleteMemberAsGestor(dc: DataConnect, vars: DeleteMemberAsGestorVariables): MutationPromise<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
 
 interface UpsertMemberAsGestorRef {
   /* Allow users to create refs without passing in DataConnect */

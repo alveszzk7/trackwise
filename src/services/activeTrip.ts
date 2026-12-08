@@ -18,7 +18,38 @@ export type ActiveTrip = {
   gpsKm: number; // distância somada pelo GPS durante a viagem
   originAt?: LatLng | null;
   destAt?: LatLng | null;
+  /** Endereço digitado (rua, nº, bairro) — opcional, além da cidade. */
+  originAddr?: string | null;
+  destAddr?: string | null;
+  /** true quando a saída é a posição real do GPS (não o centro da cidade). */
+  originIsGps?: boolean;
 };
+
+/** "Rua X, 100 · Varginha, MG" (ou só a cidade). */
+export function placeLabel(city: string, addr?: string | null): string {
+  return addr && addr.trim() ? `${addr.trim()} · ${city}` : city;
+}
+
+// Endereços usados recentemente (para tocar em vez de digitar de novo).
+const ADDR_KEY = '@trackwise/recentAddresses';
+
+export async function loadRecentAddresses(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(ADDR_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function pushRecentAddress(addr?: string | null): Promise<void> {
+  const a = (addr || '').trim();
+  if (a.length < 4) return;
+  const cur = await loadRecentAddresses();
+  const next = [a, ...cur.filter((x) => x.toLowerCase() !== a.toLowerCase())].slice(0, 8);
+  try { await AsyncStorage.setItem(ADDR_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+}
 
 const KEY = '@trackwise/activeTrip';
 

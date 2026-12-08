@@ -43,3 +43,36 @@ export async function createMemberLogin(email: string, password: string): Promis
     return 'error';
   }
 }
+
+// ---------------------------------------------------------------------------
+// Senha provisória (admin/gestor): gerada no SERVIDOR (functions/members.js),
+// pois o app não pode trocar a senha de outra pessoa. Não usa e-mail.
+// ---------------------------------------------------------------------------
+const TEMP_PW_URL = 'https://southamerica-east1-trackwise-49814.cloudfunctions.net/memberPassword';
+
+export type TempPasswordResult = { ok: true; password: string; created: boolean } | { ok: false; error: string };
+
+export async function generateTempPassword(email: string, companyId: string): Promise<TempPasswordResult> {
+  const { firebaseAuth } = await import('./firebase');
+  const user = firebaseAuth?.currentUser;
+  if (!user) return { ok: false, error: 'Entre de novo no app e tente outra vez.' };
+  try {
+    const idToken = await user.getIdToken();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const res = await fetch(TEMP_PW_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), companyId }),
+      signal: ctrl.signal,
+    }).finally(() => clearTimeout(timer));
+    if (res.status === 404) {
+      return { ok: false, error: 'Senha provisória ainda não ativada: falta publicar as funções do servidor (plano Blaze). Por enquanto, use "Enviar link por e-mail".' };
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || typeof data.password !== 'string') return { ok: false, error: data.error || 'Não foi possível gerar a senha agora.' };
+    return { ok: true, password: data.password, created: !!data.created };
+  } catch {
+    return { ok: false, error: 'Sem conexão com o servidor. Verifique a internet e tente de novo.' };
+  }
+}

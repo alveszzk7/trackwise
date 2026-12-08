@@ -30,6 +30,8 @@ This README will guide you through the process of using the generated JavaScript
   - [*IssueLicense*](#issuelicense)
   - [*ClaimFoundingCompany*](#claimfoundingcompany)
   - [*UpsertMember*](#upsertmember)
+  - [*DeleteMember*](#deletemember)
+  - [*DeleteMemberAsGestor*](#deletememberasgestor)
   - [*UpsertMemberAsGestor*](#upsertmemberasgestor)
   - [*AddFinanceEntry*](#addfinanceentry)
   - [*AddPayable*](#addpayable)
@@ -2678,6 +2680,240 @@ console.log(data.auditLog_insert);
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.member_upsert);
+  console.log(data.auditLog_insert);
+});
+```
+
+## DeleteMember
+You can execute the `DeleteMember` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+deleteMember(vars: DeleteMemberVariables): MutationPromise<DeleteMemberData, DeleteMemberVariables>;
+
+interface DeleteMemberRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteMemberVariables): MutationRef<DeleteMemberData, DeleteMemberVariables>;
+}
+export const deleteMemberRef: DeleteMemberRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+deleteMember(dc: DataConnect, vars: DeleteMemberVariables): MutationPromise<DeleteMemberData, DeleteMemberVariables>;
+
+interface DeleteMemberRef {
+  ...
+  (dc: DataConnect, vars: DeleteMemberVariables): MutationRef<DeleteMemberData, DeleteMemberVariables>;
+}
+export const deleteMemberRef: DeleteMemberRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the deleteMemberRef:
+```typescript
+const name = deleteMemberRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `DeleteMember` mutation requires an argument of type `DeleteMemberVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface DeleteMemberVariables {
+  companyId: UUIDString;
+  email: string;
+}
+```
+### Return Type
+Recall that executing the `DeleteMember` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `DeleteMemberData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface DeleteMemberData {
+  member_delete?: Member_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+```
+### Using `DeleteMember`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, deleteMember, DeleteMemberVariables } from '@firebasegen/default-connector';
+
+// The `DeleteMember` mutation requires an argument of type `DeleteMemberVariables`:
+const deleteMemberVars: DeleteMemberVariables = {
+  companyId: ..., 
+  email: ..., 
+};
+
+// Call the `deleteMember()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await deleteMember(deleteMemberVars);
+// Variables can be defined inline as well.
+const { data } = await deleteMember({ companyId: ..., email: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await deleteMember(dataConnect, deleteMemberVars);
+
+console.log(data.member_delete);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+deleteMember(deleteMemberVars).then((response) => {
+  const data = response.data;
+  console.log(data.member_delete);
+  console.log(data.auditLog_insert);
+});
+```
+
+### Using `DeleteMember`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, deleteMemberRef, DeleteMemberVariables } from '@firebasegen/default-connector';
+
+// The `DeleteMember` mutation requires an argument of type `DeleteMemberVariables`:
+const deleteMemberVars: DeleteMemberVariables = {
+  companyId: ..., 
+  email: ..., 
+};
+
+// Call the `deleteMemberRef()` function to get a reference to the mutation.
+const ref = deleteMemberRef(deleteMemberVars);
+// Variables can be defined inline as well.
+const ref = deleteMemberRef({ companyId: ..., email: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = deleteMemberRef(dataConnect, deleteMemberVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.member_delete);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.member_delete);
+  console.log(data.auditLog_insert);
+});
+```
+
+## DeleteMemberAsGestor
+You can execute the `DeleteMemberAsGestor` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+deleteMemberAsGestor(vars: DeleteMemberAsGestorVariables): MutationPromise<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
+
+interface DeleteMemberAsGestorRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteMemberAsGestorVariables): MutationRef<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
+}
+export const deleteMemberAsGestorRef: DeleteMemberAsGestorRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+deleteMemberAsGestor(dc: DataConnect, vars: DeleteMemberAsGestorVariables): MutationPromise<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
+
+interface DeleteMemberAsGestorRef {
+  ...
+  (dc: DataConnect, vars: DeleteMemberAsGestorVariables): MutationRef<DeleteMemberAsGestorData, DeleteMemberAsGestorVariables>;
+}
+export const deleteMemberAsGestorRef: DeleteMemberAsGestorRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the deleteMemberAsGestorRef:
+```typescript
+const name = deleteMemberAsGestorRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `DeleteMemberAsGestor` mutation requires an argument of type `DeleteMemberAsGestorVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface DeleteMemberAsGestorVariables {
+  companyId: UUIDString;
+  email: string;
+}
+```
+### Return Type
+Recall that executing the `DeleteMemberAsGestor` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `DeleteMemberAsGestorData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface DeleteMemberAsGestorData {
+  member_delete?: Member_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+```
+### Using `DeleteMemberAsGestor`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, deleteMemberAsGestor, DeleteMemberAsGestorVariables } from '@firebasegen/default-connector';
+
+// The `DeleteMemberAsGestor` mutation requires an argument of type `DeleteMemberAsGestorVariables`:
+const deleteMemberAsGestorVars: DeleteMemberAsGestorVariables = {
+  companyId: ..., 
+  email: ..., 
+};
+
+// Call the `deleteMemberAsGestor()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await deleteMemberAsGestor(deleteMemberAsGestorVars);
+// Variables can be defined inline as well.
+const { data } = await deleteMemberAsGestor({ companyId: ..., email: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await deleteMemberAsGestor(dataConnect, deleteMemberAsGestorVars);
+
+console.log(data.member_delete);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+deleteMemberAsGestor(deleteMemberAsGestorVars).then((response) => {
+  const data = response.data;
+  console.log(data.member_delete);
+  console.log(data.auditLog_insert);
+});
+```
+
+### Using `DeleteMemberAsGestor`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, deleteMemberAsGestorRef, DeleteMemberAsGestorVariables } from '@firebasegen/default-connector';
+
+// The `DeleteMemberAsGestor` mutation requires an argument of type `DeleteMemberAsGestorVariables`:
+const deleteMemberAsGestorVars: DeleteMemberAsGestorVariables = {
+  companyId: ..., 
+  email: ..., 
+};
+
+// Call the `deleteMemberAsGestorRef()` function to get a reference to the mutation.
+const ref = deleteMemberAsGestorRef(deleteMemberAsGestorVars);
+// Variables can be defined inline as well.
+const ref = deleteMemberAsGestorRef({ companyId: ..., email: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = deleteMemberAsGestorRef(dataConnect, deleteMemberAsGestorVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.member_delete);
+console.log(data.auditLog_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.member_delete);
   console.log(data.auditLog_insert);
 });
 ```

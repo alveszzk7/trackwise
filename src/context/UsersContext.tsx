@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { TeamMember, initialsFrom } from '@/data/users';
 import { useAuth, type Role } from './AuthContext';
-import { dbEnabled, dbListMembers, dbUpsertMember, type DbMember } from '@/services/db';
+import { dbEnabled, dbDeleteMember, dbListMembers, dbUpsertMember, type DbMember } from '@/services/db';
 import { isRole } from '@/services/permissions';
 
 /**
@@ -21,6 +21,8 @@ type UsersValue = {
   updateMember: (id: string, patch: Partial<TeamMember>) => Promise<string | null>;
   removeMember: (id: string) => Promise<string | null>;
   toggleStatus: (id: string) => Promise<string | null>;
+  /** Exclui de vez da equipe (o histórico de lançamentos continua). */
+  deleteMember: (id: string) => Promise<string | null>;
 };
 
 const UsersCtx = createContext<UsersValue | null>(null);
@@ -113,13 +115,27 @@ export function UsersProvider({ children }: { children: React.ReactNode }) {
         if (!cur) return 'Usuário não encontrado.';
         return save({ email: cur.email, name: cur.name, role: cur.role, active: false });
       },
+      deleteMember: async (id) => {
+        const cur = find(id);
+        if (!cur) return 'Usuário não encontrado.';
+        if (cur.email === user?.email) return 'Você não pode excluir o seu próprio cadastro.';
+        if (asGestor && cur.role === 'admin') return 'Só o administrador exclui um administrador.';
+        try {
+          await dbDeleteMember(cur.email, asGestor);
+          setMembers((prev) => prev.filter((x) => x.email !== cur.email)); // some da lista na hora
+          await reload();
+          return null;
+        } catch (e) {
+          return friendly(e);
+        }
+      },
       toggleStatus: async (id) => {
         const cur = find(id);
         if (!cur) return 'Usuário não encontrado.';
         return save({ email: cur.email, name: cur.name, role: cur.role, active: cur.status === 'inativo' });
       },
     }),
-    [members, ready, error, reload, save, find],
+    [members, ready, error, reload, save, find, user?.email, asGestor],
   );
 
   return <UsersCtx.Provider value={value}>{children}</UsersCtx.Provider>;

@@ -14,7 +14,7 @@ If a user is not using a supported framework, they can use the generated SDK dir
 Here's an example of how to use it with the first 5 operations:
 
 ```js
-import { createCompany, issueLicense, claimFoundingCompany, upsertMember, upsertMemberAsGestor, addFinanceEntry, addPayable, markPayablePaid, addVehicle, addDriver } from '@firebasegen/default-connector';
+import { createCompany, issueLicense, claimFoundingCompany, upsertMember, deleteMember, deleteMemberAsGestor, upsertMemberAsGestor, addFinanceEntry, addPayable, markPayablePaid } from '@firebasegen/default-connector';
 
 
 // Operation CreateCompany:  For variables, look at type CreateCompanyVars in ../index.d.ts
@@ -29,6 +29,12 @@ const { data } = await ClaimFoundingCompany(dataConnect);
 // Operation UpsertMember:  For variables, look at type UpsertMemberVars in ../index.d.ts
 const { data } = await UpsertMember(dataConnect, upsertMemberVars);
 
+// Operation DeleteMember:  For variables, look at type DeleteMemberVars in ../index.d.ts
+const { data } = await DeleteMember(dataConnect, deleteMemberVars);
+
+// Operation DeleteMemberAsGestor:  For variables, look at type DeleteMemberAsGestorVars in ../index.d.ts
+const { data } = await DeleteMemberAsGestor(dataConnect, deleteMemberAsGestorVars);
+
 // Operation UpsertMemberAsGestor:  For variables, look at type UpsertMemberAsGestorVars in ../index.d.ts
 const { data } = await UpsertMemberAsGestor(dataConnect, upsertMemberAsGestorVars);
 
@@ -40,12 +46,6 @@ const { data } = await AddPayable(dataConnect, addPayableVars);
 
 // Operation MarkPayablePaid:  For variables, look at type MarkPayablePaidVars in ../index.d.ts
 const { data } = await MarkPayablePaid(dataConnect, markPayablePaidVars);
-
-// Operation AddVehicle:  For variables, look at type AddVehicleVars in ../index.d.ts
-const { data } = await AddVehicle(dataConnect, addVehicleVars);
-
-// Operation AddDriver:  For variables, look at type AddDriverVars in ../index.d.ts
-const { data } = await AddDriver(dataConnect, addDriverVars);
 
 
 ```

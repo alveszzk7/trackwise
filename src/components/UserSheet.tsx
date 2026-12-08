@@ -7,7 +7,7 @@ import { Role, ROLE_CONFIG, useAuth } from '@/context/AuthContext';
 import { useUsers } from '@/context/UsersContext';
 import { TeamMember, MemberStatus, ROLE_ORDER, ROLE_META, initialsFrom } from '@/data/users';
 import { ensureDriverForMember } from '@/services/driverLink';
-import { createMemberLogin } from '@/services/memberLogin';
+import { createMemberLogin, generateTempPassword } from '@/services/memberLogin';
 import { passwordProblem } from '@/services/passwordRules';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 
@@ -51,7 +51,7 @@ export function UserSheet({
   const insets = useSafeAreaInsets();
   const kb = useKeyboardHeight();
   const { height: winH } = useWindowDimensions();
-  const { addMember, updateMember, removeMember } = useUsers();
+  const { addMember, updateMember, removeMember, deleteMember } = useUsers();
   const { user } = useAuth();
 
   const [name, setName] = useState('');
@@ -143,6 +143,45 @@ export function UserSheet({
             Share.share({ message: inviteMessage(base.name, base.email, ROLE_CONFIG[role].name, user?.companyName, withPassword) }).catch(() => {});
           },
         },
+      ],
+    );
+  };
+
+  // Senha provisória: gerada no servidor e mostrada UMA vez para repassar à pessoa.
+  const tempPassword = async () => {
+    if (!editing || saving || !user?.companyId) return;
+    setSaving(true);
+    const r = await generateTempPassword(editing.email, user.companyId);
+    setSaving(false);
+    if (!r.ok) { setErrors({ save: r.error }); return; }
+    const first = editing.name.split(' ')[0];
+    Alert.alert(
+      'Senha provisória',
+      `${r.password}\n\nPasse para ${first} pessoalmente ou por mensagem. ${first} entra com ${editing.email} e essa senha${r.created ? ' (a conta de login foi criada agora)' : ''}. Depois pode trocar em "Esqueceu a senha?".\n\nAnote: ela não aparece de novo.`,
+      [
+        { text: 'Fechar', style: 'cancel' },
+        { text: 'Enviar para a pessoa', onPress: () => {
+          Share.share({ message: `Trackwise: entre com o e-mail ${editing.email} e a senha provisória ${r.password}` }).catch(() => {});
+        } },
+      ],
+    );
+  };
+
+  // Excluir de vez (pede confirmação). O histórico de lançamentos continua.
+  const hardDelete = () => {
+    if (!editing || saving) return;
+    Alert.alert(
+      'Excluir usuário?',
+      `${editing.name} (${editing.email}) perde o acesso e sai da lista da equipe. Os lançamentos que essa pessoa fez continuam no histórico. Não dá para desfazer (só cadastrando de novo).`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Excluir', style: 'destructive', onPress: async () => {
+          setSaving(true);
+          const err = await deleteMember(editing.id);
+          setSaving(false);
+          if (err) { setErrors({ save: err }); return; }
+          onClose('Usuário excluído');
+        } },
       ],
     );
   };
@@ -249,9 +288,17 @@ export function UserSheet({
           </Pressable>
 
           {editing ? (
-            <Pressable style={styles.delete} onPress={del} disabled={saving}>
-              <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 14 }}>Desativar acesso</Text>
-            </Pressable>
+            <>
+              <Pressable style={styles.delete} onPress={tempPassword} disabled={saving} accessibilityRole="button">
+                <Text style={{ color: c.primary, fontFamily: font.bodyBold, fontSize: 14 }}>Gerar senha provisória</Text>
+              </Pressable>
+              <Pressable style={styles.delete} onPress={del} disabled={saving} accessibilityRole="button">
+                <Text style={{ color: c.muted, fontFamily: font.bodyBold, fontSize: 14 }}>Desativar acesso</Text>
+              </Pressable>
+              <Pressable style={styles.delete} onPress={hardDelete} disabled={saving} accessibilityRole="button">
+                <Text style={{ color: c.bad, fontFamily: font.bodyBold, fontSize: 14 }}>Excluir usuário</Text>
+              </Pressable>
+            </>
           ) : null}
         </ScrollView>
       </View>

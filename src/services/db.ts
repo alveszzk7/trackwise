@@ -6,6 +6,8 @@ import {
   listMembers,
   upsertMember,
   upsertMemberAsGestor,
+  deleteMember,
+  deleteMemberAsGestor,
   claimFoundingCompany,
   createCompany,
   issueLicense,
@@ -164,6 +166,13 @@ export async function dbUpsertMember(m: { email: string; name?: string | null; r
   };
   if (asGestor) await upsertMemberAsGestor(vars);
   else await upsertMember(vars);
+}
+
+/** Exclui o membro (perde o acesso na hora; o histórico continua). */
+export async function dbDeleteMember(email: string, asGestor = false) {
+  const vars = { companyId: company(), email: email.trim().toLowerCase() };
+  if (asGestor) await deleteMemberAsGestor(vars);
+  else await deleteMember(vars);
 }
 
 // ---- registro de atividades / LGPD ----------------------------------------------

@@ -27,6 +27,7 @@ import {
   bearing, etaClock, formatDist, maneuverAngle, maneuverText, navState, type NavState, type Route,
 } from '@/services/navigation';
 import { fetchRoute } from '@/services/routing';
+import { loadRecentAddresses, placeLabel, pushRecentAddress } from '@/services/activeTrip';
 import type { CameraMode } from '@/components/TripMap'; // só o tipo: não carrega o módulo nativo
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -95,12 +96,17 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
   const [kmStart, setKmStart] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
   const [here, setHere] = useState<City | null>(null);
+  const [hereAt, setHereAt] = useState<LatLng | null>(null);
+  const [originAddr, setOriginAddr] = useState('');
+  const [destAddr, setDestAddr] = useState('');
+  const [recentAddrs, setRecentAddrs] = useState<string[]>([]);
   const [errors, setErrors] = useState<{ origin?: string; dest?: string }>({});
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     let alive = true;
     loadRecentCities().then((r) => alive && setRecent(r));
+    loadRecentAddresses().then((r) => alive && setRecentAddrs(r));
     (async () => {
       let list: Truck[] = [];
       try {
@@ -117,7 +123,8 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
         const Location = await import('expo-location');
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') return;
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        if (alive) setHereAt({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         const [g] = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
         const city = matchCity(g?.city ?? g?.subregion, g?.region) ?? matchCity(g?.subregion, g?.region);
         if (alive && city) { setHere(city); setOrigin((o) => o || city.label); }
@@ -137,14 +144,25 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
     guard(async () => {
       setStarting(true);
       const v = trucks?.find((x) => x.id === truck) ?? null;
-      const [originAt, destAt] = await Promise.all([geocode(origin), geocode(dest)]);
+      const oAddr = originAddr.trim();
+      const dAddr = destAddr.trim();
+      // Saída: a posição REAL do celular quando sai da cidade atual sem endereço digitado.
+      const useGps = !oAddr && !!hereAt && !!here && origin === here.label;
+      // Endereço digitado: busca rua + cidade; se não achar, cai no centro da cidade.
+      const [originAt, destAt] = await Promise.all([
+        useGps ? Promise.resolve(hereAt) : (oAddr ? geocode(`${oAddr}, ${origin}`) : Promise.resolve(null)).then((p) => p ?? geocode(origin)),
+        (dAddr ? geocode(`${dAddr}, ${dest}`) : Promise.resolve(null)).then((p) => p ?? geocode(dest)),
+      ]);
       const t: ActiveTrip = {
         owner, vehicleId: v?.id ?? null, plate: v?.plate ?? null, origin, destination: dest,
         startedAt: Date.now(), kmStart: digits(kmStart) || null, gpsKm: 0, originAt, destAt,
+        originAddr: oAddr || null, destAddr: dAddr || null, originIsGps: useGps,
       };
       await saveActiveTrip(t);
       if (v) await AsyncStorage.setItem(LAST_VEHICLE, v.id).catch(() => {});
       await pushRecentCities(dest, origin);
+      await pushRecentAddress(dAddr);
+      await pushRecentAddress(oAddr);
       setStarting(false);
       onStart(t);
     });
@@ -168,8 +186,28 @@ function TripPlanner({ owner, demoMode, guard, onStart, onBack, c }: {
         <Card style={{ marginHorizontal: spacing.lg, padding: 16 }}>
           <CityField label="Saindo de" value={origin} onChange={setOrigin} recent={recent} here={here} error={errors.origin}
             icon="radio-button-on-outline" placeholder="Cidade de saída" />
+          <Text style={[styles.label, { color: c.muted }]}>Endereço de saída (opcional)</Text>
+          <TextInput value={originAddr} onChangeText={setOriginAddr}
+            placeholder={hereAt && here && origin === here.label ? 'Em branco = sua localização atual (GPS)' : 'Rua, número, bairro'}
+            placeholderTextColor={c.muted2} style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
+
           <CityField label="Indo para" value={dest} onChange={setDest} recent={recent} error={errors.dest}
             icon="flag-outline" placeholder="Cidade de destino" />
+          <Text style={[styles.label, { color: c.muted }]}>Endereço de destino (opcional)</Text>
+          <TextInput value={destAddr} onChangeText={setDestAddr} placeholder="Rua, número, bairro (ex.: Av. Rio Branco, 500, Centro)"
+            placeholderTextColor={c.muted2} style={[styles.input, { color: c.text, borderColor: c.line, backgroundColor: c.surface2 }]} />
+          {recentAddrs.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+              style={{ marginTop: -4, marginBottom: 12 }} contentContainerStyle={{ gap: 6 }}>
+              {recentAddrs.map((a) => (
+                <Pressable key={a} onPress={() => setDestAddr(a)} accessibilityRole="button" accessibilityLabel={`Usar endereço ${a}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface2 }}>
+                  <Ionicons name="time-outline" size={12} color={c.muted} />
+                  <Text style={{ fontSize: 11.5, color: c.text }} numberOfLines={1}>{a}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
 
           <Text style={[styles.label, { color: c.muted }]}>Caminhão</Text>
           {trucks === null ? (
@@ -237,6 +275,8 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
   const hintIdx = useRef(0);
   const offCount = useRef(0);
   const lastFetch = useRef(0);
+  // A rota já foi calculada a partir da posição REAL do GPS? (senão recalcula no 1º sinal)
+  const routeFromGps = useRef(false);
 
   // Liga o GPS em modo navegação (também quando o app foi fechado e reaberto).
   // Sem caminhão, o GPS roda só para o mapa e os km — não envia posição à central.
@@ -258,17 +298,24 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
     const src = from ?? tripRef.current.originAt;
     if (!to || !src) { setRouting('failed'); return; }
     lastFetch.current = Date.now();
+    if (from || tripRef.current.originIsGps) routeFromGps.current = true;
     setRouting('loading');
     const r = await fetchRoute(src, to);
     if (r) { setRoute(r); hintIdx.current = 0; offCount.current = 0; setRouting('idle'); }
     else setRouting('failed');
   }, []);
 
-  // Primeira rota: espera um pouco pelo GPS para sair da posição real.
+  // Primeira rota: sai da posição real do celular. Se o GPS demorar (túnel,
+  // garagem), usa o ponto de saída escolhido e recalcula assim que o GPS responder.
   useEffect(() => {
-    const t = setTimeout(() => { if (!route) loadRoute(prevFix.current); }, 2500);
+    const t = setTimeout(() => { if (!route && !lastFetch.current) loadRoute(prevFix.current); }, 12_000);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!last || routeFromGps.current || routing === 'loading') return;
+    loadRoute({ lat: last.lat, lng: last.lng });
+  }, [last, routing, loadRoute]);
 
   // A cada leitura de GPS: km rodados, direção e progresso na rota.
   useEffect(() => {
@@ -294,11 +341,11 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
     return s;
   }, [route, me?.lat, me?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Saiu da rota em 3 leituras seguidas → recalcula (no máximo 1x por minuto).
+  // Saiu da rota em 2 leituras seguidas → recalcula (no máximo 1x a cada 20 s).
   useEffect(() => {
     if (!nav || !me) return;
     offCount.current = nav.offRoute ? offCount.current + 1 : 0;
-    if (offCount.current >= 3 && Date.now() - lastFetch.current > 60_000 && routing !== 'loading') loadRoute(me);
+    if (offCount.current >= 2 && Date.now() - lastFetch.current > 20_000 && routing !== 'loading') loadRoute(me);
   }, [nav]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const speed = last?.speedKmh != null ? Math.round(last.speedKmh) : null;
@@ -333,7 +380,7 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
             <Ionicons name="flag" size={30} color="#fff" />
             <View style={{ flex: 1 }}>
               <Text style={styles.manDist}>Você chegou</Text>
-              <Text style={styles.manText} numberOfLines={2}>{trip.destination}</Text>
+              <Text style={styles.manText} numberOfLines={2}>{placeLabel(trip.destination, trip.destAddr)}</Text>
             </View>
           </View>
         ) : nav?.next && nav.nextInKm != null ? (
@@ -350,7 +397,7 @@ function TripRunning({ trip, onChange, onDone }: { trip: ActiveTrip; onChange: (
           <View style={[styles.maneuver, { backgroundColor: c.surface, borderColor: c.line, borderWidth: 1 }]}>
             <Ionicons name={routing === 'loading' ? 'hourglass-outline' : 'navigate-outline'} size={26} color={c.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: c.text, fontFamily: font.bodyBold, fontSize: 14 }} numberOfLines={1}>{trip.origin} → {trip.destination}</Text>
+              <Text style={{ color: c.text, fontFamily: font.bodyBold, fontSize: 14 }} numberOfLines={1}>{trip.origin} → {placeLabel(trip.destination, trip.destAddr)}</Text>
               <Text style={{ color: c.muted, fontSize: 11.5, marginTop: 2 }}>
                 {routing === 'loading' ? 'Calculando a rota pela estrada…'
                   : routing === 'failed' ? (trip.destAt ? 'Sem rota agora (sem internet?). Toque para tentar de novo.' : 'Cidade sem localização: use o Waze para navegar.')
@@ -494,6 +541,7 @@ function FinishSheet({ open, trip, onCancel, onSaved }: { open: boolean; trip: A
         await saveOdo(trip.vehicleId, end).catch(() => 0);
       }
       setSaving(false);
+      Alert.alert('Viagem salva ✓', 'Ela entrou no histórico: veja em "Minhas viagens".');
       onSaved();
     } catch (e) {
       setSaving(false);
@@ -514,7 +562,7 @@ function FinishSheet({ open, trip, onCancel, onSaved }: { open: boolean; trip: A
           <View style={[styles.grip, { backgroundColor: c.line }]} />
           <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={{ fontFamily: font.displayBold, fontSize: 19, color: c.text }}>Encerrar viagem</Text>
-            <Text style={{ fontSize: 12.5, color: c.muted, marginTop: 2, marginBottom: 14 }}>{trip.origin} → {trip.destination}{trip.plate ? ` · ${trip.plate}` : ''}</Text>
+            <Text style={{ fontSize: 12.5, color: c.muted, marginTop: 2, marginBottom: 14 }}>{placeLabel(trip.origin, trip.originAddr)} → {placeLabel(trip.destination, trip.destAddr)}{trip.plate ? ` · ${trip.plate}` : ''}</Text>
 
             <Text style={[styles.label, { color: c.muted }]}>Km do painel agora (opcional)</Text>
             <TextInput value={kmEnd} onChangeText={(t) => setKmEnd(t.replace(/\D/g, ''))} keyboardType="number-pad"

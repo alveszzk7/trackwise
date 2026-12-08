@@ -95,6 +95,40 @@ mutation UpsertMember($companyId: UUID!, $email: String!, $name: String, $role: 
   auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "member.upsert", source: "server", target: $email, detail: $role })
 }
 
+# Exclui o membro da equipe (perde o acesso na hora). O histórico continua:
+# lançamentos e o registro de atividades guardam o e-mail, não o membro.
+mutation DeleteMember($companyId: UUID!, $email: String!)
+  @auth(expr: "auth.token.email_verified == true && vars.email != auth.token.email")
+  @transaction {
+  query @redact {
+    member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this == 'admin'", message: "Só administrador e gestor gerenciam a equipe")
+    }
+  }
+  member_delete(key: { companyId: $companyId, email: $email })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "member.delete", source: "server", target: $email })
+}
+
+mutation DeleteMemberAsGestor($companyId: UUID!, $email: String!)
+  @auth(expr: "auth.token.email_verified == true && vars.email != auth.token.email")
+  @transaction {
+  query @redact {
+    caller: member(key: { companyId: $companyId, email_expr: "auth.token.email" })
+      @check(expr: "this != null", message: "Sem acesso a esta empresa") {
+      active @check(expr: "this == true", message: "Acesso desativado")
+      role @check(expr: "this == 'gestor'", message: "Só o gestor usa esta operação")
+    }
+    target: member(key: { companyId: $companyId, email: $email })
+      @check(expr: "this == null || this.role != 'admin'", message: "Só o administrador altera um administrador") {
+      role
+    }
+  }
+  member_delete(key: { companyId: $companyId, email: $email })
+  auditLog_insert(data: { companyId: $companyId, actorEmail_expr: "auth.token.email", action: "member.delete", source: "server", target: $email })
+}
+
 # Gestor de Frota também cadastra a equipe, mas NÃO cria administrador e NÃO
 # altera quem já é administrador (só o admin mexe em admin).
 mutation UpsertMemberAsGestor($companyId: UUID!, $email: String!, $name: String, $role: String!, $active: Boolean!)

@@ -22,6 +22,9 @@ initializeApp();
 // IA (avaliação do motorista e assistente) — antes rodava na VPS.
 exports.ai = require('./ai').ai;
 
+// Senha provisória de membro da equipe (admin/gestor), sem depender de e-mail.
+exports.memberPassword = require('./members').memberPassword;
+
 // Serviço/where do Data Connect (mesmo do app).
 const DC = { location: 'southamerica-east1', serviceId: 'trackwise' };
 

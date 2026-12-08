@@ -53,6 +53,30 @@ export function upsertMember(dcOrVars, vars) {
   return executeMutation(upsertMemberRef(dcInstance, inputVars));
 }
 
+export const deleteMemberRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteMember', inputVars);
+}
+deleteMemberRef.operationName = 'DeleteMember';
+
+export function deleteMember(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteMemberRef(dcInstance, inputVars));
+}
+
+export const deleteMemberAsGestorRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteMemberAsGestor', inputVars);
+}
+deleteMemberAsGestorRef.operationName = 'DeleteMemberAsGestor';
+
+export function deleteMemberAsGestor(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteMemberAsGestorRef(dcInstance, inputVars));
+}
+
 export const upsertMemberAsGestorRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();
